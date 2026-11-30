@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.56.0';
+const VERSION = '0.56.1';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -3790,10 +3790,13 @@ const STEP_ICON = { done: '✓', skip: '⏭', recheck: '⚠', todo: '○' };
    SEULEMENT si elles étaient masquées avant (current.show.pwTmp = c'est l'appli qui les a allumées ; gardé avec la zone pour pouvoir
    les éteindre même après une relance). Les allumer / éteindre à la main dans Affichage reprend la main (pwTmp effacé). */
 var curStepId = null;
-const PW_STEPS = new Set(['oso', 'sumz', 'zdz', 'inter', 'cl']);
+const PW_STEPS = new Set(['zmt', 'tzmt', 'oso', 'sumz', 'zdz', 'inter', 'cl']); /* v0.56.1 (Henri) : toute zone de posé, ZMT comprise (création d'une zone, équipe d'un passage) */
+function pwZmtPlacing() { return placing === 'Z' || placing === 'TZ' || placing === 'TM'; }
+window.pwZmtPlacing = pwZmtPlacing;
+map.on('moveend', () => { if (pwZmtPlacing() && current.show.power && window.powerAuto) window.powerAuto(false); }); /* pose de la ZMT : lignes de l'endroit regardé */
 function powerTmpSync() { try {
-  const S = current.show, want = !!((placing && typeof placing === 'object' && placing.kind === 'alt') || (curStepId && PW_STEPS.has(curStepId)));
-  if (want && !S.power) { S.power = true; S.pwTmp = true; persist(); redraw(); }
+  const S = current.show, want = !!((placing && typeof placing === 'object' && placing.kind === 'alt') || pwZmtPlacing() || (curStepId && PW_STEPS.has(curStepId)));
+  if (want && !S.power) { S.power = true; S.pwTmp = true; persist(); redraw(); if (window.powerAuto) setTimeout(() => window.powerAuto(false), 300); }
   else if (!want && S.pwTmp) { S.power = false; delete S.pwTmp; persist(); redraw(); }
 } catch (e) {} }
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
