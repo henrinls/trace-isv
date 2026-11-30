@@ -28,14 +28,17 @@
   const boxOf = (pts, m) => { let s = 90, w = 180, n = -90, e = -180; pts.forEach(p => { s = Math.min(s, p.lat); n = Math.max(n, p.lat); w = Math.min(w, p.lng); e = Math.max(e, p.lng); });
     const dLat = m / 111320, dLng = m / (111320 * Math.cos(((s + n) / 2) * Math.PI / 180)); return [s - dLat, w - dLng, n + dLat, e + dLng]; };
   const inside = (b, c) => b[0] >= c[0] - 1e-4 && b[1] >= c[1] - 1e-4 && b[2] <= c[2] + 1e-4 && b[3] <= c[3] + 1e-4;
-  function pwNeeded() { const z = zmtOf(); if (!z) return []; const out = [boxOf([z], Math.max(1, +prm.plKm || 15) * 1000)], W = Math.max(0.2, +prm.plTraceKm || 3) * 1000;
+  /* v0.56.1 (Henri) : pendant la pose de la ZMT (pas encore de ZMT), lignes autour du centre de la carte, calé sur une grille de 0,05° pour ne pas
+     retélécharger à chaque déplacement de la carte */
+  function pwCenter() { const z = zmtOf(); if (z) return z; if (!window.pwZmtPlacing || !window.pwZmtPlacing()) return null; const c = map.getCenter(), g = 0.05; return { lat: Math.round(c.lat / g) * g, lng: Math.round(c.lng / g) * g }; }
+  function pwNeeded() { const z = pwCenter(); if (!z) return []; const out = [boxOf([z], Math.max(1, +prm.plKm || 15) * 1000)], W = Math.max(0.2, +prm.plTraceKm || 3) * 1000;
     const traces = []; try { const P = passInfo() ? passSols() : [{ sol }]; P.forEach(p => { if (p.sol && p.sol.ok && p.sol.trace) traces.push(p.sol.trace); }); } catch (e) {}
     traces.forEach(T => { let chunk = [T[0]], d = 0; for (let i = 1; i < T.length; i++) { d += Calc.dist(T[i - 1], T[i]); chunk.push(T[i]); if (d >= 8000 || i === T.length - 1) { out.push(boxOf(chunk, W)); chunk = [T[i]]; d = 0; } } });
     try { (greyPoints() || []).forEach(y => out.push(boxOf([y], W))); } catch (e) {}
     return out; }
   async function powerAuto(force) {
     if (SA || prm.offline) { if (force) toast('Mode autonome : pas de téléchargement. Importe un fichier GeoJSON.'); return; }
-    const z = zmtOf(); if (!z) { if (force) toast('Pose d\'abord la ZMT de la zone'); return; }
+    const z = pwCenter(); if (!z) { if (force) toast('Pose d\'abord la ZMT de la zone'); return; }
     const k = pwKey(); pwData(); if (PW.v === undefined && !force) return; /* lecture en cours : relancé à la fin */
     let have = PW.v; if (have && have.src === 'import' && !force) return; if (force || (have && have.src === 'import')) have = null;
     const cover = have ? (have.cover || (have.center ? [boxOf([have.center], (have.km || 15) * 1000)] : [])) : [];
