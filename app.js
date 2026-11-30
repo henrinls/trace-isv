@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.55.4';
+const VERSION = '0.56.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -1563,7 +1563,7 @@ function syncShowPop() {
   { const h = document.createElement('div'); h.className = 'sph'; h.innerHTML = '<b>Affichage</b><button class="spx" title="Fermer">✕</button>'; h.querySelector('button').addEventListener('click', e => { e.stopPropagation(); closeShowPop(); }); pop.appendChild(h); } /* v0.45.1 (Henri) : croix pour refermer, en plus du toucher sur la carte */
   SHOW_ITEMS.filter(([k]) => k !== 'reach' || (isv().link && teamPlaced(isv())) /* v0.50.0 : seulement pour une équipe liée ; v0.51.0 : déjà posée (pendant la pose les pointillés sont toujours là) */).forEach(([k, label, svg]) => { const x = document.createElement('button'); x.className = current.show[k] ? 'on' : ''; x.title = (current.show[k] ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24">${svg}</svg><span></span>`; x.querySelector('span').textContent = label;
-    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
+    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
   current.zrt.forEach(z => { const on = z.show !== false, kc = layerKind(z).c, x = document.createElement('button'); x.className = on ? 'on' : ''; const label = `${layerKind(z).t} : ${z.name}`; x.title = (on ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="${kc}" fill-opacity=".12" stroke="${kc}" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>`; x.querySelector('span').textContent = label;
     x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }); /* v0.52.0 (Henri) : un bouton par fichier importé */
@@ -1708,7 +1708,7 @@ $('t_date').addEventListener('change', e => { if (e.target.value) setTWhen(e.tar
 $('t_hour').addEventListener('change', e => setTWhen(tWhen.slice(0, 11) + e.target.value + ':00'));
 
 // ---------- Placement de la ZMT, du PTU et des points ----------
-function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepBar);
+function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepBar); powerTmpSync();
   if (ptOpen && !placing) { setBanner('Choisis le type de point à droite du ＋ Point.', 'Type de point ?'); return; }
   if (placing === 'TZ' || placing === 'TP' || placing === 'TM') { const n = teamNo(isv()); /* v0.51.0 : pose d'une équipe du passage */
     setBanner(placing === 'TZ' ? `Touche la carte pour poser la ZMT de l'équipe ${tl(n)}. Pour prendre la même zone qu'une autre équipe, touche SA ZMT : son PTU est repris avec.` : placing === 'TP' ? `Touche la carte pour poser le PTU de l'équipe ${tl(n)}. Pointillé intérieur : possible sans rien bouger ; pointillé extérieur : possible en décalant le passage. Pour déplacer sa ZMT, touche-la.` : `Touche le nouvel emplacement de la ZMT de l'équipe ${tl(n)}.`,
@@ -3785,11 +3785,23 @@ function stepSet(id, s) { const st = STEPS.find(x => x.id === id), H = st ? step
   if (s === 'done') stepRefreshBefore(id);
   persist(); syncSteps(); }
 const STEP_ICON = { done: '✓', skip: '⏭', recheck: '⚠', todo: '○' };
+/* v0.56.0 (Henri, 30/11) : lignes électriques affichées d'office pendant la pose d'une zone de posé alternative (＋ Point › zone alternative,
+   ou étape du pas à pas qui en fait poser : OSO, sommets, zones délicates, intermédiaires, court/long), puis remasquées quand on en sort,
+   SEULEMENT si elles étaient masquées avant (current.show.pwTmp = c'est l'appli qui les a allumées ; gardé avec la zone pour pouvoir
+   les éteindre même après une relance). Les allumer / éteindre à la main dans Affichage reprend la main (pwTmp effacé). */
+var curStepId = null;
+const PW_STEPS = new Set(['oso', 'sumz', 'zdz', 'inter', 'cl']);
+function powerTmpSync() { try {
+  const S = current.show, want = !!((placing && typeof placing === 'object' && placing.kind === 'alt') || (curStepId && PW_STEPS.has(curStepId)));
+  if (want && !S.power) { S.power = true; S.pwTmp = true; persist(); redraw(); }
+  else if (!want && S.pwTmp) { S.power = false; delete S.pwTmp; persist(); redraw(); }
+} catch (e) {} }
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
 function syncSteps() {
   const I = isv(), SL = stepList(), states = SL.map(stepState), n = SL.length, fi = SL.findIndex(x => x.id === stepFocus), open = s => s === 'todo' || s === 'recheck';
   if (fi < 0 || !open(states[fi])) stepFocus = null;
   const i = stepFocus ? fi : states.findIndex(open);
+  curStepId = i >= 0 && guideOn() ? SL[i].id : null; powerTmpSync();
   /* liste en tête de Prépa ISV */
   const ul = $('stepList');
   if (ul) { ul.innerHTML = ''; SL.forEach((st, k) => { const s = states[k], li = document.createElement('li'); li.className = 'st ' + s;
