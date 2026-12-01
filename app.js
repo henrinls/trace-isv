@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.57.0';
+const VERSION = '0.58.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -1509,7 +1509,7 @@ function fillInputs() {
       const bp = $('btnTeamPlace'); bp.classList.toggle('hidden', !I.link); bp.textContent = !pl ? (I.zst === 'ptu' ? '📍 Poser le PTU' : '📍 Poser la ZMT') : '📍 Reposer la ZMT et le PTU'; bp.classList.toggle('primary', !pl);
       $('btnPassShift').classList.toggle('hidden', !out.length); $('btnOpen4').classList.toggle('hidden', !(pl && I.manual && I.keepH === false)); }
     ['v_fl', 'v_ac', 'v_acKt', 'v_acH', 'v_acM', 'v_acP', 'v_acAuto', 'v_cap', 'v_capM', 'v_capP', 'v_capAuto'].forEach(id => { const el = $(id); if (el) el.disabled = !!I.link; }); }
-  setVal('i_hPtu', I.hPtu); setVal('i_tGreen', I.tGreen); setVal('i_tRed', I.tRed); { const LA = passLead(I) || I; setVal('i_apprNm', LA.apprNm); setVal('i_exitNm', LA.exitNm); } /* v0.51.2 : valeurs de l'avion, portées par la première équipe */
+  setVal('i_hPtu', I.hPtu); { const hs = $('i_hand'), au = sol && sol.ok ? sol.hand : null; hs.options[0].textContent = au ? `Proposé : main ${au}` : 'Proposé (ZMT et PTU à poser)'; hs.value = (I.handManual === 'droite' || I.handManual === 'gauche') ? I.handManual : ''; } setVal('i_tGreen', I.tGreen); setVal('i_tRed', I.tRed); { const LA = passLead(I) || I; setVal('i_apprNm', LA.apprNm); setVal('i_exitNm', LA.exitNm); } /* v0.51.2 : valeurs de l'avion, portées par la première équipe */
   DEF_FIELDS.forEach(([k]) => setVal('d_' + k, prm.def[k]));
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
@@ -2080,6 +2080,7 @@ $('btnAddN').addEventListener('click', async () => {
 });
 $('btnDtAll').addEventListener('click', () => { const v = numIn($('i_dtAll')); if (isNaN(v) || v < 0 || v > 120) return toast('Saisis un intervalle en secondes'); isv().team.forEach((p, i) => { if (i > 0) p.dt = v; }); applyFrom = null; changed(); toast(`Intervalle de ${fmt1(v)} s pour tous`); });
 onNum('i_hPtu', v => { isv().hPtu = Math.round(v); isv().manual = null; }, 0, 5000);
+$('i_hand').addEventListener('change', e => { const I = isv(), v = e.target.value; if (v === 'droite' || v === 'gauche') I.handManual = v; else delete I.handManual; e.target.blur(); changed(); }); /* v0.58.0 : le calcul ne change pas, seulement la consigne affichée */
 onNum('i_tGreen', v => { isv().tGreen = v; }, 0, 120);
 onNum('i_tRed', v => { isv().tRed = v; }, 0, 120);
 onNum('i_apprNm', v => { (passLead(isv()) || isv()).apprNm = v; }, 0, 50); onNum('i_exitNm', v => { (passLead(isv()) || isv()).exitNm = v; }, 0, 50); /* v0.45.0 : pointillés d'approche et de dégagement */
@@ -2133,7 +2134,7 @@ function volRows() { // [libellé, valeur, mis en évidence] — sert à l'écra
   if (s.own.t120 != null) rows.push(['Passage du FL120, depuis le vert', fmtMin(s.own.t120)]);
   rows.push(['Voile la plus restrictive', /* v0.54.0 : celle qui fixe la trace (avant : « la moins performante ») */ `${esc(s.weak.canopy.name)}${s.weak.several ? ' · para ' + esc(pName(s.weak.idx)) + ' (' + fmtInt(s.weak.mte) + ' kg)' : ''}`]);
   if (s.turn) rows.push(['Prise de cap', `à ${s.turn}`, true]);
-  if (s.hand) rows.push(['PTU', `main ${s.hand}`, true]);
+  if (handOf(s)) rows.push(['PTU', `main ${handOf(s)}`, true]);
   { const sp = Calc.zoneSpan(s.circleOuv), zn = s.circleOuv.parts ? ` · commune à toute l'équipe (${s.circleOuv.parts.length} voiles + MTE différentes)` : ''; /* v0.54.0 : zone de l'équipe */
     rows.push(['Zone de relaxation', (Math.abs(sp.max - sp.min) < 50 ? `rayon ${fmtKm(sp.min)} (marge comprise)` : `rayon de ${fmtKm(sp.min)} à ${fmtKm(sp.max)} selon la direction (marge comprise)`) + zn]); } /* v0.47.0 : zone réelle */
   rows.push(['Marge sur le vent', `${prm.margin} %${F ? '' : ' · SANS PRÉVISION DE VENT'}${zeroWind ? ' · ESSAI VENT 0' : ''}`]);
@@ -2191,6 +2192,12 @@ $('v_relax').addEventListener('change', e => { const I = isv(); if (passInfo(I))
 
 // ---------- Onglet Briefing (v0.12.0 ; v0.13.0 : ordre et contenu revus par Henri) : lecture seule ----------
 const C_GREEN_DOT = '#1ec83c', C_RED_DOT = '#ff3b30';
+/* v0.58.0 (Henri) : sens du PTU. Par défaut celui du calcul (côté de la ZMT quand on arrive au PTU par la trace) ; Henri peut l'imposer
+   dans Prépa ISV (I.handManual = 'droite' | 'gauche'), et c'est ce choix qui part dans le Briefing, la feuille de route et le PDF. */
+function handOf(s, I) { I = I || isv(); const m = I && I.handManual; return (m === 'droite' || m === 'gauche') && zmtOf(I) ? m : (s ? s.hand : null); }
+/* v0.58.0 (Henri) : consigne CDO, écrite pareil partout (Consignes para, Chute et ouverture) : « 4 s » en HAHO, hauteur arrondie à la centaine au-dessus en HAMO */
+function cdoText(s) { const ct = cdoRefT(), tR = +prm.tRef > 0 ? +prm.tRef : 4; /* même critère HAHO / HAMO que jumpType. Avant : un HAMO saisi par sa hauteur d'action s'écrivait en secondes (« 29,7 s ») */
+  return ct != null ? `${fmt1(ct)} s` : (!s.openLowered && Math.abs(s.tFall - tR) <= 0.05) ? `${fmt1(s.tFall)} s` : `${fmtInt(Math.ceil(s.hCmd / 100 - 1e-6) * 100)} m`; }
 function jumpType(s) { const tR = +prm.tRef > 0 ? +prm.tRef : 4; return !s.openLowered && Math.abs(s.tFall - tR) <= 0.05 ? `HAHO (ouverture à ${fmt1(tR)} s)` : `HAMO (ouverture commandée à ${fmtInt(Math.ceil(s.hCmd / 100 - 1e-6) * 100)} m)`; }
 function renderBrief() {
   { const S = $('briefTeam'); /* v0.51.2 (Henri) : choix de l'équipe en haut du Briefing, comme la liste de Prépa ISV */
@@ -2227,10 +2234,10 @@ function renderBrief() {
   row('OSO', av && av.max ? `${av.oso} hPa` : 'non calculé');
   row('ALPHA', av ? `${av.alpha} hPa` : '–');
   row('Prise de cap', s.turn ? `à ${s.turn}` : 'dans l\'axe', true);
-  { const ct = cdoRefT(); row('CDO', ct != null ? `${fmt1(ct)} s` : s.openLowered ? `${fmtInt(Math.round(s.hCmd))} m` : `${fmt1(s.tFall)} s`, true); }
+  row('CDO', cdoText(s), true);
   row('Cap para', capBrief(s), true);
   row('Hauteur d\'arrivée au PTU', `${fmtInt(I.hPtu)} m au-dessus du sol de la ZMT`); /* v0.18.1 : en blanc (Henri) */
-  row('PTU', s.hand ? `main ${s.hand}` : 'dans l\'axe', true);
+  row('PTU', handOf(s) ? `main ${handOf(s)}` : 'dans l\'axe', true);
   end(); out.push('</div>');
   { const PR = passRelax(); if (PR) { sec('Passage commun'); /* v0.51.0 : créneaux de vert en cumulé depuis le point de relaxation, sorties enchaînées */
     row('Point de relaxation du passage', `${fmtPos(PR.pt)} · ${esc(PR.label)}`, true);
@@ -2253,7 +2260,7 @@ function renderBrief() {
   row('Vitesse sol de l\'avion', `${Math.round(s.vg * KT)} kt (${Math.round(s.vg)} m/s)`);
   end();
   sec('Chute et ouverture');
-  row('Hauteur d\'action CDO', `${fmtInt(Math.ceil(s.hCmd / 100 - 1e-6) * 100)} m`); /* v0.39.2 (Henri) : arrondie (centaine supérieure) dans le Briefing et le PDF ; la valeur réelle est dans Prépa ISV */ /* v0.18.0 : hauteur où le para tire ; arrondie à la centaine seulement si c'est la CDO (ouverture abaissée), exacte à 4 s */ /* v0.14.0 : temps de chute retiré (déjà dans la CDO) */
+  row('CDO', cdoText(s)); /* v0.58.0 (Henri) : même texte que dans Consignes para (avant : toujours une hauteur, même en HAHO) */ /* v0.39.2 (Henri) : arrondie (centaine supérieure) dans le Briefing et le PDF ; la valeur réelle est dans Prépa ISV */ /* v0.18.0 : hauteur où le para tire ; arrondie à la centaine seulement si c'est la CDO (ouverture abaissée), exacte à 4 s */ /* v0.14.0 : temps de chute retiré (déjà dans la CDO) */
   { const q = openLowInfo(); if (q) row('(CDO possible sur la trace)', `(${fmtInt(q.hCmd)} m · ouverture terminée ${fmtInt(q.hOpen)} m, soit ${fmtInt(q.gain)} m plus bas) <button class="applyFl applyOpen">Appliquer</button>`); } /* v0.47.0 (Henri) */
   row('Ouverture terminée, au-dessus de la ZMT', `${fmtInt(s.hOpen)} m`);
   row('Ouverture terminée, au-dessus du point haut', av && av.max ? `${fmtInt(s.elev0 + s.hOpen - av.max.elev)} m` : 'non calculé');
@@ -2434,7 +2441,18 @@ function drawCut() {
       if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(h);
       g.fillStyle = warn ? C_WARN : C_ZD; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 4.5, 0, 7); /* v0.28.0 : sommets en violet */ g.fill(); g.stroke();
       g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; const ty = below ? y + 17 : y - 9; g.strokeText(t, x, ty); g.fillText(t, x, ty); g.font = '10px -apple-system,system-ui,sans-serif'; });
-    g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText('DÉBUT', X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
+    /* v0.58.0 (Henri) : tous les autres points posés aussi (zones de posé OSO / INT / COURT / LONG, points libres), à l'endroit de la trace
+       en face d'eux et à leur propre hauteur ; le début de la trace porte « OUV hauteur » comme sur la carte */
+    { const boxes = []; g.font = 'bold 10px -apple-system,system-ui,sans-serif';
+      isv().points.filter(q => q.kind === 'alt' || (q.kind === 'free' && q.auto !== 'S')).map(q => ({ q, d: cutDOf(q) })).sort((u, v) => u.d - v.d).forEach(({ q, d }) => {
+        d = Math.max(0, Math.min(c.tot, d)); /* zone LONG : au-delà du PTU, dessinée au bout de la coupe avec une flèche */ if (d < c.v0 - 1 || d > c.v1 + 1) return; const j = cutNear(d), zt = c.pts[j] ? c.pts[j].z : c.e0, x = Math.max(pad.l + 6, Math.min(W - pad.r - 6, X(d))), y = Y((typeof q.elev === 'number' ? q.elev : zt) - c.e0), alt = q.kind === 'alt', col = alt ? '#ff2020' : (q.color || '#fff');
+        if (alt) { g.fillStyle = '#fff'; g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 4.6, 0, 7); g.fill(); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(x, y, 1.7, 0, 7); g.fill(); }
+        else { g.fillStyle = col; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.closePath(); g.fill(); g.stroke(); }
+        const t = (pointLabel(q) || (alt ? 'zone' : 'point')) + (alt && altPos(q).long ? ' →' : ''), w = g.measureText(t).width; let tx = Math.max(pad.l + w / 2 + 2, Math.min(W - pad.r - w / 2 - 2, x)), ty = y - 9;
+        for (let k = 0; k < 8 && boxes.some(b => Math.abs(b.x - tx) < (b.w + w) / 2 + 4 && Math.abs(b.y - ty) < 11); k++) ty -= 11; /* noms voisins : empilés */
+        boxes.push({ x: tx, y: ty, w }); g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(t, tx, ty); g.fillStyle = alt ? '#ff6b6b' : col; g.fillText(t, tx, ty); });
+      g.font = '10px -apple-system,system-ui,sans-serif'; }
+    g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText(`OUV ${fmtInt(sol.hOpen)}`, X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
   /* curseur */
   cutPin(c.lock && c.cur != null && c.pts[c.cur] ? X(c.pts[c.cur].d) : null);
   if (c.cur != null && c.pts[c.cur]) { const q = c.pts[c.cur], x = X(q.d); g.strokeStyle = '#fff'; g.lineWidth = 1; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, pad.t); g.lineTo(x, H - pad.b); g.stroke(); g.setLineDash([]);
@@ -3052,11 +3070,11 @@ function roadmapText() {
   const I = isv(), s = sol, T = s.trace, n = T.length - 1, MI = traceMini(), nb = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   const mmss = t => isFinite(t) ? `${Math.floor(Math.round(t) / 60)}:${pad2(Math.round(t) % 60)}` : '--', km = m => (m / 1000).toFixed(1).replace('.', ',');
   const col = (t, w, right) => right ? String(t).padStart(w) : String(t).padEnd(w), ct = cdoRefT();
-  const cdo = ct != null ? `${fmt1(ct)} s` : s.openLowered ? `${nb(Math.ceil(s.hCmd / 100 - 1e-6) * 100)} m` : `${fmt1(s.tFall)} s`;
+  const cdo = cdoText(s).replace(/[\u202f\u00a0]/g, ' ');
   const out = ['TRACE-ISV - FEUILLE DE ROUTE (navigation au cap, à la distance et au temps)', '',
     `Zone : ${current.id ? current.name : 'Nouvelle zone'}   ISV : ${I.name}   Saut du ${fmtWhenY(current.when)}`,
     `${jumpType(s).replace(/[\u202f\u00a0]/g, ' ')}   Largage FL${s.fl}, cap avion ${hdg(s.acHeading)}   CDO : ${cdo}`,
-    `Prise de cap : ${s.turn ? 'à ' + s.turn : 'dans l\'axe'}   CAP PARA : ${hdg(s.cap)}   PTU : ${s.hand ? 'main ' + s.hand : 'dans l\'axe'}`,
+    `Prise de cap : ${s.turn ? 'à ' + s.turn : 'dans l\'axe'}   CAP PARA : ${hdg(s.cap)}   PTU : ${handOf(s) ? 'main ' + handOf(s) : 'dans l\'axe'}`,
     `Météo : ${wxRec && F ? wxRec.model.split(' (')[0] + ', prévision du ' + fmtFetched(wxRec.fetched) : 'AUCUNE PRÉVISION : calcul sans vent'}   Marge sur le vent : ${prm.margin} %`, '',
     'Hauteurs au-dessus du sol de la ZMT (altimètre calé sur ALPHA). Caps magnétiques.',
     'Distances et temps comptés depuis le point OUV (ouverture terminée). Le cap para est le même pour tous, de l\'OUV au PTU.',
@@ -3288,9 +3306,9 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
     `OSO : ${av && av.max ? av.oso : '....'}`, `ALPHA : ${av ? av.alpha : '....'}`, `H. largage : ${av && av.max ? fmtInt(av.hRel) + ' m' : '....'}`
   ], hi2 = [
     sol.turn ? `Prise de cap à ${sol.turn}` : 'Prise de cap : dans l\'axe',
-    `CDO : ${sol.openLowered ? fmtInt(Math.round(sol.hCmd)) + ' m' : fmt1(sol.tFall) + ' s'}`,
+    `CDO : ${cdoText(sol)}`,
     `Cap para : ${hdg(sol.cap)}`,
-    sol.hand ? `PTU main ${sol.hand}` : (zmtOf() ? 'PTU dans l\'axe' : 'ZMT non placée')];
+    handOf(sol) ? `PTU main ${handOf(sol)}` : (zmtOf() ? 'PTU dans l\'axe' : 'ZMT non placée')];
   hi.forEach((t, i) => tx(t, col2, l0 + lh * (0.3 + i * 1.9), '#ffd400', big, true));
   hi2.forEach((t, i) => tx(t, col3, l0 + lh * (0.1 + i * 1.4), '#00e5ff', big, true));
   }
