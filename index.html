@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.56.1">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.57.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.56.1">
+<link rel="stylesheet" href="style.css?v=0.57.0">
 </head>
 <body>
 <div id="map"></div>
@@ -139,10 +139,12 @@
     <p class="hint">Source : OpenStreetMap (© contributeurs OpenStreetMap, ODbL), sans garantie d'exhaustivité ni de précision : une ligne absente d'OpenStreetMap est absente ici. Avec Internet, l'appli les télécharge toute seule autour de la ZMT et le long de la trace, points OSO compris (distances réglables dans Param › Internet) ; quand la trace bouge, seules les parties nouvelles sont téléchargées. Masquées par défaut : bouton Affichage. Pour la version autonome : « Exporter », clé USB, puis « Importer ».</p>
 
     <h3>Carte des altitudes topographiques</h3>
-    <p class="hint">Import Internet automatique.</p>
+    <p class="hint">Par défaut, carte prise sur Internet automatiquement : valide-la à l'étape du bandeau jaune, ou importe la tienne.</p>
+    <div class="row"><button id="btnAltiImp" class="wide">⬇︎ Importer ma carte des altitudes (MNT GeoTIFF)</button></div>
 
     <h3>Données météo</h3>
-    <p class="hint">Import Internet automatique.</p>
+    <p class="hint">Par défaut, vents pris sur Internet automatiquement (vérifie la date et l'heure du saut), ou importe ton fichier météo.</p>
+    <div class="row"><button id="btnWxImp" class="wide">⬇︎ Importer mon fichier météo (PMIA V2)</button></div>
 
     <h3>Sauvegarde des zones</h3>
     <div class="row grid2">
@@ -416,21 +418,21 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.56.1"></script>
-<script src="vendor/leaflet-rotate.js?v=0.56.1"></script>
-<script src="vendor/mgrs.min.js?v=0.56.1"></script>
-<script src="geo.js?v=0.56.1"></script>
-<script src="undo.js?v=0.56.1"></script>
-<script src="clubs.js?v=0.56.1"></script>
-<script src="wmm.js?v=0.56.1"></script>
-<script src="calc.js?v=0.56.1"></script>
-<script src="pass.js?v=0.56.1"></script>
-<script src="windpick.js?v=0.56.1"></script>
-<script src="pdfview.js?v=0.56.1"></script>
-<script src="lpmove.js?v=0.56.1"></script>
-<script src="app.js?v=0.56.1"></script>
-<script src="mypos.js?v=0.56.1"></script>
-<script src="photo.js?v=0.56.1"></script>
-<script src="offline.js?v=0.56.1"></script>
+<script src="vendor/leaflet.js?v=0.57.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.57.0"></script>
+<script src="vendor/mgrs.min.js?v=0.57.0"></script>
+<script src="geo.js?v=0.57.0"></script>
+<script src="undo.js?v=0.57.0"></script>
+<script src="clubs.js?v=0.57.0"></script>
+<script src="wmm.js?v=0.57.0"></script>
+<script src="calc.js?v=0.57.0"></script>
+<script src="pass.js?v=0.57.0"></script>
+<script src="windpick.js?v=0.57.0"></script>
+<script src="pdfview.js?v=0.57.0"></script>
+<script src="lpmove.js?v=0.57.0"></script>
+<script src="app.js?v=0.57.0"></script>
+<script src="mypos.js?v=0.57.0"></script>
+<script src="photo.js?v=0.57.0"></script>
+<script src="offline.js?v=0.57.0"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.56.1';
+const VERSION = '0.57.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -1563,10 +1563,10 @@ function syncShowPop() {
   { const h = document.createElement('div'); h.className = 'sph'; h.innerHTML = '<b>Affichage</b><button class="spx" title="Fermer">✕</button>'; h.querySelector('button').addEventListener('click', e => { e.stopPropagation(); closeShowPop(); }); pop.appendChild(h); } /* v0.45.1 (Henri) : croix pour refermer, en plus du toucher sur la carte */
   SHOW_ITEMS.filter(([k]) => k !== 'reach' || (isv().link && teamPlaced(isv())) /* v0.50.0 : seulement pour une équipe liée ; v0.51.0 : déjà posée (pendant la pose les pointillés sont toujours là) */).forEach(([k, label, svg]) => { const x = document.createElement('button'); x.className = current.show[k] ? 'on' : ''; x.title = (current.show[k] ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24">${svg}</svg><span></span>`; x.querySelector('span').textContent = label;
-    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
+    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; if (k === 'relax') delete current.show.relaxTmp; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
   current.zrt.forEach(z => { const on = z.show !== false, kc = layerKind(z).c, x = document.createElement('button'); x.className = on ? 'on' : ''; const label = `${layerKind(z).t} : ${z.name}`; x.title = (on ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="${kc}" fill-opacity=".12" stroke="${kc}" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>`; x.querySelector('span').textContent = label;
-    x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }); /* v0.52.0 (Henri) : un bouton par fichier importé */
+    x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; delete z.tmpShow; persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }); /* v0.52.0 (Henri) : un bouton par fichier importé */
   const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`;
 }
 function closeShowPop() { if (showOpen) { showOpen = false; syncShowPop(); } }
@@ -2816,8 +2816,8 @@ async function startNewZone(center, zoom) {
   zones.push(clone(current)); store.set('isv.zones', zones);
   resetMarkers(); stopMeasure();
   map.setView([center.lat, center.lng], current.zoom);
-  placing = 'Z'; closeSheet(); fillInputs(); persist(); draw(); placeBanner();
-  toast(`« ${n} » créée : touche la carte pour placer la zone de posé (ZMT)`);
+  closeSheet(); fillInputs(); persist(); draw(); placeBanner(); /* v0.57.0 (Henri, 01/12) : plus de pose de la ZMT d'office — il faut d'abord les cartes (fond, altitudes, ZRT, météo) pour savoir où la poser */
+  toast(`« ${n} » créée${guideOn() ? ' : suis le bandeau jaune (fond de carte, altitudes, ZRT, météo, puis ZMT)' : ' : pose la ZMT quand tu es prêt (☰ Zones › ZMT)'}`);
 }
 $('btnNewZone').addEventListener('click', () => { $('searchResults').innerHTML = ''; $('nzDlg').classList.remove('hidden'); });
 $('nzCancel').addEventListener('click', () => $('nzDlg').classList.add('hidden'));
@@ -2934,7 +2934,7 @@ function renderZrt() {
   const ul = $('zrtList'); ul.innerHTML = '';
   current.zrt.forEach(z => {
     const li = document.createElement('li'); li.innerHTML = `<span class="zn"><b style="color:${layerKind(z).c}">${esc(layerKind(z).t)}</b> · ${esc(z.name)}</span>`;
-    const eye = document.createElement('button'); eye.textContent = z.show === false ? '🚫' : '👁'; eye.onclick = () => { z.show = z.show === false; persist(); fillInputs(); redraw(); };
+    const eye = document.createElement('button'); eye.textContent = z.show === false ? '🚫' : '👁'; eye.onclick = () => { z.show = z.show === false; delete z.tmpShow; persist(); fillInputs(); redraw(); };
     const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => { if (!(await ask(`Retirer la couche « ${z.name} » ?`))) return; current.zrt = current.zrt.filter(x => x.id !== z.id); persist(); fillInputs(); redraw(); };
     li.append(eye, del); ul.append(li);
   });
@@ -3607,6 +3607,7 @@ function altBetween(T, s0, s1) { const Z = zmtOf(), inW = s => s > s0 && s < s1;
 function stepProblems(kind) {
   if (!sol || !sol.ok) return []; const T = sol.trace, out = [], M = traceMini();
   const vS = k => sOf(T, T[k]);
+  if (kind === 'Szd') return stepProblems('S').concat(stepProblems('zd')); /* v0.57.0 : étape fusionnée */
   if (kind === 'zd') zdPairs().forEach(z => { const a = sOf(T, z.d), b = sOf(T, z.f), deb = a <= b ? z.d : z.f, k = sumVertex(T, deb).k;
     if (!altBetween(T, vS(k), Math.min(a, b))) out.push({ k, id: z.d.zid, txt: `${pointLabel(deb).replace('-DEB', '')} : pas de zone de posé entre le point d'alerte ${fmtInt(T[k].h)}${M[k] != null ? '-MINI' + M[k] : ''} et le début de la zone` });
     /* v0.51.4 (Henri) : une 2e zone de posé APRÈS la zone délicate, à moins de prm.zdAfterKm (1 km) de sa fin, le long de la trace. Pas pour les sommets. */
@@ -3729,9 +3730,9 @@ function fitVec() { if (!sol || !sol.ok) return; const pts = [sol.vec.green, sol
 const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après les caps, zones intermédiaires juste avant court/long */
   { id: 'zone', z: 1, t: 'Créer la zone', d: 'Crée la zone (☰ › ＋ Nouvelle zone) : ses documents et sa ZMT lui appartiennent.', auto: () => !!current.id, go: () => { closeSheet(); $('btnNewZone').click(); } },
   { id: 'fond', z: 1, t: 'Fond de carte', d: 'Choisis le fond de carte : satellite, IGN France ou carte géoréférencée.', go: () => goSec('zones', 'Fond de carte') },
-  { id: 'alti', z: 1, t: 'Carte des altitudes', d: 'Import Internet automatique.', go: () => goSec('zones', 'Carte des altitudes') },
+  { id: 'alti', z: 1, t: 'Carte des altitudes', d: 'Valide la carte des altitudes prise sur Internet, ou importe la tienne (Zones › Carte des altitudes).', go: () => goSec('zones', 'Carte des altitudes') },
   { id: 'zrt', z: 1, t: 'ZRT et zones de danger', d: 'Importe les ZRT et les zones de danger (KML, KMZ, GPX ou GeoJSON ; un ou plusieurs fichiers). Pas de fichier : passe.', auto: () => current.zrt.length > 0, go: () => goSec('zones', 'ZRT') },
-  { id: 'wx', z: 1, t: 'Données météo (vents)', d: 'Import Internet automatique : vérifie la date et l\'heure du saut.', auto: () => !!wxRec, go: () => goSec('zones', 'Données météo') },
+  { id: 'wx', z: 1, t: 'Données météo (vents)', d: 'Prends les vents sur Internet (vérifie la date et l\'heure du saut), ou importe ton fichier météo (Zones › Données météo).', auto: () => !!wxRec, go: () => goSec('zones', 'Données météo') },
   { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && current.zmt), go: () => startPlacing('Z') },
   { id: 'ptu', t: 'Point d\'entrée PTU', d: 'Pose le PTU : la trace apparaît.', auto: () => !!isv().ptu, go: () => startPlacing('P') },
   { id: 'team', t: 'Équipe', d: 'Vérifie la composition et la configuration de l\'équipe.', go: () => goSec('isv', 'Équipe') },
@@ -3744,13 +3745,12 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
   { id: 'vec', t: 'Vecteur de largage', tr: 1, mv: 'vec', /* v0.52.7 (Henri) : à revérifier seulement si le vecteur a bougé */ d: 'Vérifie sa position avec les points d\'ouverture (OUV = para sur la trace), les points d\'ouverture OSO et les points de posé OSO (point haut). Les points d\'ouverture et les projections du vert et du rouge après dérive sous RSE doivent rester dans la zone de relaxation. Appui long sur le vecteur ou sur un de ces points : déplacer ou rentrer le long de la trace, en gardant ou en changeant la hauteur d\'ouverture ; points vert et rouge : pivoter (la trace ne bouge pas).', go: fitVec },
   { id: 'caps', p: 1, t: () => (passInfo() ? 'Cap avion du passage' : 'Cap para et cap avion'), tr: 1, auto: capsRound, d: () => (passInfo() ? 'Arrondis le cap avion à la dizaine pour simplifier les consignes : le passage tourne autour de son milieu et rentre juste ce qu\'il faut pour que toutes les équipes restent dans leur zone. Ce n\'est jamais fait d\'office : « Passer » le laisse tel quel. Les caps para découlent de la position de chaque équipe ; ils sont donnés arrondis dans le Briefing.' : 'Arrondis-les à la dizaine pour simplifier les consignes ; tu peux ensuite forcer une autre valeur.'), go: roundCaps, goL: 'Arrondir' },
   { id: 'oso', t: 'Points OSO', tr: 1, noRt: 1, need: () => isv().points.some(q => q.kind === 'alt' && altPos(q).oso), /* v0.52.6 (Henri) : plus validée toute seule (on pose souvent 2 points OSO) : « Fait » à la main ; need = contrôle permanent */ d: 'Pose au moins une zone de posé alternative près des points de posé OSO (point haut) : elle se nomme OSO toute seule.', go: () => { fitOso(); placeAlt(); }, goL: 'Poser' },
-  { id: 'cut', t: 'Coupe et sommets', tr: 1, mv: 'S', /* v0.52.7 : seulement si la trace a bougé entre un point d'alerte et son sommet */ d: 'Vérifie la coupe et place les sommets S (bouton +S sous la punaise de la coupe).', go: () => { closeSheet(); openCut(); }, goL: 'Coupe' },
-  { id: 'sumz', t: 'Zone de posé avant chaque sommet', tr: 1, chk: 'S', d: 'Entre chaque point d\'alerte et son sommet, il faut une zone de posé : recule le point d\'alerte (appui sur le point -MINI) ou pose une zone alternative.' },
-  { id: 'zd', t: 'Zones délicates', tr: 1, mv: 'zd', /* v0.52.7 : seulement si la trace a bougé entre le point d'alerte et la fin d'une zone délicate */ d: 'Définis les zones délicates : ＋ Point, 3e bouton, début puis fin sur la trace.', go: () => { openPtPop(); placing = { kind: 'zd', stage: 'deb' }; placeBanner(); syncPtPop(); }, goL: 'Poser' },
-  { id: 'zdz', t: 'Zones de posé avant et après chaque zone délicate', tr: 1, chk: 'zd', d: () => `Pour chaque zone délicate, il faut une zone de posé entre le point d'alerte et le début de la zone, et une autre après la fin de la zone, à moins de ${fmt1(+prm.zdAfterKm || 0)} km de cette fin.` },
-  { id: 'inter', t: 'Zones de posé intermédiaires', tr: 1, noRt: 1, /* v0.52.7 (Henri) : pas de bandeau quand la trace bouge */ d: 'Parcours la trace et pose autant de zones de posé alternatives que nécessaire : elles se nomment INT toutes seules.', go: placeAlt, goL: 'Poser' },
   { id: 'cl', t: 'Point court et point long', tr: 1, pts: 1, auto: () => isv().points.some(q => q.kind === 'alt' && altPos(q).court) && isv().points.some(q => q.kind === 'alt' && altPos(q).long),
     d: 'Pose une zone alternative en amont de la ZMT (COURT) et une en aval, au-delà du PTU (LONG) : elles se nomment toutes seules.', go: placeAlt, goL: 'Poser' },
+  { id: 'cut', t: 'Coupe et sommets', tr: 1, mv: 'S', /* v0.52.7 : seulement si la trace a bougé entre un point d'alerte et son sommet */ d: 'Vérifie la coupe et place les sommets S (bouton +S sous la punaise de la coupe).', go: () => { closeSheet(); openCut(); }, goL: 'Coupe' },
+  { id: 'zd', t: 'Zones délicates', tr: 1, mv: 'zd', /* v0.52.7 : seulement si la trace a bougé entre le point d'alerte et la fin d'une zone délicate */ d: 'Définis les zones délicates : ＋ Point, 3e bouton, début puis fin sur la trace.', go: () => { openPtPop(); placing = { kind: 'zd', stage: 'deb' }; placeBanner(); syncPtPop(); }, goL: 'Poser' },
+  { id: 'sumz', t: 'Zones de posé des sommets et des zones délicates', tr: 1, chk: 'Szd', /* v0.57.0 (Henri, 01/12) : fusion de « zone de posé avant chaque sommet » et « avant et après chaque zone délicate », après la pose de tous les sommets et des zones délicates */ d: () => `Il faut une zone de posé entre chaque point d'alerte et son sommet, et pour chaque zone délicate une entre le point d'alerte et le début de la zone, plus une après sa fin, à moins de ${fmt1(+prm.zdAfterKm || 0)} km. Recule le point d'alerte (appui sur le point -MINI) ou pose une zone alternative.` },
+  { id: 'inter', t: 'Zones de posé intermédiaires', tr: 1, noRt: 1, /* v0.52.7 (Henri) : pas de bandeau quand la trace bouge */ d: 'Parcours la trace et pose autant de zones de posé alternatives que nécessaire : elles se nomment INT toutes seules.', go: placeAlt, goL: 'Poser' },
 ];
 const stepT = st => (typeof st.t === 'function' ? st.t() : st.t), stepD = st => (typeof st.d === 'function' ? st.d() : st.d);
 const stepHost = st => (st.z ? current : (st.p && passInfo() ? passLead(isv()) : isv())); /* v0.51.0 : étape commune au passage → gardée par la première équipe */
@@ -3790,15 +3790,23 @@ const STEP_ICON = { done: '✓', skip: '⏭', recheck: '⚠', todo: '○' };
    SEULEMENT si elles étaient masquées avant (current.show.pwTmp = c'est l'appli qui les a allumées ; gardé avec la zone pour pouvoir
    les éteindre même après une relance). Les allumer / éteindre à la main dans Affichage reprend la main (pwTmp effacé). */
 var curStepId = null;
-const PW_STEPS = new Set(['zmt', 'tzmt', 'oso', 'sumz', 'zdz', 'inter', 'cl']); /* v0.56.1 (Henri) : toute zone de posé, ZMT comprise (création d'une zone, équipe d'un passage) */
+const PW_STEPS = new Set(['zmt', 'tzmt', 'oso', 'sumz', 'inter', 'cl', 'vec']); /* v0.56.1 (Henri) : toute zone de posé, ZMT comprise ; v0.57.0 : étape Vecteur aussi */
 function pwZmtPlacing() { return placing === 'Z' || placing === 'TZ' || placing === 'TM'; }
 window.pwZmtPlacing = pwZmtPlacing;
 map.on('moveend', () => { if (pwZmtPlacing() && current.show.power && window.powerAuto) window.powerAuto(false); }); /* pose de la ZMT : lignes de l'endroit regardé */
+/* v0.57.0 (Henri, 01/12) : à l'étape Vecteur, la zone de relaxation et chaque fichier ZRT / zone de danger s'affichent d'office (avec les
+   lignes électriques), puis se remasquent en quittant l'étape, seulement s'ils étaient masqués avant. Marques : show.relaxTmp, z.tmpShow. */
 function powerTmpSync() { try {
-  const S = current.show, want = !!((placing && typeof placing === 'object' && placing.kind === 'alt') || pwZmtPlacing() || (curStepId && PW_STEPS.has(curStepId)));
-  if (want && !S.power) { S.power = true; S.pwTmp = true; persist(); redraw(); if (window.powerAuto) setTimeout(() => window.powerAuto(false), 300); }
-  else if (!want && S.pwTmp) { S.power = false; delete S.pwTmp; persist(); redraw(); }
+  const S = current.show, vec = curStepId === 'vec', want = !!((placing && typeof placing === 'object' && placing.kind === 'alt') || pwZmtPlacing() || (curStepId && PW_STEPS.has(curStepId)));
+  let ch = false;
+  if (want && !S.power) { S.power = true; S.pwTmp = true; ch = true; if (window.powerAuto) setTimeout(() => window.powerAuto(false), 300); }
+  else if (!want && S.pwTmp) { S.power = false; delete S.pwTmp; ch = true; }
+  if (vec && !S.relax) { S.relax = true; S.relaxTmp = true; ch = true; } else if (!vec && S.relaxTmp) { S.relax = false; delete S.relaxTmp; ch = true; }
+  (current.zrt || []).forEach(z => { if (vec && z.show === false) { z.show = true; z.tmpShow = true; ch = true; } else if (!vec && z.tmpShow) { z.show = false; delete z.tmpShow; ch = true; } });
+  if (ch) { persist(); redraw(); }
 } catch (e) {} }
+/* v0.57.0 : boutons d'import (altitudes, météo) en place ; la lecture des fichiers (MNT GeoTIFF, GRIB PMIA V2) viendra avec la partie B hors ligne, quand Sancho aura fourni ses fichiers d'exemple */
+['btnAltiImp', 'btnWxImp'].forEach(id => { const b = $(id); if (b) b.addEventListener('click', () => toast(id === 'btnAltiImp' ? 'Import d\'une carte des altitudes : pas encore disponible (attend les fichiers d\'exemple de Sancho). Celle d\'Internet est utilisée.' : 'Import d\'un fichier météo : pas encore disponible (attend les fichiers d\'exemple de Sancho). Les vents d\'Internet sont utilisés.')); });
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
 function syncSteps() {
   const I = isv(), SL = stepList(), states = SL.map(stepState), n = SL.length, fi = SL.findIndex(x => x.id === stepFocus), open = s => s === 'todo' || s === 'recheck';
