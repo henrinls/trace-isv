@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.58.0';
+const VERSION = '0.59.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -24,7 +24,7 @@ const isDark = c => c === '#000000';
 /* Vx, Vz et vitesse de chute : vraies à 1 000 m en atmosphère standard, pour une MTE de 150 kg. La MTE est celle du PARA
    (lui + parachute + charge), saisie dans l'équipe, 150 kg par défaut : ce n'est pas une caractéristique de la voile (v0.4.1). */
 const MTE_DEF = 150;
-const DEFAULT_PARAMS = { canopies: [{ id: 'ph', name: 'Phantom', vx: 9, vz: 2, hM: 1000, mteM: 150, hOpenM: 1000, mteOpenM: 150, lossM: 100 }], margin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, osoFt: 1900, offKm: 200, tRef: 4,
+const DEFAULT_PARAMS = { canopies: [{ id: 'ph', name: 'Phantom', vx: 9, vz: 2, hM: 1000, mteM: 150, hOpenM: 1000, mteOpenM: 150, lossM: 100 }], margin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4,
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -128,7 +128,7 @@ function newPara(canopy) { return { id: uid('p'), name: '', canopy: canopy || (p
 function newIsv(name) {
   return { id: uid('i'), name: name || 'ISV 1', ptu: null, hPtu: dv('hPtu'), ptuElev: null, team: Array.from({ length: Math.max(1, Math.min(60, Math.round(dv('nParas')) || 4)) }, () => newPara()),
     tGreen: dv('tGreen'), tRed: dv('tRed'), fl: dv('fl') || 295, acMs: dv('acMs') || 65, apprNm: dv('apprNm'), exitNm: dv('exitNm'), apprV: 1, /* v0.45.0 : approche avant le vert et dégagement après le rouge (NM) */ tFall: (typeof prm !== 'undefined' && +prm.tRef > 0) ? +prm.tRef : 4, capManual: null, vecHeading: null, reversed: false, dropId: null, manual: null, relaxRef: 'green',
-    secLong: dv('secLong'), secLat: dv('secLat'), alti: null, points: [], when: null };
+    secLong: dv('secLong'), secLat: dv('secLat'), alti: null, points: [], shapes: [], when: null }; /* v0.59.0 : formes libres */
 }
 function upIsv(I) {
   const d = newIsv(I && I.name); if (!I) return d;
@@ -157,7 +157,7 @@ function upgrade(z) {
   z.isvs.forEach(x => { if (x.link && x.zst === undefined) { const L = z.isvs.find(q => q.id === x.link.to && !q.link); x.zst = x.ptu ? 'ok' : 'todo'; if (L && L.ptu && x.ptu && !x.ozmt && Math.abs(L.ptu.lat - x.ptu.lat) < 1e-5 && Math.abs(L.ptu.lng - x.ptu.lng) < 1e-5) x.zsrc = L.id; } });
   if (!z.isvs.some(i => i.id === z.cur)) z.cur = z.isvs[0].id;
   z.zrt = Array.isArray(z.zrt) ? z.zrt : [];
-  z.show = Object.assign({ relax: true, label: true, trace: true, vec: true, appr: true, ptu: true, oso: true, sec: false, lost: false, reach: false, alt: true, sum: true, free: true, zrt: true, power: false }, /* v0.45.0 : bouton Affichage */ typeof z.show === 'object' && z.show ? z.show : {});
+  z.show = Object.assign({ relax: true, label: true, trace: true, vec: true, appr: true, ptu: true, oso: true, sec: false, lost: false, reach: false, alt: true, sum: true, free: true, shape: true, zrt: true, power: false }, /* v0.45.0 : bouton Affichage */ typeof z.show === 'object' && z.show ? z.show : {});
   if (!z.reachV) { z.show.reach = false; z.reachV = 1; } /* v0.51.0 : les pointillés du PTU s'affichent pendant la pose, puis seulement par l'interrupteur */
   if (typeof z.when !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:00$/.test(z.when)) z.when = nowWhen(); // date et heure du saut
   /* v0.14.0 : chaque ISV a sa date et son heure (current.when = copie de celle de l'ISV ouverte) */
@@ -1242,6 +1242,7 @@ function draw(light) {
     keep('pt_' + pt.id, pt, ic, 250, ll => { if ((pt.auto === 'S' || pt.kind === 'zd') && sol && sol.ok && sol.trace.length > 1) { ll = Calc.nearestOn(sol.trace, ll).pt; if (mk['pt_' + pt.id]) mk['pt_' + pt.id].setLatLng(LL(ll)); } /* v0.23.0 (Henri) : un sommet S reste sur la trace (projeté à la perpendiculaire) */ pt.lat = ll.lat; pt.lng = ll.lng; }, () => { if (pt.auto === 'S') { placeSummit(pt, { lat: pt.lat, lng: pt.lng }); return; } if (pt.kind === 'zd') pt.sig = traceSig(); persist(); pt.elev = null; pointElev(pt); syncSumWarn(); redraw(); }, () => pointMenu(pt));
   });
   Object.keys(mk).filter(k => k.startsWith('pt_') && !seen[k]).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; });
+  drawShapes(SH); /* v0.59.0 : formes libres (et leurs poignées en mode Déformer) */
 
   if (!sol || !sol.ok) { noVecHandles(); ouvHandles(null, 'ouvP'); ouvHandles(null, 'ouvE'); ouvHandles(null, 'osoL'); ouvHandles(null, 'osoP');
     ptuLab = []; if (sol && sol.pend) { drawOthers(I, light); drawAppr(); drawPtuZones(light); drawPending(I); } /* v0.51.0 : équipe du passage pas encore posée */
@@ -1514,7 +1515,7 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm);
+  setVal('p_margin', prm.margin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm);
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
@@ -1551,6 +1552,7 @@ const SHOW_ITEMS = [
   ['alt', 'Zones de posé', '<circle cx="12" cy="12" r="6" fill="none" stroke="#000" stroke-width="4.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#ff2020" stroke-width="2.6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" stroke="#ff2020" stroke-width="2.2"/>', true],
   ['sum', 'Sommets, zones délicates', '<rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)" fill="#b388ff" stroke="#111" stroke-width="2"/>', true],
   ['free', 'Points libres', '<rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)" fill="#fff" stroke="#111" stroke-width="2"/>', true],
+  ['shape', 'Formes libres', '<path d="M3 17l6-9 5 6 7-9" fill="none" stroke="#000" stroke-width="5"/><path d="M3 17l6-9 5 6 7-9" fill="none" stroke="#fff" stroke-width="2.6"/>', true],
   ['power', 'Lignes électriques', '<path d="M3 18C8 10 16 10 21 18" fill="none" stroke="#000" stroke-width="4.5" opacity=".5"/><path d="M3 18C8 10 16 10 21 18" fill="none" stroke="#ffc400" stroke-width="2.4"/><path d="M12 4l-3 7h4l-2 7" fill="none" stroke="#ffc400" stroke-width="1.8"/>', false]]; /* v0.52.0 : le bouton « ZRT » global est remplacé par un bouton par couche importée */
 let showOpen = false;
 function syncShowPop() {
@@ -1709,6 +1711,7 @@ $('t_hour').addEventListener('change', e => setTWhen(tWhen.slice(0, 11) + e.targ
 
 // ---------- Placement de la ZMT, du PTU et des points ----------
 function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepBar); powerTmpSync();
+  if (placing && typeof placing === 'object' && /^shape/.test(placing.kind)) { shapeBanner(); return; } /* v0.59.0 */
   if (ptOpen && !placing) { setBanner('Choisis le type de point à droite du ＋ Point.', 'Type de point ?'); return; }
   if (placing === 'TZ' || placing === 'TP' || placing === 'TM') { const n = teamNo(isv()); /* v0.51.0 : pose d'une équipe du passage */
     setBanner(placing === 'TZ' ? `Touche la carte pour poser la ZMT de l'équipe ${tl(n)}. Pour prendre la même zone qu'une autre équipe, touche SA ZMT : son PTU est repris avec.` : placing === 'TP' ? `Touche la carte pour poser le PTU de l'équipe ${tl(n)}. Pointillé intérieur : possible sans rien bouger ; pointillé extérieur : possible en décalant le passage. Pour déplacer sa ZMT, touche-la.` : `Touche le nouvel emplacement de la ZMT de l'équipe ${tl(n)}.`,
@@ -1739,14 +1742,14 @@ function syncPtPop() { if (window._stepsReady) requestAnimationFrame(syncStepBar
   const pop = $('ptPop'); pop.classList.toggle('hidden', !ptOpen);
   if (!ptOpen) return;
   const k = placing && typeof placing === 'object' ? placing.kind : null;
-  $('ptAlt').classList.toggle('on', k === 'alt'); $('ptFree').classList.toggle('on', k === 'free'); $('ptZd').classList.toggle('on', k === 'zd'); syncPtColors();
+  $('ptAlt').classList.toggle('on', k === 'alt'); $('ptFree').classList.toggle('on', k === 'free'); $('ptZd').classList.toggle('on', k === 'zd'); $('ptShape').classList.toggle('on', shRow); $('ptShapeRow').classList.toggle('hidden', !shRow); syncPtColors();
   const r = $('qPoint').getBoundingClientRect(); pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(r.top + r.height / 2 - 22)}px`;
 }
 function openPtPop() { closeSheet(); suspended = null; /* v0.19.0 : la mesure reste affichée pour poser un point sur un de ses bouts */ ptOpen = true; ptPal = false; if (placing && typeof placing === 'object' && placing.kind !== 'move') placing = null; placeBanner(); fillInputs(); syncPtPop(); }
 function closePtPop() { ptOpen = false; ptPal = false; if (placing && typeof placing === 'object' && placing.kind !== 'move') placing = null; placeBanner(); fillInputs(); syncPtPop(); }
 $('qPoint').addEventListener('click', () => { if (ptOpen) closePtPop(); else openPtPop(); });
-$('ptAlt').addEventListener('click', () => { ptPal = false; placing = { kind: 'alt' }; placeBanner(); fillInputs(); syncPtPop(); });
-$('ptFree').addEventListener('click', () => { ptPal = false; placing = { kind: 'free', color: ptColor }; placeBanner(); fillInputs(); syncPtPop(); });
+$('ptAlt').addEventListener('click', () => { ptPal = false; shRow = false; placing = { kind: 'alt' }; placeBanner(); fillInputs(); syncPtPop(); });
+$('ptFree').addEventListener('click', () => { ptPal = false; shRow = false; placing = { kind: 'free', color: ptColor }; placeBanner(); fillInputs(); syncPtPop(); });
 $('ptZd').addEventListener('click', () => { ptPal = false; if (!sol || !sol.ok) { toast('Il faut d\'abord une trace (ZMT et PTU)'); return; } const P = isv().points, orph = P.find(d => d.kind === 'zd' && d.role === 'deb' && !P.some(f => f.kind === 'zd' && f.role === 'fin' && f.zid === d.zid)); /* v0.36.0 : un début sans fin → on pose sa fin */
   placing = orph ? { kind: 'zd', stage: 'fin', zid: orph.zid } : { kind: 'zd', stage: 'deb' }; if (orph) toast('Zone délicate sans fin : touche la trace à la FIN'); placeBanner(); fillInputs(); syncPtPop(); });
 function addZd(p, what) { /* v0.27.0 : début puis fin d'une zone délicate, posés exactement sur la trace */
@@ -1823,6 +1826,7 @@ function renderPtList() {
 }
 $('btnAddPt').addEventListener('click', async () => { if (!(await askZoneName())) return; openPtPop(); });
 function pointMenu(pt) {
+  $('peMove').textContent = '📍 Repositionner (toucher la carte)'; $('peShape').classList.add('hidden'); /* v0.59.0 : boutons partagés avec le menu des formes */
   $('peText').innerHTML = `<b>${pt.kind === 'alt' ? 'Zone de posé alternative' : pt.kind === 'zd' ? 'Zone délicate' : 'Point libre'}</b><br><small>${fmtPos(pt)}${typeof pt.elev === 'number' ? ' · ' + fmtInt(pt.elev) + ' m' : ''}</small>`;
   $('peName').value = ptName(pt); $('peName').readOnly = !!pt.auto; /* v0.20.0 : S et P nommés tout seuls, pas de renommage */
   const close = () => { $('ptEdit').classList.add('hidden'); $('peOk').onclick = $('peCancel').onclick = $('peDel').onclick = $('peMove').onclick = null; };
@@ -1833,6 +1837,105 @@ function pointMenu(pt) {
   $('peDel').onclick = async () => { close(); if (!(await ask(`Supprimer « ${pointLabel(pt) || 'ce point'} » ?`))) return; delPoint(pt); };
   $('ptEdit').classList.remove('hidden');
 }
+
+// ---------- Formes libres (v0.59.0, Henri, 01/12) ----------
+/* Trait (ligne brisée), zone (ligne fermée), cercle déformable en ellipse. Rangées dans l'ISV (I.shapes), toujours exportées dans le
+   GPX (une trace par forme, comme CASPER NG) et dessinées sur la carte du PDF. Forme d'une ellipse : centre c, demi-axes a et b (m),
+   rot = cap de l'axe a (degrés, sens horaire depuis le nord) ; un cercle est une ellipse où a = b. */
+const SHP_T = { line: 'Trait', poly: 'Zone fermée', ell: 'Cercle / ellipse' };
+function shpOf(id) { return (isv().shapes || []).find(f => f.id === id); }
+function ellPts(f, n) { n = n || 72; const r = (+f.rot || 0) * Math.PI / 180, u = { x: Math.sin(r), y: Math.cos(r) }, v = { x: u.y, y: -u.x }, out = [];
+  for (let k = 0; k < n; k++) { const t = 2 * Math.PI * k / n, ca = f.a * Math.cos(t), sb = f.b * Math.sin(t); out.push(Calc.fromLocal(f.c, { x: u.x * ca + v.x * sb, y: u.y * ca + v.y * sb })); }
+  return out; }
+function shpLine(f) { /* contour à dessiner ou exporter ; fermé (1er point répété) pour une zone ou une ellipse */
+  if (f.type === 'ell') { const P = ellPts(f); return P.concat([P[0]]); }
+  const P = (f.pts || []).map(p => ({ lat: p.lat, lng: p.lng })); return f.type === 'poly' && P.length > 2 ? P.concat([P[0]]) : P; }
+function shpCenter(f) { if (f.type === 'ell') return f.c; const P = f.pts || []; return { lat: P.reduce((a, p) => a + p.lat, 0) / P.length, lng: P.reduce((a, p) => a + p.lng, 0) / P.length }; }
+function shpLabelAt(f) { return f.type === 'ell' ? Calc.fromLocal(f.c, { x: 0, y: f.b > 0 ? Math.max(f.a, f.b) : 0 }) : f.type === 'poly' ? shpCenter(f) : f.pts[0]; }
+function shpAxes(f) { const r = (+f.rot || 0) * Math.PI / 180, u = { x: Math.sin(r), y: Math.cos(r) }, v = { x: u.y, y: -u.x }; return { u, v }; }
+function shpLen(P) { let L = 0; for (let i = 1; i < P.length; i++) L += Calc.dist(P[i - 1], P[i]); return L; }
+const shHandle = cls => L.divIcon({ className: 'shh ' + cls, iconSize: [26, 26], iconAnchor: [13, 13], html: '<span></span>' });
+function drawShapes(SH) {
+  const I = isv(), ed = placing && typeof placing === 'object' && placing.kind === 'shapeEdit' ? placing.id : null, seen = {};
+  if (SH.shape !== false || ed) (I.shapes || []).forEach(f => {
+    const P = shpLine(f).map(LL); if (P.length < 2) return; const on = f.id === ed;
+    L.polyline(P, { color: '#000', weight: 6.5, opacity: .45, interactive: false, lineJoin: 'round' }).addTo(fig);
+    L.polyline(P, { color: on ? '#ffd400' : '#fff', weight: 3, opacity: .95, interactive: false, lineJoin: 'round', dashArray: on ? '8 6' : null }).addTo(fig);
+    if (!placing) L.polyline(P, { color: '#000', weight: 22, opacity: 0, bubblingMouseEvents: false }).on('click', ev => { L.DomEvent.stop(ev); if (Date.now() < suppressClickUntil) return; shapeMenu(f); }).addTo(fig); /* bande invisible pour toucher la forme au doigt */
+    if (f.name) lbl(shpLabelAt(f), esc(f.name)).addTo(fig);
+  });
+  const f = ed ? shpOf(ed) : null;
+  if (f) {
+    const end = () => { persist(); redraw(); }, mv = fn => ll => { fn(ll); dragRecalc(); };
+    if (f.type === 'ell') { const { u, v } = shpAxes(f);
+      const hc = keep('sh_c', f.c, shHandle('c'), 900, mv(ll => { f.c = ll; }), end); seen.sh_c = 1;
+      keep('sh_a', Calc.fromLocal(f.c, { x: u.x * f.a, y: u.y * f.a }), shHandle('a'), 910, mv(ll => { const q = Calc.toLocal(f.c, ll); f.a = Math.max(5, Math.hypot(q.x, q.y)); f.rot = (Math.atan2(q.x, q.y) * 180 / Math.PI + 360) % 360; }), end); seen.sh_a = 1;
+      keep('sh_b', Calc.fromLocal(f.c, { x: v.x * f.b, y: v.y * f.b }), shHandle('b'), 910, mv(ll => { const q = Calc.toLocal(f.c, ll); f.b = Math.max(5, Math.abs(q.x * v.x + q.y * v.y)); }), end); seen.sh_b = 1;
+      if (hc) hc._lpMenu = () => [{ label: '◯ Remettre en cercle', fn: () => { f.b = f.a; end(); } }];
+    } else {
+      const n = f.pts.length, min = f.type === 'poly' ? 3 : 2;
+      f.pts.forEach((p, k) => { const key = 'sh_v' + k; seen[key] = 1;
+        const m = keep(key, p, shHandle('v'), 900, mv(ll => { f.pts[k] = { lat: ll.lat, lng: ll.lng }; }), end);
+        if (m) m._lpMenu = () => n > min ? [{ label: '🗑 Supprimer ce point', fn: () => { f.pts.splice(k, 1); end(); } }] : [{ label: `Il faut au moins ${min} points`, fn: () => {} }]; });
+      const segs = f.type === 'poly' ? n : n - 1;
+      for (let k = 0; k < segs; k++) { const a = f.pts[k], b = f.pts[(k + 1) % n], key = 'sh_m' + k; seen[key] = 1;
+        keep(key, { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 }, shHandle('m'), 890, null, null, () => { f.pts.splice(k + 1, 0, { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 }); end(); }); }
+    }
+  }
+  /* tracé en cours : points déjà touchés */
+  if (placing && typeof placing === 'object' && placing.kind === 'shape' && placing.pts.length) { const P = placing.pts.concat(placing.type === 'poly' && placing.pts.length > 2 ? [placing.pts[0]] : []).map(LL);
+    L.polyline(P, { color: '#000', weight: 6.5, opacity: .45, interactive: false }).addTo(fig); L.polyline(P, { color: '#ffd400', weight: 3, dashArray: '8 6', interactive: false }).addTo(fig);
+    placing.pts.forEach(p => L.circleMarker(LL(p), { radius: 5, color: '#111', weight: 1.5, fillColor: '#ffd400', fillOpacity: 1, interactive: false }).addTo(fig)); }
+  Object.keys(mk).filter(k => k.startsWith('sh_') && !seen[k]).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; });
+}
+function startShape(type) { ptPal = false; shRow = false; ptOpen = false; placing = { kind: 'shape', type, pts: [] }; stopMeasure(); closeSheet(); placeBanner(); syncPtPop(); fillInputs(); redraw(); }
+async function shapeName(f) { const n = await ask(`Nom de la forme (facultatif) :`, f.name || ''); if (n !== null) f.name = cleanPtName(n); }
+async function shapeClick(what, p) {
+  const q = { lat: p.lat, lng: p.lng };
+  if (what.kind === 'shapeEdit') { shapeDone(); return; } /* toucher la carte = fini */
+  if (what.kind === 'shapeMove') { const f = shpOf(what.id); placing = null; if (f) { const d = Calc.toLocal(shpCenter(f), q); if (f.type === 'ell') f.c = q; else f.pts = f.pts.map(x => Calc.fromLocal(x, d)); persist(); toast(`« ${f.name || SHP_T[f.type]} » déplacée`); } placeBanner(); redraw(); return; }
+  if (what.type === 'ell') { /* cercle : le centre, puis les poignées */
+    const R = Math.max(20, Math.round(mPerPx(q) * Math.min(map.getSize().x, map.getSize().y) * 0.18 / 10) * 10);
+    const f = { id: uid('f'), type: 'ell', name: '', c: q, a: R, b: R, rot: 0 }; (isv().shapes = isv().shapes || []).push(f);
+    placing = { kind: 'shapeEdit', id: f.id, fresh: true }; persist(); placeBanner(); redraw(); return; }
+  what.pts.push(q); placeBanner(); redraw();
+}
+async function shapeDone() { /* bouton ✓ du bandeau, ou toucher la carte en mode Déformer */
+  const P = placing; if (!P || typeof P !== 'object') return;
+  if (P.kind === 'shape') { const min = P.type === 'poly' ? 3 : 2; if (P.pts.length < min) { toast(`Touche au moins ${min} points`); return; }
+    const f = { id: uid('f'), type: P.type, name: '', pts: P.pts.slice() }; placing = null; placeBanner(); await shapeName(f);
+    (isv().shapes = isv().shapes || []).push(f); persist(); redraw(); toast(`${SHP_T[f.type]} ajouté${f.type === 'poly' ? 'e' : ''} : touche-la pour la déformer`); return; }
+  if (P.kind === 'shapeEdit') { const f = shpOf(P.id); placing = null; placeBanner(); if (f && P.fresh) await shapeName(f); persist(); redraw(); }
+}
+function shapeBanner() {
+  const P = placing, f = P.id ? shpOf(P.id) : null, nm = f ? (f.name || SHP_T[f.type].toLowerCase()) : '';
+  if (P.kind === 'shape') { const n = P.pts.length, min = P.type === 'poly' ? 3 : 2;
+    if (P.type === 'ell') setBanner('Touche la carte au CENTRE du cercle, puis tire les poignées.', 'Cercle : touche le centre');
+    else setBanner(`Touche la carte point par point (${n} posé${n > 1 ? 's' : ''})${n >= min ? ', puis ✓ pour terminer' : ''}.`, `${SHP_T[P.type]} : ${n} point${n > 1 ? 's' : ''}`);
+    if (P.type !== 'ell' && n >= min) addBannerDone('✓ Terminer'); return; }
+  if (P.kind === 'shapeMove') { setBanner(`Touche la carte : « ${nm} » y est déplacée (son centre vient à l'endroit touché).`, `Déplacer « ${nm} »`); return; }
+  setBanner(f && f.type === 'ell' ? 'Appui long puis glisser : le carré déplace le cercle, la poignée ronde règle la longueur et l\'orientation, la poignée losange la largeur (cercle → ellipse). Toucher la carte ou ✓ : fini.'
+    : 'Appui long puis glisser : déplace un point. Petit « + » : ajoute un point au milieu d\'un segment. Appui long sans bouger sur un point : le supprimer. Toucher la carte ou ✓ : fini.', `Déformer « ${nm} »`);
+  addBannerDone('✓ Fini');
+}
+function addBannerDone(t) { const b = $('banner'); if (b.querySelector('.bdone')) return; const d = document.createElement('button'); d.className = 'bdone'; d.textContent = t; d.onclick = e => { e.stopPropagation(); shapeDone(); }; b.append(d); }
+function shapeMenu(f) {
+  const P = shpLine(f), dim = f.type === 'ell' ? (Math.abs(f.a - f.b) < 1 ? `cercle de ${fmtInt(2 * f.a)} m de diamètre` : `ellipse de ${fmtInt(2 * f.a)} × ${fmtInt(2 * f.b)} m`) : `${f.pts.length} points · ${f.type === 'poly' ? 'périmètre' : 'longueur'} ${fmtDist(shpLen(P))}`;
+  $('peText').innerHTML = `<b>Forme libre : ${SHP_T[f.type].toLowerCase()}</b><br><small>${dim} · toujours exportée dans le GPX</small>`;
+  $('peName').value = f.name || ''; $('peName').readOnly = false;
+  $('peMove').textContent = '📍 Déplacer en entier (toucher la carte)'; $('peShape').classList.remove('hidden');
+  const save = () => { f.name = cleanPtName($('peName').value); };
+  const close = () => { $('ptEdit').classList.add('hidden'); $('peOk').onclick = $('peCancel').onclick = $('peDel').onclick = $('peMove').onclick = $('peShape').onclick = null; };
+  $('peOk').onclick = () => { save(); close(); persist(); redraw(); };
+  $('peShape').onclick = () => { save(); close(); persist(); placing = { kind: 'shapeEdit', id: f.id }; placeBanner(); redraw(); };
+  $('peMove').onclick = () => { save(); close(); persist(); placing = { kind: 'shapeMove', id: f.id }; placeBanner(); redraw(); };
+  $('peCancel').onclick = close;
+  $('peDel').onclick = async () => { close(); if (!(await ask(`Supprimer la forme « ${f.name || SHP_T[f.type].toLowerCase()} » ?`))) return; isv().shapes = (isv().shapes || []).filter(x => x.id !== f.id); persist(); redraw(); };
+  $('ptEdit').classList.remove('hidden');
+}
+let shRow = false; /* sous-boutons Trait / Zone / Cercle ouverts à côté du bouton Forme */
+$('ptShape').addEventListener('click', () => { ptPal = false; shRow = !shRow; if (placing && typeof placing === 'object' && placing.kind !== 'move') placing = null; placeBanner(); syncPtPop(); });
+$('shLine').addEventListener('click', () => startShape('line')); $('shPoly').addEventListener('click', () => startShape('poly')); $('shEll').addEventListener('click', () => startShape('ell'));
 
 // ---------- Mesure : cap et distance entre deux points touchés (dans l'ordre) ----------
 const measLayer = L.layerGroup().addTo(map);
@@ -1911,6 +2014,7 @@ map.on('click', e => {
   /* v0.19.0 : un point posé tout près du point temporaire de la coupe ou d'un point de mesure se cale dessus (comme prepo-PA) */
   const sn = snapPlace({ lat: e.latlng.lat, lng: e.latlng.lng }), p = sn.p;
   if (sn.temp) setTempPt(null);
+  if (what && typeof what === 'object' && /^shape/.test(what.kind)) { shapeClick(what, sn.p); fillInputs(); return; } /* v0.59.0 : formes libres */
   placing = null; placeBanner();
   if (what === 'Z') setZmt(p); else if (what === 'P') setPtu(p);
   else if (what === 'TZ') teamZmtAt(p); else if (what === 'TM') teamZmtMove(p);
@@ -2698,7 +2802,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -2801,7 +2905,7 @@ $('btnDupIsv').addEventListener('click', async () => {
      la copie prend le nom par défaut (date et heure) */
   if (src.nameAuto) { if (!src.autoSuf) src.autoSuf = 1; const base = isvAutoBase(src); I.autoSuf = 1 + Math.max(...current.isvs.filter(x => x.nameAuto && isvAutoBase(x) === base).map(x => x.autoSuf || 0)); src.name = isvAutoName(src); }
   else { I.nameAuto = true; I.autoSuf = 0; }
-  I.name = isvAutoName(I); I.team.forEach(p => { const old = p.id; p.id = uid('p'); if (I.dropId === old) I.dropId = p.id; if (I.relaxRef === old) I.relaxRef = p.id; }); I.points.forEach(pt => { pt.id = uid('q'); });
+  I.name = isvAutoName(I); I.team.forEach(p => { const old = p.id; p.id = uid('p'); if (I.dropId === old) I.dropId = p.id; if (I.relaxRef === old) I.relaxRef = p.id; }); I.points.forEach(pt => { pt.id = uid('q'); }); (I.shapes || []).forEach(f => { f.id = uid('f'); });
   current.isvs.push(I); openIsv(I.id);
 });
 function loadZone(id, keepIsvTab) {
@@ -3020,24 +3124,35 @@ async function getTileBlob(url) {
 }
 
 // ---------- Export GPX ----------
+/* v0.59.0 (Henri, 01/12, vidéo CASPER NG / trace-isv sur son téléphone + GPX CASPER) : son appli de téléphone n'affiche pas les points
+   d'un itinéraire (<rte>), seulement les <wpt> et les lignes. Donc, comme CASPER : chaque point de passage est aussi un <wpt>, symbole
+   « Waypoint » (étoile sur son téléphone), nommé par sa hauteur (avec -MINI) ; PTU en étoile ; zones de posé et ZMT avec le symbole
+   de Param (prm.gpxZoneSym, « Waypoint » par défaut : la cible n'est pas encore identifiée) ; trace en itinéraire seul (plus de
+   trace en double) ; vecteur = UNE ligne sans nom avec un petit trait à DROITE du sens de vol pour chaque sortie (prm.gpxTick m),
+   plus de points DEBUT LARG, P1…, FIN LARG ; formes libres = une ligne chacune. Zone de relaxation non exportée (Henri). */
 function gpxText() {
-  const I = isv(), s = sol, x = t => esc(t).replace(/'/g, '&apos;'), ll = p => `lat="${p.lat.toFixed(6)}" lon="${p.lng.toFixed(6)}"`;
-  const wpt = (p, name, sym, ele) => `  <wpt ${ll(p)}>${ele != null ? `<ele>${Math.round(ele)}</ele>` : ''}<name>${x(name)}</name><sym>${sym}</sym></wpt>\n`;
-  const trk = (name, pts, color) => `  <trk><name>${x(name)}</name><extensions><gpxx:TrackExtension><gpxx:DisplayColor>${color}</gpxx:DisplayColor></gpxx:TrackExtension></extensions><trkseg>\n` +
-    pts.map(p => `    <trkpt ${ll(p)}>${p.h != null ? `<ele>${Math.round(s.elev0 + p.h)}</ele>` : ''}</trkpt>\n`).join('') + `  </trkseg></trk>\n`;
-  const MI = traceMini(), tn = (p, i) => (i === s.trace.length - 1 ? 'PTU' : String(Math.round(p.h))) + miniTag(MI, i); /* v0.46.0 : le début de trace porte sa hauteur, OUV = ouverture du para sur la trace */
+  const I = isv(), s = sol, x = t => esc(t).replace(/'/g, '&apos;'), ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lng.toFixed(7)}"`;
+  const wpt = (p, name, sym, ele) => `  <wpt ${ll(p)}>${ele != null ? `<ele>${Math.round(ele)}</ele>` : ''}<name>${x(name)}</name><sym>${x(sym)}</sym></wpt>\n`;
+  const col = (tag, c) => c ? `<extensions><gpxx:${tag}><gpxx:DisplayColor>${c}</gpxx:DisplayColor></gpxx:${tag}></extensions>` : '';
+  const trk = (name, pts, color) => `  <trk><name>${x(name)}</name>${col('TrackExtension', color)}<trkseg>\n` + pts.map(p => `    <trkpt ${ll(p)}></trkpt>\n`).join('') + `  </trkseg></trk>\n`;
+  const MI = traceMini(), tn = (p, i) => (i === s.trace.length - 1 ? 'PTU' : String(Math.round(p.h))) + miniTag(MI, i);
+  const STAR = 'Waypoint', ZSYM = String(prm.gpxZoneSym || '').trim() || STAR, ouv = s.attachOuv || s.trace[0];
   let o = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="trace-isv ${VERSION}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">\n` +
     `  <metadata><name>${x(current.name + ' - ' + I.name)}</name><time>${new Date().toISOString()}</time></metadata>\n`;
-  // Points : ZMT, OUV, PTU, début et fin de largage, sorties, points de l'ISV
-  if (zmtOf()) o += wpt(zmtOf(), 'ZMT', 'Flag, Red');
-  o += wpt(s.attachOuv || s.trace[0], 'OUV', 'Flag, Blue', s.elev0 + s.hOpen) + wpt(I.ptu, 'PTU', 'Flag, Green', s.elev0 + I.hPtu);
-  o += wpt(s.vec.green, 'DEBUT LARG', 'Navaid, Green', s.altRel) + wpt(s.vec.red, 'FIN LARG', 'Navaid, Red', s.altRel);
-  s.vec.exits.forEach(e => { const p = I.team[e.i]; o += wpt(e, `P${e.i + 1}${p.name ? ' ' + p.name : ''}`, 'Navaid, Black', s.altRel); });
-  isv().points.forEach(pt => { o += wpt(pt, pointLabel(pt) || (pt.kind === 'alt' ? 'ZMT ALT' : 'POINT'), pt.kind === 'alt' ? 'Flag, Red' : 'Pin, Blue', pt.elev); });
-  // Trace : itinéraire à suivre, de l'ouverture terminée au PTU (les points intermédiaires portent leur hauteur)
-  o += `  <rte><name>${x('TRACE ' + I.name)}</name>\n` + s.trace.map((p, i) => `    <rtept ${ll(p)}><ele>${Math.round(s.elev0 + p.h)}</ele><name>${tn(p, i)}</name><sym>Waypoint</sym></rtept>\n`).join('') + `  </rte>\n`;
-  // Trace et vecteur en simples lignes
-  o += trk('TRACE ' + I.name, s.trace, 'Magenta') + trk('VECTEUR ' + I.name, [s.vec.green].concat(s.vec.exits, [s.vec.red]).map(p => ({ lat: p.lat, lng: p.lng })), 'Black');
+  // Points : ZMT et zones de posé (cible si le symbole est connu), OUV, points de passage et PTU (étoiles), autres points
+  if (zmtOf()) o += wpt(zmtOf(), 'ZMT', ZSYM, zmtElev());
+  o += wpt(ouv, 'OUV', 'Flag, Blue', s.elev0 + s.hOpen);
+  s.trace.forEach((p, i) => { if (i === s.trace.length - 1 || (i === 0 && Calc.dist(p, ouv) < 300)) return; /* le haut de la trace = OUV (à quelques dizaines de mètres près quand le vecteur a glissé) */ o += wpt(p, tn(p, i), STAR, s.elev0 + p.h); });
+  o += wpt(I.ptu, 'PTU', STAR, s.elev0 + I.hPtu);
+  I.points.forEach(pt => { o += wpt(pt, pointLabel(pt) || (pt.kind === 'alt' ? 'ZMT ALT' : 'POINT'), pt.kind === 'alt' ? ZSYM : 'Pin, Blue', pt.elev); });
+  // Trace : itinéraire de l'ouverture terminée au PTU (lu comme une ligne par son téléphone, comme celui de CASPER)
+  o += `  <rte><name>${x('TRACE ' + I.name)}</name>${col('RouteExtension', 'Magenta')}\n` + s.trace.map((p, i) => `    <rtept ${ll(p)}><ele>${Math.round(s.elev0 + p.h)}</ele><name>${x(tn(p, i))}</name><sym>${STAR}</sym></rtept>\n`).join('') + `  </rte>\n`;
+  // Vecteur : une ligne, un trait à droite du sens de vol à chaque sortie
+  { const g = s.vec.green, d = Calc.toLocal(g, s.vec.red), n = Math.hypot(d.x, d.y) || 1, r = { x: d.y / n, y: -d.x / n }, Lt = Math.max(5, +prm.gpxTick || 80), V = [g];
+    s.vec.exits.forEach(e => { V.push(e, Calc.fromLocal(e, { x: r.x * Lt, y: r.y * Lt }), e); }); V.push(s.vec.red);
+    o += trk('', V, 'White'); }
+  // Formes libres : toujours exportées
+  (I.shapes || []).forEach(f => { const P = shpLine(f); if (P.length > 1) o += trk(f.name || '', P, 'White'); });
   return o + '</gpx>\n';
 }
 let pdfFile = null;
@@ -3259,6 +3374,9 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
     G.forEach(g => { const c2 = dot(g.ll, C_PTU, 4.5); shadowText('PTU É' + g.n.map(tl).join(', É'), c2.x + 9 * u, c2.y, C_PTU, 10); }); } /* v0.51.2 : PTU partagés regroupés, comme sur la carte */ /* v0.51.2 : ZMT des autres équipes du passage */
   if (SH.ptu) { const c = dot(I.ptu, C_PTU, 8); shadowText(`PTU ${fmtInt(I.hPtu)} m`, c.x - 12 * u, c.y, C_PTU, 11, 'right'); }
   isv().points.forEach(pt => { if (!(pt.kind === 'alt' ? SH.alt : (pt.auto === 'S' || pt.kind === 'zd') ? SH.sum : SH.free)) return; if (pt.kind === "alt") cible(pt, '#ff2020', pointLabel(pt)); else { const col = sStale(pt) || PB.ids.has(pt.id) || PB.ids.has(pt.zid) ? C_WARN : pt.auto === 'S' ? C_ZD : pt.color || '#fff', c = toC(pt), s = 5.5 * u; g.save(); g.translate(c.x, c.y); g.rotate(Math.PI / 4); g.fillStyle = col; g.strokeStyle = '#111'; g.lineWidth = 1.6 * u; g.fillRect(-s, -s, 2 * s, 2 * s); g.strokeRect(-s, -s, 2 * s, 2 * s); g.restore(); const lb = pointLabel(pt); if (lb) shadowText(lb, c.x + 12 * u, c.y, col, 11); } });
+  if (SH.shape !== false) (isv().shapes || []).forEach(f => { const P = shpLine(f).map(toC); if (P.length < 2) return; /* v0.59.0 : formes libres */
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); P.forEach((c, i) => (i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y))); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 4.6 * u; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2.2 * u; g.stroke(); g.restore();
+    if (f.name) { const c = toC(shpLabelAt(f)); shadowText(f.name, c.x + 6 * u, c.y - 7 * u, '#fff', 10); } });
   if (SH.vec) { const OP = ouvPts(), OV = OP ? ouvVec() : null; if (OV) { OV.forEach(p => dot(p, C_OUV_END, 4.5)); OP.forEach(p => dot(p, C_TRACE, 4.5)); const c = toC(sol.attachOuv); shadowText(`OUV ${fmtInt(sol.hOpen)}`, c.x - 12 * u, c.y - 16 * u, C_TRACE, 11, 'right'); } } /* v0.46.0 : points d'ouverture roses, OUV = para sur la trace */
   if (SH.lost) { const Z = lostZone(); if (Z) [[Z.near, `${fmt1(Z.vmax)} m/s`], [Z.far, `voile libérée P${Z.i + 1} · ${fmt1(Z.vmin)} m/s`]].forEach(([q, t]) => { const c = dot(q, '#fff', 4); shadowText(t, c.x - 9 * u, c.y, '#fff', 10, 'right'); }); } /* v0.49.0 : noms à gauche, les hauteurs de la trace sont à droite */
   if (SH.oso) { (lowPoints() || []).forEach(p => dot(p, C_GREY, 4.5)); (greyPoints() || []).forEach(p => dot(p, C_LOW, 4.5)); }

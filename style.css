@@ -382,3 +382,15 @@ h3.hgchk{display:flex;align-items:center;gap:8px}.gchk{display:inline-flex;align
 /* écran étroit (téléphone) : ⚙ seul, pour que ↶ ↷ tiennent à côté sans pousser les boutons ronds hors de l'écran */
 @media (max-width:440px){#top .parRow .plab{display:none}}
 #top .round{flex-shrink:0}
+
+/* v0.59.0 : formes libres — sous-boutons, poignées, bouton ✓ du bandeau */
+#ptShapeRow{display:flex;gap:6px}#ptShapeRow.hidden{display:none}
+.shh span{position:absolute;inset:6px;border-radius:50%;background:#fff;border:2px solid #111;box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+.shh.c span{border-radius:3px;background:#ffd400}
+.shh.b span{border-radius:2px;transform:rotate(45deg);inset:7px;background:#ffd400}
+.shh.a span{background:#ffd400}
+.shh.m span{inset:8px;background:rgba(255,255,255,.55);border-style:dashed}
+.shh.m span:after{content:"+";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 10px/1 system-ui;color:#111}
+.shh.lifting span{transform:scale(1.4)}
+#banner .bdone{display:inline-block;margin:7px 0 0 6px;background:#111;color:#ffd400;border:1px solid #111;padding:7px 18px;font-weight:700;border-radius:9px}
+.shh.b.lifting span{transform:rotate(45deg) scale(1.4)}
