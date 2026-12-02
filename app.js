@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.59.0';
+const VERSION = '0.60.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -1605,6 +1605,7 @@ $('j_hour').innerHTML = hourOpts; $('t_hour').innerHTML = hourOpts;
 function syncJump() {
   $('qWhen').innerHTML = `${fmtWhen(current.when).replace(' ', '<br>')}<br>FL${sol && sol.ok ? sol.fl : isv().fl}`;
   $('j_date').value = current.when.slice(0, 10); $('j_hour').value = current.when.slice(11, 13);
+  setVal('j_fl', sol && sol.ok ? sol.fl : isv().fl); $('j_fl').disabled = !!isv().link; /* v0.60.0 (Henri) : FL modifiable ici aussi ; équipe liée d'un passage : FL de la 1re équipe */
   const fz = wxFrozen(current.when.slice(0, 10)); $('wxInfo').innerHTML = (fz ? '<b>Vents de l\'export, gardés tels quels (rien ne se retélécharge).</b> ' : '') + wxStatus(wxFor(current.when.slice(0, 10)), current.when);
   $('j_wxNow').classList.toggle('hidden', !fz);
 }
@@ -1642,6 +1643,9 @@ $('j_wxNow').addEventListener('click', async () => { if (!(await ask('Abandonner
   await ensureWx(true); passMem = {}; solKey = null; compute(); syncJump(); redraw(); toast('Recalculé avec la prévision actuelle'); });
 $('j_date').addEventListener('change', e => { if (e.target.value) setWhen(e.target.value + current.when.slice(10)); });
 $('j_hour').addEventListener('change', e => setWhen(current.when.slice(0, 11) + e.target.value + ':00'));
+/* v0.60.0 (Henri, 02/12) : le FL saisi dans la fenêtre date / heure passe par la saisie de Prépa ISV (v_fl), donc exactement les mêmes règles
+   (trace gardée, passage, contrôles, messages) et la même valeur partout */
+$('j_fl').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v)) { syncJump(); return; } const f = $('v_fl'); f.value = String(Math.round(v)); f.dispatchEvent(new Event('change')); const cur = String(sol && sol.ok ? sol.fl : isv().fl); f.value = cur; e.target.value = cur; syncJump(); }); /* valeur refusée : les deux champs reviennent au FL en cours */
 
 // ---------- Tableau des vents, à la verticale de la ZMT (date et heure indépendantes de la carte) ----------
 let tWhen = null;
