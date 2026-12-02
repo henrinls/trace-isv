@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.60.1">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.61.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.60.1">
+<link rel="stylesheet" href="style.css?v=0.61.0">
 </head>
 <body>
 <div id="map"></div>
@@ -246,7 +246,7 @@
       <div><label>Sécurité latérale (m)</label><input id="a_lat" inputmode="numeric"></div>
     </div>
     <div class="row"><button id="btnAlti" class="wide">🔄 Recalculer le point haut</button></div>
-    <p class="hint">La zone de sécurité est le vecteur avec ses marges, prolongé le long de la dérive sous RSE d'un para qui chuterait sans ouvrir, jusqu'à 1013,25 hPa (vent prévu). Son point le plus haut est marqué sur la carte par un triangle. Altitudes : tuiles d'altitude (AWS Terrarium, environ 30 m), par Internet. OSO : pression prévue au point haut ; ALPHA : pression prévue au sol de la ZMT ; à l'heure du saut. Calcul fait : coche verte dans le cadre Cap avion / Cap para. Résultats dans l'onglet Briefing.</p>
+    <p class="hint">La zone de recherche du point haut est le vecteur avec ses marges, prolongé le long de la dérive sous RSE d'un para qui chuterait sans ouvrir, jusqu'à 1013,25 hPa (vent prévu). Son point le plus haut est marqué sur la carte par un triangle. Altitudes : tuiles d'altitude (AWS Terrarium, environ 30 m), par Internet. OSO : pression prévue au point haut ; ALPHA : pression prévue au sol de la ZMT ; à l'heure du saut. Calcul fait : coche verte dans le cadre Cap avion / Cap para. Résultats dans l'onglet Briefing.</p>
 
     <h3>Points de cette ISV</h3>
     <ul id="ptList"></ul>
@@ -308,11 +308,11 @@
     <p class="hint">Voile libérée : sa vitesse de chute n'est pas mesurée, d'où une fourchette. La zone de recherche (bouton Affichage, masquée par défaut) part du point d'ouverture du para choisi et s'étend du posé le plus proche (chute rapide) au plus lointain (chute lente) ; la marge sur le vent l'allonge aux deux bouts. Zone affichée : toucher un point d'ouverture, ou le point de sortie d'un para sur le vecteur, choisit le para. Le sol est pris à l'altitude de la ZMT.</p>
     <p class="hint">La hauteur perdue à l'ouverture se saisit pour chaque parachute (paragraphe Parachutes).</p>
 
-    <h3>Vent</h3>
+    <h3>Marges sur le vent et la voile</h3>
     <div class="grid2">
-      <div><label>Marge de sécurité sur le vent (%)</label><input id="p_margin" inputmode="numeric"></div><div></div>
+      <div><label>Marge de sécurité sur le vent (%)</label><input id="p_margin" inputmode="numeric"></div><div><label>Marge sur les performances de voile (%)</label><input id="p_perfMargin" inputmode="numeric"></div>
     </div>
-    <p class="hint">La marge porte sur le vent : une erreur de prévision égale à ce pourcentage de sa force, comptée contre le para quel que soit son cap. La zone de relaxation tient compte de cette marge : tout para qui s'ouvre dedans peut rejoindre le PTU. Son contour est fait des bouts de trace de tous les caps ; elle ne dépend que du FL, de la hauteur d'ouverture et du vent ; ce sont les points d'ouverture qui doivent y rester, pas le vert et le rouge, qui sont des points de largage. Quand les voiles ou les MTE diffèrent dans l'équipe, la zone est ce qui est commun aux zones de tous les paras : ce n'est pas le même para qui la limite de tous les côtés.</p>
+    <p class="hint">La marge porte sur le vent : une erreur de prévision égale à ce pourcentage de sa force, comptée contre le para quel que soit son cap. La zone de relaxation tient compte de cette marge : tout para qui s'ouvre dedans peut rejoindre le PTU. Son contour est fait des bouts de trace de tous les caps ; elle ne dépend que du FL, de la hauteur d'ouverture et du vent ; ce sont les points d'ouverture qui doivent y rester, pas le vert et le rouge, qui sont des points de largage. Quand les voiles ou les MTE diffèrent dans l'équipe, la zone est ce qui est commun aux zones de tous les paras : ce n'est pas le même para qui la limite de tous les côtés. La marge sur les performances de voile réduit en plus la vitesse horizontale de chaque voile de ce pourcentage (la vitesse de descente ne change pas) : elle couvre un vent de face plus fort que prévu près du sol, une voile moins performante ou un pilotage imparfait.</p>
 
     <h3>Sommets et zones délicates</h3>
     <div class="grid2">
@@ -427,21 +427,21 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.60.1"></script>
-<script src="vendor/leaflet-rotate.js?v=0.60.1"></script>
-<script src="vendor/mgrs.min.js?v=0.60.1"></script>
-<script src="geo.js?v=0.60.1"></script>
-<script src="undo.js?v=0.60.1"></script>
-<script src="clubs.js?v=0.60.1"></script>
-<script src="wmm.js?v=0.60.1"></script>
-<script src="calc.js?v=0.60.1"></script>
-<script src="pass.js?v=0.60.1"></script>
-<script src="windpick.js?v=0.60.1"></script>
-<script src="pdfview.js?v=0.60.1"></script>
-<script src="lpmove.js?v=0.60.1"></script>
-<script src="app.js?v=0.60.1"></script>
-<script src="mypos.js?v=0.60.1"></script>
-<script src="photo.js?v=0.60.1"></script>
-<script src="offline.js?v=0.60.1"></script>
+<script src="vendor/leaflet.js?v=0.61.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.61.0"></script>
+<script src="vendor/mgrs.min.js?v=0.61.0"></script>
+<script src="geo.js?v=0.61.0"></script>
+<script src="undo.js?v=0.61.0"></script>
+<script src="clubs.js?v=0.61.0"></script>
+<script src="wmm.js?v=0.61.0"></script>
+<script src="calc.js?v=0.61.0"></script>
+<script src="pass.js?v=0.61.0"></script>
+<script src="windpick.js?v=0.61.0"></script>
+<script src="pdfview.js?v=0.61.0"></script>
+<script src="lpmove.js?v=0.61.0"></script>
+<script src="app.js?v=0.61.0"></script>
+<script src="mypos.js?v=0.61.0"></script>
+<script src="photo.js?v=0.61.0"></script>
+<script src="offline.js?v=0.61.0"></script>
 </body>
 </html>

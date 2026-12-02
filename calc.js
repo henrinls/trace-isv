@@ -358,7 +358,11 @@
     const margin = Math.max(0, +prm.margin || 0) / 100, openLoss0 = Math.max(0, +prm.openLoss || 0), vff = Math.max(10, +prm.vff || 50);
     const ptu = isv.ptu, hPtu = Math.max(0, +isv.hPtu || 0), ias = Math.max(10, +isv.acMs || 65);
     // Voile « effective » d'un para : sa voile + sa MTE (masse totale équipée du para, saisie dans l'équipe ; 150 kg à défaut)
-    const effOf = p => { const c = canOf(p), m0 = MTE_REF, m = +p.mte > 0 ? +p.mte : m0; const r = canRef(c); return { c, id: c.id, name: c.name, vx: r.vx, vz: r.vz, mte: m, mk: Math.sqrt(m / m0), key: c.id + '|' + m }; };
+    // v0.61.0 (Henri, 02/12) : marge sur les performances de voile (Param., 20 % par défaut) : la vitesse horizontale de chaque voile
+    // est réduite de ce pourcentage (la vitesse de descente ne change pas), EN PLUS de la marge sur le vent. Analyse des traces réelles
+    // de Lapalisse (11/11) : modèle de voile juste, mais 2 à 3 m/s de vent de face imprévu sous 1 700 m → ≈ 20 % de la Vx d'une Phantom 400.
+    const perf = Math.min(0.8, Math.max(0, +prm.perfMargin || 0) / 100);
+    const effOf = p => { const c = canOf(p), m0 = MTE_REF, m = +p.mte > 0 ? +p.mte : m0; const r = canRef(c); return { c, id: c.id, name: c.name, vx: r.vx * (1 - perf), vz: r.vz, mte: m, mk: Math.sqrt(m / m0), key: c.id + '|' + m }; };
     const used = []; team.forEach(p => { const e = effOf(p); if (!used.some(u => u.key === e.key)) used.push(e); });
     /* perte à l'ouverture : la plus forte des voiles de l'équipe (mesures par voile), sinon la valeur générale */
     const ols = used.map(u => { const v = canOpenRef(u.c); return v == null ? null : v * u.mk; }).filter(v => v != null), /* v0.34.0 : × √(MTE du para / 150) */ openLoss = ols.length ? Math.max(...ols) : openLoss0;
@@ -457,7 +461,7 @@
     const tr = weak.tr, ptsDown = tr.pts.slice().reverse(); // de l'ouverture terminée vers le PTU
     out.cap = n360(weak.cap); out.capAuto = isv.capManual == null && !isv.manual;
     out.trace = ptsDown; out.direct = tr.direct; out.length = tr.length; out.ouv = ptsDown[0];
-    Object.assign(out, { hCmd: st.hCmd != null ? st.hCmd : st.hOpen + (st.f.drop - st.f.dropFF), fl: st.fl, openLowered: st !== stPlan, hOpenPlan: stPlan.hOpen, tFallPlan: stPlan.tFall, hRel: st.hRel, altRel: st.altRel, hOpen: st.hOpen, tas: st.tas, tFall: st.tFall, drop: st.f.drop, openDrop: st.f.drop - st.f.dropFF, tOpen: st.f.tOpen, elev0, vzRef, margin, fallSt: st.f /* v0.51.0 : état de la chute, pour recalculer la dérive sous RSE à un autre cap avion (passage à plusieurs équipes) */ });
+    Object.assign(out, { hCmd: st.hCmd != null ? st.hCmd : st.hOpen + (st.f.drop - st.f.dropFF), fl: st.fl, openLowered: st !== stPlan, hOpenPlan: stPlan.hOpen, tFallPlan: stPlan.tFall, hRel: st.hRel, altRel: st.altRel, hOpen: st.hOpen, tas: st.tas, tFall: st.tFall, drop: st.f.drop, openDrop: st.f.drop - st.f.dropFF, tOpen: st.f.tOpen, elev0, vzRef, margin, perf, fallSt: st.f /* v0.51.0 : état de la chute, pour recalculer la dérive sous RSE à un autre cap avion (passage à plusieurs équipes) */ });
 
     // Cap de l'avion : perpendiculaire au premier segment de la trace, sens le plus face au vent (ou cap choisi), ⇅ Sens l'inverse
     const dir1 = traceDir(tr.pts), acHeading = keepH && achKeep != null ? achKeep : acHeadingOf(F, isv, st, dir1, ptsDown[0]); /* hauteur gardée : cap avion de la dernière passe (cohérent avec le point d'ouverture) */
