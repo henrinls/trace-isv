@@ -395,3 +395,12 @@ h3.hgchk{display:flex;align-items:center;gap:8px}.gchk{display:inline-flex;align
 #banner .bdone{display:inline-block;margin:7px 0 0 6px;background:#111;color:#ffd400;border:1px solid #111;padding:7px 18px;font-weight:700;border-radius:9px}
 .shh.b.lifting span{transform:rotate(45deg) scale(1.4)}
 #jumpBox .jfl{align-items:center;gap:10px}#jumpBox .jfl label{font-weight:700;white-space:nowrap}#jumpBox .jfl input{flex:1;min-width:0;font-size:18px;font-weight:700}
+
+/* v0.63.0 : voiles (modèle, surface, mesures) et fenêtre d'une mesure */
+#canList .cperf{font-size:13px;color:#cfd8dc;margin:6px 0 2px;line-height:1.35}#canList .cperf .warn{color:#ffb74d;font-weight:700}
+#canList .cmes{list-style:none;margin:2px 0 6px;padding:0}#canList .cmes li{display:flex;gap:6px;align-items:center;font-size:12.5px;padding:3px 0;border-top:1px solid #222}
+#canList .cmes li span{flex:1;min-width:0}#canList .cmes li button{flex:none;padding:4px 8px}#canList .cmod,#canList .csurf{width:100%}
+#mesDlg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;display:flex;align-items:center;justify-content:center;padding:14px}
+#mesDlg.hidden{display:none}#mesDlg .box{background:#1d1d1d;border-radius:14px;padding:14px;width:100%;max-width:420px;max-height:92vh;overflow:auto}
+#mesDlg .box>*{margin-top:6px}#mesDlg input{width:100%}#mesDlg label{font-size:12px;color:#aaa;margin:0}#mesDlg #mdTitle{font-weight:700;margin:0}
+#mesDlg .csub{margin:10px 0 0;font-size:12px;font-weight:700;color:#9ab;text-transform:uppercase;letter-spacing:.04em}

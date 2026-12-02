@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.62.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.63.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.62.0">
+<link rel="stylesheet" href="style.css?v=0.63.0">
 </head>
 <body>
 <div id="map"></div>
@@ -272,6 +272,12 @@
   <!-- ===== Paramètres ===== -->
   <div id="tab-params" class="tab hidden">
     <!-- v0.31.0 : onglet réorganisé par paragraphes (demande d'Henri) -->
+    <h3>Voiles</h3>
+    <ul id="canList"></ul>
+    <div class="row"><button id="btnAddCan" class="wide">＋ Nouvelle voile</button></div>
+    <input type="file" id="mesFile" multiple accept=".gpx,application/gpx+xml,application/xml,text/xml" class="hidden">
+    <p class="hint">Une voile = un modèle et une surface (ft²). Ses performances (Vz, finesse, donc Vx, et perte à l'ouverture) sont la moyenne de toutes les mesures du même modèle, ramenées à 1 000 m (atmosphère standard) et 150 kg : une mesure faite sur une Phantom 400 sert aussi à la 490 et à la 260, par la charge alaire. Une mesure s'ajoute en important deux traces GPX (Garmin : les heures ; Impact : l'altitude ; l'appli calcule la Vz et, si tu as changé de cap, la vitesse air et la finesse) ou à la main (hauteurs à l'altimètre et chrono). L'historique des mesures est gardé ; chaque mesure se modifie ou se supprime.</p>
+
     <h3>Internet</h3>
     <label class="chk"><input type="checkbox" id="p_offline"> <b>Mode autonome : ne rien chercher sur Internet</b></label>
     <p class="hint">Coché : l'appli ne télécharge plus rien (vents, altitudes, fonds de carte, recherche de lieux, lignes électriques) ; elle travaille avec ce qui est déjà sur le téléphone et ce que tu importes. Décoché : elle va chercher sur Internet ce dont elle a besoin.</p>
@@ -293,11 +299,6 @@
     </div>
     <p class="hint">Bouton « ⬇︎ hors-ligne » de chaque zone (onglet Zones) : altitudes et photos de ce rayon gardées sur le téléphone ; photos fines seulement à 5 km de la ZMT.</p>
 
-    <h3>Parachutes</h3>
-    <ul id="canList"></ul>
-    <div class="row"><button id="btnAddCan" class="wide">＋ Ajouter un parachute</button></div>
-    <p class="hint">Pour chaque voile, saisis tes mesures telles quelles : QFE du terrain ce jour-là, hauteur au-dessus du terrain et MTE de la mesure (l'appli en déduit l'altitude au-dessus de 1013,25 hPa, affichée dessous), Vx (vitesse horizontale) et Vz (vitesse verticale) en m/s, QFE, hauteur de début d'ouverture au-dessus du terrain, MTE et hauteur perdue pendant l'ouverture. L'appli s'en sert pour ses calculs (densité de l'air, MTE de chaque para) sans rien afficher d'autre ici.</p>
-
     <h3>Chute et ouverture</h3>
     <div class="grid2">
       <div><label>Vitesse de chute stabilisée à 1 000 m (m/s)</label><input id="p_vff" inputmode="numeric"></div>
@@ -306,7 +307,7 @@
       <div><label>Voile libérée : chute la plus rapide (m/s)</label><input id="p_lostVmax" inputmode="decimal"></div>
     </div>
     <p class="hint">Voile libérée : sa vitesse de chute n'est pas mesurée, d'où une fourchette. La zone de recherche (bouton Affichage, masquée par défaut) part du point d'ouverture du para choisi et s'étend du posé le plus proche (chute rapide) au plus lointain (chute lente) ; la marge sur le vent l'allonge aux deux bouts. Zone affichée : toucher un point d'ouverture, ou le point de sortie d'un para sur le vecteur, choisit le para. Le sol est pris à l'altitude de la ZMT.</p>
-    <p class="hint">La hauteur perdue à l'ouverture se saisit pour chaque parachute (paragraphe Parachutes).</p>
+    <p class="hint">La hauteur perdue à l'ouverture vient des mesures de chaque voile (paragraphe Voiles) ; à défaut, valeur générale de 100 m.</p>
 
     <h3>Marges sur le vent et la voile</h3>
     <div class="grid2">
@@ -392,6 +393,22 @@
   </div>
 </div>
 
+<div id="mesDlg" class="hidden">
+  <div class="box">
+    <p id="mdTitle"></p>
+    <div id="mdInfo" class="hint"></div>
+    <div class="grid2"><div><label>Date</label><input id="md_date" type="date"></div><div><label>Para / libellé</label><input id="md_label"></div></div>
+    <div class="grid2"><div><label>MTE (kg)</label><input id="md_mte" inputmode="numeric"></div><div><label>QFE du terrain (hPa)</label><input id="md_qfe" inputmode="decimal"></div></div>
+    <div class="grid2"><div><label>Température au sol (°C, facultatif)</label><input id="md_tc" inputmode="decimal"></div><div></div></div>
+    <div class="csub">Descente sous voile, plein vol (hauteurs au-dessus du terrain)</div>
+    <div class="grid2"><div><label>Hauteur de début (m)</label><input id="md_h1" inputmode="numeric"></div><div><label>Hauteur de fin (m)</label><input id="md_h2" inputmode="numeric"></div></div>
+    <div class="grid2"><div><label>Durée entre les deux (s)</label><input id="md_dur" inputmode="decimal"></div><div><label>Finesse (facultatif)</label><input id="md_fin" inputmode="decimal"></div></div>
+    <div class="csub">Ouverture en chute stabilisée (facultatif)</div>
+    <div class="grid2"><div><label>Hauteur d'action CDO (m)</label><input id="md_cdo" inputmode="numeric"></div><div><label>Ouverture terminée (m)</label><input id="md_ouv" inputmode="numeric"></div></div>
+    <p id="mdRes" class="hint"></p>
+    <div class="dlgbtns"><button id="mdDel" class="danger">Supprimer</button><button id="mdCancel">Annuler</button><button id="mdOk" class="primary">Enregistrer</button></div>
+  </div>
+</div>
 <div id="ptEdit" class="hidden">
   <div class="box">
     <p id="peText"></p>
@@ -427,21 +444,22 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.62.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.62.0"></script>
-<script src="vendor/mgrs.min.js?v=0.62.0"></script>
-<script src="geo.js?v=0.62.0"></script>
-<script src="undo.js?v=0.62.0"></script>
-<script src="clubs.js?v=0.62.0"></script>
-<script src="wmm.js?v=0.62.0"></script>
-<script src="calc.js?v=0.62.0"></script>
-<script src="pass.js?v=0.62.0"></script>
-<script src="windpick.js?v=0.62.0"></script>
-<script src="pdfview.js?v=0.62.0"></script>
-<script src="lpmove.js?v=0.62.0"></script>
-<script src="app.js?v=0.62.0"></script>
-<script src="mypos.js?v=0.62.0"></script>
-<script src="photo.js?v=0.62.0"></script>
-<script src="offline.js?v=0.62.0"></script>
+<script src="vendor/leaflet.js?v=0.63.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.63.0"></script>
+<script src="vendor/mgrs.min.js?v=0.63.0"></script>
+<script src="geo.js?v=0.63.0"></script>
+<script src="undo.js?v=0.63.0"></script>
+<script src="clubs.js?v=0.63.0"></script>
+<script src="wmm.js?v=0.63.0"></script>
+<script src="calc.js?v=0.63.0"></script>
+<script src="canopy.js?v=0.63.0"></script>
+<script src="pass.js?v=0.63.0"></script>
+<script src="windpick.js?v=0.63.0"></script>
+<script src="pdfview.js?v=0.63.0"></script>
+<script src="lpmove.js?v=0.63.0"></script>
+<script src="app.js?v=0.63.0"></script>
+<script src="mypos.js?v=0.63.0"></script>
+<script src="photo.js?v=0.63.0"></script>
+<script src="offline.js?v=0.63.0"></script>
 </body>
 </html>

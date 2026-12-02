@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.62.0';
+const VERSION = '0.63.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -24,7 +24,16 @@ const isDark = c => c === '#000000';
 /* Vx, Vz et vitesse de chute : vraies à 1 000 m en atmosphère standard, pour une MTE de 150 kg. La MTE est celle du PARA
    (lui + parachute + charge), saisie dans l'équipe, 150 kg par défaut : ce n'est pas une caractéristique de la voile (v0.4.1). */
 const MTE_DEF = 150;
-const DEFAULT_PARAMS = { canopies: [{ id: 'ph', name: 'Phantom 400', vx: 12.3, vz: 3.25, qfeM: 989, aglM: 2540, mteM: 145, qfeOpenM: 989, aglOpenM: 3200, mteOpenM: 145, lossM: 100 }, { id: 'p490', name: 'Phantom 490', vx: 13.3, vz: 3.7, qfeM: 989, aglM: 2540, mteM: 230, qfeOpenM: 989, aglOpenM: 3200, mteOpenM: 230, lossM: 350 }], /* v0.62.0 (Henri, 02/12) : valeurs MESURÉES à l'ISV de Lapalisse du 01/12 (traces Garmin horodatées × traces Impact avec altitude ; QFE 989 hPa ; tranche 2 300-2 800 m au-dessus du terrain ; Vx ±1,5 m/s, Vz solide ; pertes à l'ouverture estimées depuis l'action à 3 200 m). v0.61.0 (Henri, 02/12) : Phantom 490 = mêmes performances que la Phantom 400 à charge alaire égale (MTE × 490/400 : 150 → 184 kg), vérifié sur les traces horodatées de Lapalisse (Henri 230 kg / Johanny 145 kg : vitesses ×1,11 à 1,13 pour 1,14 attendu) ; perte à l'ouverture ≈ 350 m mesurée en tandem à 230 kg, ~3 500 m d'altitude */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4,
+/* v0.63.0 (Henri, 02/12) : Phantom 400, 490 et 260 (ft²), même modèle ; mesures de l'ISV de Lapalisse (01/12, QFE 989) et du saut de
+   Billy (02/12, QFE 992, 5 °C), traces Garmin (heures) × Impact (altitude). Vz : descente entière au-dessus de 50 m ; finesse : vitesse air
+   (vent séparé sur les tranches où le para a changé de cap) ÷ Vz ; ouverture : altimètre de Billy. Pertes d'ouverture de Johanny et
+   d'Henri (tandem) seulement estimées : pas saisies. */
+const PH_MES = {
+  j: { id: 'm_lap_j', date: '2026-12-01', label: 'Johanny, ISV Lapalisse (Garmin + Impact)', mte: 145, qfe: 989, tC: null, h1: 2750, h2: 50, dur: 816, fin: 3.77, cdo: null, ouv: null, src: 'import' },
+  h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
+  b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
+const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4,
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -179,23 +188,27 @@ if (!prm.noPbo) { /* v0.4.0 : la PBO d'origine est retirée des données enregis
 }
 prm.canopies.forEach(c => { delete c.mte; });
 if (!prm.ph400) { prm.canopies.forEach(c => { if (String(c.name).trim() === 'Phantom') c.name = 'Phantom 400'; }); prm.ph400 = true; } /* v0.60.1 (Henri, 02/12) : « Phantom » devient « Phantom 400 » (il existe aussi la Phantom 490, pour les tandems) ; une seule fois, un nom changé à la main est gardé */
-if (!prm.ph490) { if (!prm.canopies.some(c => /phantom\s*490/i.test(String(c.name)))) { const c = clone(DEFAULT_PARAMS.canopies[1]); while (prm.canopies.some(q => q.id === c.id)) c.id += 'x'; prm.canopies.push(c); } prm.ph490 = true; } /* v0.61.0 : Phantom 490 ajoutée une seule fois aux profils existants (supprimée à la main = pas remise) */
 if (!prm.openV2) { if (+prm.openLoss === 200) prm.openLoss = 100; prm.openV2 = true; } /* v0.5.0 : 100 m en chute stabilisée à 1 000 m (les 200 m d'origine étaient un ordre de grandeur) */
 function saveProfile() { store.set('isv.profile', prm); if (typeof Undo !== 'undefined') Undo.record(); }
-prm.canopies.forEach(c => { if (!isFinite(+c.hM)) c.hM = 1000; if (!(+c.mteM > 0)) c.mteM = 150; if (!isFinite(+c.hOpenM)) c.hOpenM = 1000; if (!(+c.lossM >= 0) || c.lossM === null) c.lossM = +prm.openLoss >= 0 ? +prm.openLoss : 100; if (!(+c.mteOpenM > 0)) c.mteOpenM = 150; }); /* v0.33.0 : ouverture mesurée par voile (reprend l'ancienne valeur générale) */
-/* v0.62.0 (Henri, 02/12) : la mesure d'une voile se saisit par le QFE du terrain et la hauteur au-dessus du terrain ; hM / hOpenM
-   (altitude au-dessus de l'isobare 1013,25 hPa, seule valeur lue par Calc pour la densité) en sont déduites par canAlt(). Anciennes voiles :
-   QFE 1013,25 et hauteur = ancienne altitude (rien ne change). */
-function altOfQfe(q) { const p = +q > 0 ? +q : 1013.25; return 288.15 / 0.0065 * (1 - Math.pow(p / 1013.25, 1 / 5.25588)); }
-function canAlt(c) { c.hM = Math.round(altOfQfe(c.qfeM) + (+c.aglM || 0)); c.hOpenM = Math.round(altOfQfe(c.qfeOpenM) + (+c.aglOpenM || 0)); }
-prm.canopies.forEach(c => { if (!(+c.qfeM > 0)) { c.qfeM = 1013.25; c.aglM = +c.hM; } if (!(+c.qfeOpenM > 0)) { c.qfeOpenM = 1013.25; c.aglOpenM = +c.hOpenM; } });
-if (!prm.mes1202) { /* v0.62.0 : valeurs mesurées à Lapalisse reportées une fois dans les profils existants, seulement sur les voiles jamais retouchées */
-  const D = DEFAULT_PARAMS.canopies, same = (c, o) => Object.keys(o).every(k => +c[k] === o[k]);
-  prm.canopies.forEach(c => { const n = String(c.name).trim();
-    if (n === 'Phantom 400' && same(c, { vx: 9, vz: 2, qfeM: 1013.25, aglM: 1000, mteM: 150 })) Object.assign(c, clone(D[0]), { id: c.id, name: c.name });
-    if (/^phantom\s*490$/i.test(n) && same(c, { vx: 9, vz: 2, qfeM: 1013.25, aglM: 1000, mteM: 184 })) Object.assign(c, clone(D[1]), { id: c.id, name: c.name }); });
-  prm.mes1202 = true; }
-prm.canopies.forEach(canAlt);
+/* v0.63.0 : ancien format (Vx, Vz, hauteur, MTE de mesure par voile) → une voile = modèle + surface + mesures. Les valeurs saisies
+   avant deviennent une mesure « à la main ». Phantom 400 / 490 remplacées par les mesures de Lapalisse, Phantom 260 ajoutée (Henri). */
+function canMigrate(list) {
+  list.forEach(c => { if (Array.isArray(c.mes)) return;
+    c.mes = []; c.model = c.model || c.name; c.surf = +c.surf > 0 ? +c.surf : null;
+    const q = +c.qfeM > 0 ? +c.qfeM : 1013.25, h = isFinite(+c.aglM) && c.qfeM ? +c.aglM : isFinite(+c.hM) ? +c.hM : 1000;
+    if (+c.vx > 0 && +c.vz > 0) c.mes.push({ id: uid('m'), date: '', label: 'Valeurs saisies avant la v0.63.0', mte: +c.mteM > 0 ? +c.mteM : 150, qfe: q, tC: null, h1: h + 50, h2: h - 50, dur: +(100 / +c.vz).toFixed(2), fin: +(+c.vx / +c.vz).toFixed(3), cdo: null, ouv: null, src: 'main' });
+    if (+c.lossM > 0) { const qo = +c.qfeOpenM > 0 ? +c.qfeOpenM : 1013.25, ho = isFinite(+c.aglOpenM) && c.qfeOpenM ? +c.aglOpenM : isFinite(+c.hOpenM) ? +c.hOpenM : 1000;
+      c.mes.push({ id: uid('m'), date: '', label: 'Ouverture saisie avant la v0.63.0', mte: +c.mteOpenM > 0 ? +c.mteOpenM : 150, qfe: qo, tC: null, h1: null, h2: null, dur: null, fin: null, cdo: ho, ouv: ho - +c.lossM, src: 'main' }); }
+    ['qfeM', 'aglM', 'qfeOpenM', 'aglOpenM'].forEach(k => delete c[k]); });
+}
+canMigrate(prm.canopies);
+if (!prm.cv63) {
+  prm.canopies.forEach(c => { const n = String(c.name).trim(), d = PHANTOMS.find(x => x.name.toLowerCase() === n.toLowerCase().replace(/\s+/g, ' '));
+    if (d && d.id !== 'p260') Object.assign(c, { model: d.model, surf: d.surf, mes: clone(d.mes) }); });
+  PHANTOMS.forEach(d => { if (!prm.canopies.some(c => String(c.name).trim().toLowerCase() === d.name.toLowerCase())) { const c = clone(d); while (prm.canopies.some(q => q.id === c.id)) c.id += 'x'; prm.canopies.push(c); } });
+  prm.cv63 = true; }
+const canDeriveAll = () => prm.canopies.forEach(c => Can.derive(c, prm.canopies));
+canDeriveAll();
 function openLossNow() { const I = isv(), v = I.team.map(p => { const c = prm.canopies.find(q => q.id === p.canopy) || prm.canopies[0], r = Calc.canOpenRef(c); return r == null ? null : r * Math.sqrt((+p.mte > 0 ? +p.mte : MTE_DEF) / Calc.MTE_REF); }).filter(x => x != null); return v.length ? Math.max(...v) : +prm.openLoss || 0; } /* la plus forte perte de l'équipe (choix validé par Henri : sécurité), MTE de chaque para comprise */ /* v0.31.0 : anciennes voiles = mesure de référence (1 000 m, 150 kg) */
 { const f0 = window.fetch.bind(window), TILE = /^(server\.arcgisonline\.com|data\.geopf\.fr|s3\.amazonaws\.com)$/;
   window.fetch = (u, o) => { /* v0.31.0 : mode autonome — rien vers Internet ; les tuiles passent au service worker qui ne sert que son cache */
@@ -2212,7 +2225,7 @@ onNum('i_tRed', v => { isv().tRed = v; }, 0, 120);
 onNum('i_apprNm', v => { (passLead(isv()) || isv()).apprNm = v; }, 0, 50); onNum('i_exitNm', v => { (passLead(isv()) || isv()).exitNm = v; }, 0, 50); /* v0.45.0 : pointillés d'approche et de dégagement */
 
 // ---------- Onglet Vol : données de vol ----------
-function vzRefNow() { const I = isv(), ids = I.team.map(p => p.canopy); const used = prm.canopies.filter(c => ids.includes(c.id)); return Math.min(...(used.length ? used : prm.canopies).map(c => Calc.canRef(c).vz)); } /* v0.31.0 : Vz ramenée à la référence */
+function vzRefNow() { const I = isv(), ids = I.team.map(p => p.canopy); const used = prm.canopies.filter(c => ids.includes(c.id)); const v = (used.length ? used : prm.canopies).map(c => Calc.canRef(c).vz).filter(x => x > 0); return v.length ? Math.min(...v) : 3; } /* v0.63.0 : voile sans mesure ignorée */ /* v0.31.0 : Vz ramenée à la référence */
 function renderVol() {
   const I = isv(), ok = sol && sol.ok;
   setVal('v_fl', ok ? sol.fl : I.fl); setVal('v_ac', fmt1(+I.acMs)); setVal('v_acKt', Math.round(+I.acMs * KT)); setVal('v_tFall', fmt1(ok ? sol.tFall : +I.tFall)); { const ct = ok ? cdoRefT() : null, ec = $('v_cdoRef'); ec.classList.toggle('hidden', ct == null); if (ct != null) ec.innerHTML = `Temps de chute (consigne CDO) : <b>${fmt1(ct)} s</b> (réel ${fmt1(sol.tFall)} s, à cause des arrondis du FL et de la CDO)`; }
@@ -2789,35 +2802,103 @@ window.addEventListener('online', altiResume);
 window.addEventListener('pageshow', altiResume);
 
 // ---------- Onglet Paramètres : parachutes et calcul ----------
-function renderCans() { /* v0.31.0 (Henri) : par voile, hauteur et MTE de la mesure, Vx et Vz mesurées ; ＋ ajouter, modifier, 🗑 supprimer */
+function renderCans() { /* v0.63.0 (Henri, 02/12) : une fiche par voile (modèle, surface, performances moyennes, historique des mesures) */
   const ul = $('canList'); if (ul.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-  ul.innerHTML = '';
+  ul.innerHTML = ''; canDeriveAll();
   prm.canopies.forEach(c => {
-    const li = document.createElement('li'); li.className = 'can';
-    li.innerHTML = `<div class="ch"><input class="cn" value="${esc(c.name)}" placeholder="Nom"><button class="cdel">🗑</button></div>
-      <div class="csub">Vitesses sous voile</div>
-      <div class="grid2"><div><label>QFE du terrain le jour de la mesure (hPa)</label><input class="cqf" inputmode="decimal" value="${fmtQ(+c.qfeM)}"></div><div><label>Hauteur de la mesure au-dessus du terrain (m)</label><input class="chm" inputmode="numeric" value="${fmtInt(+c.aglM)}"></div></div>
-      <div class="grid2"><div><label>MTE de la mesure (kg)</label><input class="cmte" inputmode="numeric" value="${fmtInt(+c.mteM)}"></div><div class="hint cah">soit ${fmtInt(+c.hM)} m au-dessus de 1013,25 hPa</div></div>
-      <div class="grid2"><div><label>Vx mesurée (m/s)</label><input class="cx" inputmode="decimal" value="${fmtQ(+c.vx)}"></div><div><label>Vz mesurée (m/s)</label><input class="cz" inputmode="decimal" value="${fmtQ(+c.vz)}"></div></div>
-      <div class="csub">Ouverture</div>
-      <div class="grid2"><div><label>QFE du terrain le jour de la mesure (hPa)</label><input class="cqo" inputmode="decimal" value="${fmtQ(+c.qfeOpenM)}"></div><div><label>Hauteur de début d'ouverture au-dessus du terrain (m)</label><input class="cho" inputmode="numeric" value="${fmtInt(+c.aglOpenM)}"></div></div>
-      <div class="grid2"><div><label>MTE de la mesure (kg)</label><input class="cmo" inputmode="numeric" value="${fmtInt(+c.mteOpenM)}"></div><div class="hint cah">soit ${fmtInt(+c.hOpenM)} m au-dessus de 1013,25 hPa</div></div>
-      <div class="grid2"><div><label>Hauteur perdue à l'ouverture mesurée (m)</label><input class="clo" inputmode="numeric" value="${fmtInt(+c.lossM)}"></div><div></div></div>`;
-    li.querySelector('.cn').addEventListener('change', e => { c.name = e.target.value.trim() || c.name; saveProfile(); changed(); });
-    const num = (cls, key, min, max, f) => li.querySelector(cls).addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v) || v < min || v > max) { toast('Valeur refusée'); e.target.value = f(+c[key]); return; } c[key] = v; canAlt(c); li.querySelectorAll('.cah').forEach((x, k) => { x.textContent = `soit ${fmtInt(k ? c.hOpenM : c.hM)} m au-dessus de 1013,25 hPa`; }); saveProfile(); changed(); });
-    num('.cx', 'vx', 1, 40, fmtQ); num('.cz', 'vz', 0.5, 20, fmtQ); num('.cqf', 'qfeM', 800, 1100, fmtQ); num('.chm', 'aglM', -500, 9000, fmtInt); num('.cmte', 'mteM', 40, 400, fmtInt); num('.cqo', 'qfeOpenM', 800, 1100, fmtQ); num('.cho', 'aglOpenM', -500, 9000, fmtInt); num('.clo', 'lossM', 0, 1000, fmtInt); num('.cmo', 'mteOpenM', 40, 400, fmtInt);
+    const P = Can.perf(c, prm.canopies), li = document.createElement('li'); li.className = 'can';
+    const pf = P.vz && P.fin ? `Vx ${fmt1(P.vx)} m/s · Vz ${fmtQ(P.vz)} m/s · finesse ${fmtQ(P.fin)}` : `<span class="warn">incomplètes : il manque ${P.vz ? '' : 'une Vz'}${!P.vz && !P.fin ? ' et ' : ''}${P.fin ? '' : 'une finesse'}</span>`;
+    const pl = P.loss != null ? `perte à l'ouverture ${fmtInt(P.loss)} m` : `perte à l'ouverture : valeur générale (${fmtInt(+prm.openLoss || 100)} m)`;
+    const others = P.pool > 1 ? ` — moyenne de ${P.n} mesure${P.n > 1 ? 's' : ''} du modèle « ${esc(P.model)} » (toutes tailles, ramenées à ${fmtInt(+c.surf || 0)} ft²)` : ` — ${P.n} mesure${P.n > 1 ? 's' : ''}`;
+    li.innerHTML = `<div class="ch"><input class="cn" value="${esc(c.name)}" placeholder="Nom"><button class="cdel" title="Supprimer la voile">🗑</button></div>
+      <div class="grid2"><div><label>Modèle</label><input class="cmod" value="${esc(c.model || '')}"></div><div><label>Surface (ft²)</label><input class="csurf" inputmode="numeric" value="${+c.surf > 0 ? fmtInt(+c.surf) : ''}"></div></div>
+      <div class="cperf">À 1 000 m et 150 kg : ${pf}, ${pl}${others}.</div>
+      <div class="csub">Mesures de cette voile</div><ul class="cmes"></ul>
+      <div class="grid2"><button class="cimp">⬇︎ Importer des traces</button><button class="cman">✏️ Mesure à la main</button></div>`;
+    const ml = li.querySelector('.cmes');
+    if (!c.mes.length) ml.innerHTML = '<li class="mut">Aucune mesure sur cette taille' + (P.n ? ' : performances déduites des autres tailles du modèle' : '') + '.</li>';
+    c.mes.forEach(m => { const v = Can.mesVz(m), l = Can.mesLoss(m), x = document.createElement('li');
+      x.innerHTML = `<span>${m.date ? m.date.split('-').reverse().join('/') + ' · ' : ''}${esc(m.label || 'Mesure')} · ${fmtInt(+m.mte)} kg${v ? ' · Vz ' + fmtQ(+v.toFixed(2)) : ''}${+m.fin > 0 ? ' · finesse ' + fmtQ(+m.fin) : ''}${l != null ? ' · ouverture ' + fmtInt(l) + ' m' : ''}</span><button title="Modifier">✏️</button>`;
+      x.querySelector('button').addEventListener('click', () => mesEdit(c, m)); ml.append(x); });
+    li.querySelector('.cn').addEventListener('change', e => { c.name = e.target.value.trim() || c.name; saveProfile(); changed(); renderCans(); });
+    li.querySelector('.cmod').addEventListener('change', e => { c.model = e.target.value.trim(); saveProfile(); canDeriveAll(); changed(); renderCans(); });
+    li.querySelector('.csurf').addEventListener('change', e => { const v = numIn(e.target); if (e.target.value.trim() !== '' && !(v >= 50 && v <= 2000)) { toast('Surface refusée (50 à 2 000 ft²)'); e.target.value = +c.surf > 0 ? fmtInt(+c.surf) : ''; return; } c.surf = e.target.value.trim() === '' ? null : v; saveProfile(); canDeriveAll(); changed(); renderCans(); });
+    li.querySelector('.cimp').addEventListener('click', () => mesImport(c));
+    li.querySelector('.cman').addEventListener('click', () => mesEdit(c, null));
     li.querySelector('.cdel').addEventListener('click', async () => {
       if (prm.canopies.length < 2) return toast('Il faut au moins un parachute');
       const used = zones.concat([current]).some(z => z.isvs.some(i => i.team.some(p => p.canopy === c.id)));
-      if (!(await ask(`Supprimer le parachute « ${c.name} » ?${used ? ' Les paras qui l\'utilisent passeront sur le premier de la liste.' : ''}`))) return;
+      if (!(await ask(`Supprimer la voile « ${c.name} » et ses ${c.mes.length} mesure(s) ?${used ? ' Les paras qui l\'utilisent passeront sur la première de la liste.' : ''}`))) return;
       prm.canopies = prm.canopies.filter(x => x.id !== c.id); const first = prm.canopies[0].id;
       zones.concat([current]).forEach(z => z.isvs.forEach(i => i.team.forEach(p => { if (p.canopy === c.id) p.canopy = first; })));
-      saveProfile(); store.set('isv.zones', zones); changed();
+      saveProfile(); store.set('isv.zones', zones); canDeriveAll(); changed(); renderCans();
     });
     ul.append(li);
   });
 }
-$('btnAddCan').addEventListener('click', async () => { const n = await ask('Nom du parachute :', ''); if (!n) return; prm.canopies.push({ id: uid('c'), name: String(n).trim(), vx: 9, vz: 2.5, qfeM: 1013.25, aglM: 1000, hM: 1000, mteM: 150, qfeOpenM: 1013.25, aglOpenM: 1000, hOpenM: 1000, mteOpenM: 150, lossM: 100 }); saveProfile(); changed(); toast('Parachute ajouté : saisis ses mesures'); });
+/* Fenêtre d'une mesure (à la main, ou complétée après un import de traces) */
+let mesCtx = null;
+function mesEdit(c, m, imp) {
+  mesCtx = { c, m, imp }; const v = m || {}, A = imp || null, set = (id, x) => { $(id).value = x == null || x === '' ? '' : String(x).replace('.', ','); };
+  $('mdTitle').textContent = `${c.name} : ${m ? 'modifier la mesure' : A ? 'mesure importée' : 'nouvelle mesure à la main'}`;
+  set('md_date', v.date || (A ? A.date.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10))); $('md_label').value = v.label || (A ? A.label : '');
+  set('md_mte', v.mte); set('md_qfe', v.qfe); set('md_tc', v.tC);
+  set('md_h1', A ? A.h1 : v.h1); set('md_h2', A ? A.h2 : v.h2); set('md_dur', A ? A.dur : v.dur); set('md_fin', A ? (A.fin ? +A.fin.toFixed(2) : '') : v.fin);
+  set('md_cdo', v.cdo); set('md_ouv', v.ouv);
+  $('mdInfo').innerHTML = A ? A.info : 'Hauteurs lues à l\'altimètre, au-dessus du terrain, en plein vol sans virage. Vz = (hauteur de début − hauteur de fin) ÷ durée.';
+  $('mdDel').classList.toggle('hidden', !m); mesRes(); $('mesDlg').classList.remove('hidden');
+}
+const mdNum = id => { const t = $(id).value.trim().replace(',', '.'); return t === '' ? null : +t; };
+function mesRes() { const h1 = mdNum('md_h1'), h2 = mdNum('md_h2'), d = mdNum('md_dur'), cdo = mdNum('md_cdo'), ouv = mdNum('md_ouv'), q = mdNum('md_qfe');
+  const vz = h1 != null && h2 != null && d > 0 && h1 > h2 ? (h1 - h2) / d : null, parts = [];
+  if (vz) parts.push(`Vz ${fmtQ(+vz.toFixed(2))} m/s autour de ${fmtInt((h1 + h2) / 2)} m`);
+  if (cdo != null && ouv != null && cdo > ouv) parts.push(`perte à l'ouverture ${fmtInt(cdo - ouv)} m`);
+  if (q > 0) parts.push(`terrain à ${fmtInt(Can.altOfQfe(q))} m au-dessus de 1013,25 hPa`);
+  $('mdRes').textContent = parts.length ? parts.join(' · ') : ''; }
+['md_h1', 'md_h2', 'md_dur', 'md_cdo', 'md_ouv', 'md_qfe'].forEach(id => $(id).addEventListener('input', mesRes));
+$('mdCancel').addEventListener('click', () => { $('mesDlg').classList.add('hidden'); mesCtx = null; });
+$('mdDel').addEventListener('click', async () => { const X = mesCtx; if (!X || !X.m) return; if (!(await ask('Supprimer cette mesure ?'))) return;
+  X.c.mes = X.c.mes.filter(q => q !== X.m); $('mesDlg').classList.add('hidden'); mesCtx = null; saveProfile(); canDeriveAll(); changed(); renderCans(); });
+$('mdOk').addEventListener('click', () => { const X = mesCtx; if (!X) return;
+  const r = { date: $('md_date').value || '', label: $('md_label').value.trim(), mte: mdNum('md_mte'), qfe: mdNum('md_qfe'), tC: mdNum('md_tc'), h1: mdNum('md_h1'), h2: mdNum('md_h2'), dur: mdNum('md_dur'), fin: mdNum('md_fin'), cdo: mdNum('md_cdo'), ouv: mdNum('md_ouv') };
+  if (!(r.mte >= 40 && r.mte <= 400)) return toast('MTE obligatoire (40 à 400 kg)');
+  if (!(r.qfe >= 800 && r.qfe <= 1100)) return toast('QFE obligatoire (800 à 1 100 hPa)');
+  if (r.tC != null && !(r.tC >= -50 && r.tC <= 50)) return toast('Température refusée');
+  const anyV = r.h1 != null || r.h2 != null || r.dur != null, okV = r.h1 != null && r.h2 != null && r.dur > 0 && r.h1 > r.h2;
+  if (anyV && !okV) return toast('Descente : hauteur de début > hauteur de fin, et une durée');
+  if (okV && !((r.h1 - r.h2) / r.dur > 0.5 && (r.h1 - r.h2) / r.dur < 15)) return toast('Vz hors limites (0,5 à 15 m/s) : vérifie les hauteurs et la durée');
+  if (r.fin != null && !(r.fin >= 1 && r.fin <= 10)) return toast('Finesse refusée (1 à 10)');
+  const anyO = r.cdo != null || r.ouv != null; if (anyO && !(r.cdo != null && r.ouv != null && r.cdo > r.ouv && r.ouv >= 0)) return toast('Ouverture : hauteur d\'action > hauteur d\'ouverture terminée');
+  if (!okV && r.fin == null && !anyO) return toast('Rien à enregistrer : descente, finesse ou ouverture');
+  if (X.m) Object.assign(X.m, r); else X.c.mes.push(Object.assign({ id: uid('m'), src: X.imp ? 'import' : 'main' }, r));
+  $('mesDlg').classList.add('hidden'); mesCtx = null; saveProfile(); canDeriveAll(); changed(); renderCans();
+  const P = Can.perf(X.c, prm.canopies); toast(P.vz && P.fin ? `${X.c.name} : Vx ${fmt1(P.vx)}, Vz ${fmtQ(P.vz)} m/s, finesse ${fmtQ(P.fin)} (${P.n} mesures)` : `${X.c.name} : mesure enregistrée`); });
+/* Import : deux fichiers GPX, l'un avec les heures (Garmin), l'autre avec l'altitude (Impact) — ou un seul qui a les deux */
+let mesImpCan = null;
+function mesImport(c) { mesImpCan = c; $('mesFile').value = ''; $('mesFile').click(); }
+$('mesFile').addEventListener('change', async e => { const c = mesImpCan, files = [...e.target.files]; if (!c || !files.length) return;
+  try {
+    const T = await Promise.all(files.map(f => f.text())), P = T.map(t => Can.parseGpx(t));
+    const timed = P.map((x, i) => ({ x, i, k: x.filter(p => p.t != null).length })).sort((a, b) => b.k - a.k)[0];
+    const alt = P.map((x, i) => ({ x, i, k: x.filter(p => p.z != null).length })).filter(o => P.length === 1 || o.i !== timed.i).sort((a, b) => b.k - a.k)[0];
+    if (!timed || !timed.k || !alt || !alt.k) return toast('Il faut une trace avec les heures (Garmin) et une trace avec l\'altitude (Impact)');
+    const R = Can.analyse(timed.x, alt.x); if (R.err) return toast(R.err);
+    const bl = R.bands.map(b => `${b.top}-${b.bot} m : ${b.ok ? `vitesse air ${fmt1(b.va)} m/s, vent ${fmt1(b.wind)} m/s du ${String(Math.round(b.from)).padStart(3, '0')}, finesse ${fmtQ(+b.fin.toFixed(2))}` : `cap trop peu varié (${b.spread}°)`}`);
+    R.label = files.map(f => f.name.replace(/\.gpx$/i, '')).join(' + ');
+    R.info = `<b>Calculé :</b> Vz ${fmtQ(+R.vz.toFixed(2))} m/s de ${fmtInt(R.h1)} à ${R.h2} m au-dessus du sol (${R.n} points)${R.fin ? `, finesse ${fmtQ(+R.fin.toFixed(2))}` : ', finesse non mesurable (pas assez de changements de cap : saisis-la si tu la connais)'}.<br>${bl.join('<br>')}<br>Complète la MTE, le QFE, la température et, si tu les as, les hauteurs d'action et d'ouverture terminée.`;
+    mesEdit(c, null, R);
+  } catch (err) { console.error(err); toast('Fichiers illisibles : ' + (err && err.message)); }
+});
+$('btnAddCan').addEventListener('click', async () => {
+  const n = await ask('Nom de la voile (ex. Phantom 360) :', ''); if (!n) return;
+  const known = [...new Set(prm.canopies.map(c => c.model).filter(Boolean))], guess = known.find(k => String(n).toLowerCase().startsWith(k.toLowerCase())) || String(n).trim().split(/\s+/)[0];
+  const mod = await ask(`Modèle (les tailles d'un même modèle partagent leurs mesures${known.length ? ' ; existants : ' + known.join(', ') : ''}) :`, guess); if (mod === null || mod === false) return;
+  const sv = await ask('Surface (ft²) :', (String(n).match(/(\d{3})/) || [])[1] || ''); const surf = +String(sv || '').replace(',', '.');
+  const c = { id: uid('c'), name: String(n).trim(), model: String(mod || '').trim(), surf: surf >= 50 && surf <= 2000 ? surf : null, mes: [] };
+  prm.canopies.push(c); saveProfile(); canDeriveAll(); changed(); renderCans();
+  const how = await choose(`« ${c.name} » créée. Première mesure :`, [['man', '✏️ À la main'], ['imp', '⬇︎ Importer des traces']]);
+  if (how === 'imp') mesImport(c); else if (how === 'man') mesEdit(c, null);
+});
 /* v0.31.0 (Henri) : mode autonome — plus aucune requête vers Internet (sauf les tuiles déjà gardées sur le téléphone, servies par le
    service worker sans réseau). L'appli elle-même se met à jour comme avant (même site). */
 $('p_offline').addEventListener('change', e => { prm.offline = !!e.target.checked; saveProfile(); syncOffline(); toast(prm.offline ? 'Mode autonome : l\'appli ne va plus sur Internet' : 'Internet réactivé'); changed(); });
@@ -3482,7 +3563,7 @@ function pdfDataPages(doc) {
   row('Zone de recherche du point haut', `${fmtInt(I.secLong)} m avant et après le vecteur, ${fmtInt(I.secLat)} m de chaque côté,`);
   row('', `prolongée le long de la dérive sous RSE jusqu'à 1013 hPa${I.alti && I.alti.drift != null && I.alti.key === altiKey() ? ` (${fmtInt(I.alti.drift)} m)` : ''}`);
   y += 3; title(`Équipe (${I.team.length}) - vert + ${fmt1(+I.tGreen)} s, rouge ${fmt1(+I.tRed)} s après le dernier`);
-  I.team.forEach((p, i) => { const c = prm.canopies.find(q => q.id === p.canopy) || prm.canopies[0]; row(`${i + 1}. ${p.name || 'Para ' + (i + 1)}${i === sol.dropIdx ? '  (para sur la trace)' : ''}`, `${c.name} (Vx ${fmtQ(+c.vx)}, Vz ${fmtQ(+c.vz)} mesurées à ${fmtInt(+c.aglM)} m au-dessus du terrain, QFE ${fmtQ(+c.qfeM)} hPa, pour ${fmtInt(+c.mteM)} kg) - MTE ${fmtInt(+p.mte > 0 ? +p.mte : MTE_DEF)} kg - sortie à ${fmt1(sol.ex.te[i])} s`); });
+  I.team.forEach((p, i) => { const c = prm.canopies.find(q => q.id === p.canopy) || prm.canopies[0]; row(`${i + 1}. ${p.name || 'Para ' + (i + 1)}${i === sol.dropIdx ? '  (para sur la trace)' : ''}`, `${c.name} (à 1 000 m et 150 kg : Vx ${fmt1(+c.vx)}, Vz ${fmtQ(+(+c.vz).toFixed(2))}, finesse ${fmtQ(+(c.vx / c.vz).toFixed(2))}) - MTE ${fmtInt(+p.mte > 0 ? +p.mte : MTE_DEF)} kg - sortie à ${fmt1(sol.ex.te[i])} s`); });
   y += 3; title('Points de la trace (hauteur au-dessus du sol de la ZMT)');
   { const MI = traceMini(); sol.trace.forEach((p, i) => row((i === 0 ? `Début de trace  ${fmtInt(p.h)} m` : i === sol.trace.length - 1 ? `PTU  ${fmtInt(p.h)} m` : `${fmtInt(p.h)} m`) + (MI[i] != null ? `  (mini ${fmtInt(MI[i])} m alti)` : ''), fmtPos(p))); }
   if (!F) return;
@@ -3692,7 +3773,7 @@ $('importZonesFile').addEventListener('change', async e => {
 $('importProfFile').addEventListener('change', async e => {
   const d = await readJsonFile(e.target); if (!d) return;
   if (!d.profile || typeof d.profile !== 'object' || !Array.isArray(d.profile.canopies)) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des zones : importe-le depuis l\'onglet Zones' : 'Fichier illisible'); return; }
-  Object.keys(DEFAULT_PARAMS).forEach(k => { if (d.profile[k] !== undefined) prm[k] = d.profile[k]; }); prm.canopies.forEach(c => { if (!(+c.qfeM > 0)) { c.qfeM = 1013.25; c.aglM = isFinite(+c.hM) ? +c.hM : 1000; } if (!(+c.qfeOpenM > 0)) { c.qfeOpenM = 1013.25; c.aglOpenM = isFinite(+c.hOpenM) ? +c.hOpenM : 1000; } canAlt(c); }); /* v0.62.0 : profil importé d'avant le QFE */ saveProfile(); changed();
+  Object.keys(DEFAULT_PARAMS).forEach(k => { if (d.profile[k] !== undefined) prm[k] = d.profile[k]; }); canMigrate(prm.canopies); canDeriveAll(); /* v0.63.0 : profil importé d'avant les mesures */ saveProfile(); changed();
   toast(`Paramètres${fromWho(d)} importés`);
 });
 $('btnWipe').addEventListener('click', async () => {
