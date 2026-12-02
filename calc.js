@@ -354,7 +354,7 @@
     const team = isv.team || []; if (!team.length) { out.err = 'Ajoute au moins un parachutiste.'; return out; }
     const cans = prm.canopies || [], canOf = p => cans.find(c => c.id === p.canopy) || cans[0];
     if (!cans.length) { out.err = 'Ajoute au moins un parachute dans les Paramètres.'; return out; }
-    for (const c of cans) if (!(+c.vx > 0) || !(+c.vz > 0)) { out.err = `Parachute « ${c.name} » : Vx et Vz doivent être supérieurs à 0.`; return out; }
+    for (const c of new Set(team.map(canOf))) if (!(+c.vx > 0) || !(+c.vz > 0)) { out.err = `Voile « ${c.name} » : performances incomplètes (il faut au moins une mesure de Vz et une finesse) — Param. › Voiles.`; return out; } /* v0.63.0 : seulement les voiles de l'équipe */
     const margin = Math.max(0, +prm.margin || 0) / 100, openLoss0 = Math.max(0, +prm.openLoss || 0), vff = Math.max(10, +prm.vff || 50);
     const ptu = isv.ptu, hPtu = Math.max(0, +isv.hPtu || 0), ias = Math.max(10, +isv.acMs || 65);
     // Voile « effective » d'un para : sa voile + sa MTE (masse totale équipée du para, saisie dans l'équipe ; 150 kg à défaut)
