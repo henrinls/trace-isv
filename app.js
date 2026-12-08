@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.7';
+const VERSION = '0.66.8';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -33,7 +33,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -862,6 +862,7 @@ function drawBarb() { /* v0.35.7 (Henri) : barbule DANS le marqueur ZMT, pile so
 /* v0.52.13 (Henri) : barbule du vent À LA HAUTEUR DE LARGAGE à côté du vert, perpendiculairement au vecteur (pas le long), côté opposé à la ZMT ;
    vent du champ au vert, à l'altitude de largage (sol.altRel). Carte (marqueur propre, non touchable) et PDF. */
 function relWind() { if (!sol || !sol.vec || !F || !isFinite(sol.altRel)) return null; try { const w = Calc.spdDir(Calc.windAt(F, sol.vec.green.lat, sol.vec.green.lng, sol.altRel)); return isFinite(w.spd) ? w : null; } catch (e) { return null; } }
+function relTemp() { if (!sol || !sol.vec || !F || !isFinite(sol.altRel)) return null; try { const T = Calc.windAt(F, sol.vec.green.lat, sol.vec.green.lng, sol.altRel).T; return isFinite(T) ? T : null; } catch (e) { return null; } }
 function greenBarb(toPx, s) { /* géométrie de la barbule du vert, en px de toPx (échelle s) */
   const w = relWind(); if (!w) return null; const G = sol.vec.green, A = toPx(G), B = toPx(sol.vec.red);
   const r = (w.dir + 180) * Math.PI / 180, far = toPx(Calc.fromLocal(G, { x: Math.sin(r) * 1000, y: Math.cos(r) * 1000 })), dl = Math.hypot(far.x - A.x, far.y - A.y) || 1;
@@ -1573,7 +1574,7 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax);
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax);
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
@@ -2439,7 +2440,7 @@ function renderBrief() {
   row('CDO', cdoText(s), true);
   row('Cap para', capBrief(s), true);
   row('Hauteur d\'arrivée au PTU', `${fmtInt(I.hPtu)} m au-dessus du sol de la ZMT`); /* v0.18.1 : en blanc (Henri) */
-  row('PTU', handOf(s) ? `main ${handOf(s)}` : 'dans l\'axe', true);
+  row('PTU', (handOf(s) ? `main ${handOf(s)}` : 'dans l\'axe') + ' <button class="seept seeptu">🗺 Voir sur la carte</button>', true); /* v0.66.8 (Henri) : ZMT et PTU ensemble */
   zxBrief(I, s).forEach(([k, v]) => row(k, v)); /* v0.66.0 (Henri) : ZDR puis ZPN, même ordre des mots : côté, points, écart */
   end(); out.push('</div>');
   { const PR = passRelax(); if (PR) { sec('Passage commun'); /* v0.51.0 : créneaux de vert en cumulé depuis le point de relaxation, sorties enchaînées */
@@ -2448,6 +2449,7 @@ function renderBrief() {
     row('Sorties du passage', sortiesPass(I, true));
     end(); } }
   sec('Largage');
+  { const T = relTemp(); if (T != null) row('Température au largage', `${fmtInt(Math.round(T))} °C`); } /* v0.66.8 (Henri) : au vert, à la hauteur de largage, depuis la prévision ; en tête du paragraphe (Henri) */
   row('FL de largage', `FL${s.fl}`, true);
   if (s.flMin4 != null) row(`(FL possible pour ${fmt1(+prm.tRef || 4)} s de chute)`, `(FL${String(s.flMin4).padStart(3, '0')} · même ouverture terminée, ${fmtInt(Math.round(s.hOpen))} m) <button class="applyFl">Appliquer</button>`); /* v0.47.1 (Henri) : FL possible et CDO possible = même règle, entre parenthèses, à l'écran comme dans le PDF */ /* v0.37.0 / v0.38.0 (Henri) */
   row('Hauteur au-dessus de la ZMT', `${fmtInt(s.hRel)} m`);
@@ -2491,7 +2493,7 @@ function renderBrief() {
     end();
   }
   box.innerHTML = out.join(''); box.querySelectorAll('.applyFl').forEach(b => b.onclick = b.classList.contains('applyOpen') ? applyOpenLow : applyFlMin4);
-  box.querySelectorAll('.seept').forEach(b => b.onclick = () => { const pt = isv().points.find(x => x.id === b.dataset.id); if (pt) seePoint(pt); });
+  box.querySelectorAll('.seept').forEach(b => b.onclick = () => { if (b.classList.contains('seeptu')) return seePtu(); if (b.dataset.k) return seeZx(b.dataset.k); const pt = isv().points.find(x => x.id === b.dataset.id); if (pt) seePoint(pt); });
 }
 /* « Voir sur la carte » (v0.13.1, Henri) : le point n'est pas forcément centré, il doit juste être à l'écran avec :
    - s'il est près des points gris / jaunes (dans le cercle centré sur les points gris et passant par le point de largage) :
@@ -2502,6 +2504,22 @@ function nearDrop(pt) {
   const c = { lat: low.reduce((a, q) => a + q.lat, 0) / low.length, lng: low.reduce((a, q) => a + q.lng, 0) / low.length };
   const dp = sol.vec.exits[sol.dropIdx] || sol.vec.attach;
   return map.distance(LL(c), LL(pt)) <= map.distance(LL(c), LL(dp));
+}
+/* v0.66.8 (Henri) : « Voir sur la carte » des lignes ZDR / ZPN du Briefing. ZPN : toute la zone. ZDR : son DÉPART seulement (un seul appui,
+   choix d'Henri) — toute la ZDR tient sur ~10 km et ses 200 m d'écart n'y feraient que quelques pixels ; on cadre le départ et ~1,5 km de la
+   zone, assez pour voir l'écart à 30° et de quel côté de la trace elle part. */
+/* v0.66.8 (Henri) : bouton de la ligne PTU du Briefing — carte centrée sur la ZMT, PTU et ZMT visibles tous les deux */
+function seePtu() { const z = zmtOf(), p = isv().ptu; if (!z) return; const q = p ? { lat: 2 * z.lat - p.lat, lng: 2 * z.lng - p.lng } : z;
+  closeSheet(); map.invalidateSize({ animate: false }); fitBox(p ? [z, p, q] : [z]); }
+function seeZx(k) {
+  const Z = zxCalc(), r = Z[k]; if (!r || !r.ok) return;
+  let pts = r.line.slice();
+  if (k === 'zdr') { const L0 = r.line, out = [L0[0]]; let d = 0;
+    for (let i = 1; i < L0.length; i++) { const a = L0[i - 1], b = L0[i], s = map.distance(LL(a), LL(b));
+      if (d + s >= (+prm.zdrSeeM || 800)) { const f = ((+prm.zdrSeeM || 800) - d) / Math.max(1e-6, s); out.push({ lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f }); break; }
+      out.push(b); d += s; }
+    pts = out; if (sol && sol.ok && sol.trace.length > 1) pts.push(Calc.nearestOn(sol.trace, pts[pts.length - 1]).pt); }
+  closeSheet(); map.invalidateSize({ animate: false }); fitBox(pts);
 }
 function seePoint(pt) {
   const pts = [pt];
@@ -2970,7 +2988,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -3308,8 +3326,9 @@ function zxMid(line) { let L = 0; for (let i = 1; i < line.length; i++) L += Cal
 const zxSideT = v => (v > 0 ? 'droite' : 'gauche');
 /* Briefing › Consignes para : mêmes mots dans le même ordre pour les deux (Henri) — côté, points, écart */
 function zxBrief(I, s) { const Z = zxCalc(I, s), R = [];
-  if (Z.zdr && Z.zdr.ok && current.show.zdr) R.push(['ZDR', `À ${zxSideT(Z.zdr.side)} de la trace, du point ${fmtInt(Z.zdr.h1)} au point ${fmtInt(Z.zdr.h2)}, à ${fmtInt(Z.zdr.off)} m`]);
-  if (Z.zpn && Z.zpn.ok && current.show.zpn) R.push(['ZPN', `À ${zxSideT(Z.zpn.side)} de la trace, à partir du point ${fmtInt(Z.zpn.h)}, à ${fmtInt(Z.zpn.off)} m`]);
+  const see = k => ` <button class="seept seezx" data-k="${k}">🗺 Voir sur la carte</button>`; /* v0.66.8 (Henri) : comme les points de l'ISV ; le PDF retire les boutons */
+  if (Z.zdr && Z.zdr.ok && current.show.zdr) R.push(['ZDR', `À ${zxSideT(Z.zdr.side)} de la trace, du point ${fmtInt(Z.zdr.h1)} au point ${fmtInt(Z.zdr.h2)}, à ${fmtInt(Z.zdr.off)} m${see('zdr')}`]);
+  if (Z.zpn && Z.zpn.ok && current.show.zpn) R.push(['ZPN', `À ${zxSideT(Z.zpn.side)} de la trace, à partir du point ${fmtInt(Z.zpn.h)}, à ${fmtInt(Z.zpn.off)} m${see('zpn')}`]);
   return R; }
 function zxDraw(SH) {
   /* bandeau ouvert : il suit ce qui change sous lui (zone annulée par ↶, trace raccourcie ou rallongée en glissant le vecteur) */
