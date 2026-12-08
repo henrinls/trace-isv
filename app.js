@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.10';
+const VERSION = '0.66.11';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2041,7 +2041,16 @@ function capDeg(a, b) { // cap initial (orthodromie) de a vers b, en degrés
   return (Math.atan2(y, x) / r + 360) % 360;
 }
 function fmtDist(m) { return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2).replace('.', ',')} km`; }
-function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden'); else { b.innerHTML = t; b.classList.remove('hidden'); } }
+function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden'); else { b.innerHTML = t; b.classList.remove('hidden'); placeMeasBox(); } }
+/* v0.66.11 (Henri, capture iPhone) : la fenêtre de mesure recouvrait le bandeau jaune de l'étape → posée juste au-dessus du bandeau
+   (et de l'alerte « la trace a bougé » si elle est là) ; sans bandeau, place d'origine (style.css) */
+function placeMeasBox() { const b = $('measureBox'); if (!b || b.classList.contains('hidden')) return;
+  const vis = e => e && !e.classList.contains('hidden') && !e.classList.contains('off') && e.offsetHeight;
+  const tops = [$('stepBar'), $('sumWarn')].filter(vis).map(e => e.getBoundingClientRect().top);
+  b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : ''; }
+/* empilée sur le bandeau quelle que soit sa hauteur (Henri : les bandeaux jaunes n'ont pas toujours la même taille) : recalée à chaque changement de taille */
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeMeasBox()); ['stepBar', 'sumWarn'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); }
+window.addEventListener('resize', () => placeMeasBox());
 function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
   map.getContainer().classList.remove('measuring');
@@ -2074,7 +2083,7 @@ function updateMeasure() {
     meas.halo.setLatLngs([LL(a), LL(b)]); meas.line.setLatLngs([LL(a), LL(b)]); meas.lbl.setLatLng(mid);
     const el = meas.lbl.getElement && meas.lbl.getElement(); if (el) el.querySelector('span').textContent = txt;
   }
-  measBox(`<b>Cap ${hdg(c)} · ${fmtDist(d)}</b><br><small>Appui long sur un point puis glisse pour ajuster · 📏 = effacer</small>`);
+  measBox(`<b>Cap ${hdg(c)} · ${fmtDist(d)}</b><br><small>appui long sur un point pour l'ajuster</small>`);
 }
 // Pendant la mesure (21 nov. 2026, demande d'Henri) : les autres points ne réagissent plus au doigt (classe « measuring »
 // sur la carte, voir style.css), et un point de mesure posé à moins de 22 px d'un point existant se cale exactement dessus.
@@ -4292,7 +4301,7 @@ function syncStepBar() { /* masqué quand la feuille du bas ou la coupe est ouve
   const bar = $('stepBar'), w = $('sumWarn'), busy = (() => { try { return !!(ptOpen || placing || suspended || zxOpen); } catch (e) { return false; } })() /* v0.66.0 : le bandeau de réglage ZDR / ZPN prend la place */, hide = busy || (() => { try { return !!showOpen; } catch (e) { return false; } })() || (!guideOn() && !stepFocus) || !$('sheet').classList.contains('hidden') || !$('cutBox').classList.contains('hidden');
   bar.classList.toggle('off', hide); avoidQuick(bar); if (hide || bar.classList.contains('hidden')) hideStepInfo();
   w.style.bottom = !bar.classList.contains('hidden') && !hide ? `calc(${bar.offsetHeight + 52}px + env(safe-area-inset-bottom))` : '';
-  avoidQuick(w);
+  avoidQuick(w); placeMeasBox();
 }
 /* v0.34.0 (photo d'Henri sur iPhone) : le bandeau d'étape couvrait le bouton 📏 de la colonne de gauche → s'il chevauche un bouton
    de la colonne, il démarre à droite de la colonne. Piège : lire la position des BOUTONS, jamais la largeur de #quick (bug Safari). */

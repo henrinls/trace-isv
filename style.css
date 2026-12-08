@@ -69,6 +69,7 @@ button:disabled{opacity:.6}
 #quick #qMeasure.on{background:#00e5ff;color:#000}
 #measureBox{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));background:rgba(10,10,10,.88);border:2px solid #00e5ff;color:#fff;padding:9px 14px;border-radius:12px;z-index:1000;text-align:center;font-size:16px;max-width:86vw}
 #measureBox small{color:#aaa;font-size:12px}
+#measureBox{width:max-content;max-width:92vw;line-height:1.3;padding:6px 14px} /* v0.66.11 : une ligne par info, sans retour inutile (la boîte se resserrait à la moitié de l'écran) */
 .measlbl span{position:absolute;transform:translate(-50%,-130%);white-space:nowrap;background:rgba(0,0,0,.75);color:#00e5ff;font-weight:700;font-size:12px;padding:2px 6px;border-radius:6px}
 .measpt span{display:block;width:12px;height:12px;margin:11px;border-radius:50%;background:#00e5ff;border:2px solid #fff;box-shadow:0 0 0 1.5px #000}
 .gate,.measpt{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
