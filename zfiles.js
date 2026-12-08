@@ -57,21 +57,27 @@
   const whenOf = t => { const d = new Date(t); return `${dayStr(d)}T${pad2(d.getHours())}:00`; };
   const gribs = () => ofType('wx').filter(f => MEM.grib.has(f.id)).map(f => ({ f, g: MEM.grib.get(f.id) })).sort((a, b) => a.g.res - b.g.res || b.g.run - a.g.run);
   const hasWx = () => ofType('wx').length > 0;
+  /* v0.64.1 (Henri, 08/12) : entre deux heures d'un fichier, les vents sont interpolés si l'écart ne dépasse pas prm.wxGapH heures */
+  const gapMs = () => Math.max(0, +prm.wxGapH || 0) * 3600e3, H1 = 3600e3;
+  /* heures rondes utilisables d'un fichier : celles qu'il contient (ex = 1) et celles comprises entre deux d'entre elles (ex = 0) */
+  function hoursOf(g) { const out = [], T = g.times, gap = gapMs(); T.forEach((t, k) => { if (new Date(t).getMinutes() === 0) out.push([t, 1]); if (k && T[k] - T[k - 1] <= gap) for (let h = Math.ceil((T[k - 1] + 1) / H1) * H1; h < T[k]; h += H1) if (new Date(h).getMinutes() === 0) out.push([h, 0]); }); return out; }
   /* « prévision » de la zone pour un jour, au format attendu par app.js (model, fetched, time…) ; null = pas de fichier météo utilisable */
-  function wxRec(date, netRec) { const G = gribs(); if (!G.length) return null; const key = date + '|' + G.map(x => x.f.id).join(',') + '|' + (netRec ? netRec.fetched : 0); if (MEM.recs.has(key)) return MEM.recs.get(key);
-    const T = new Set(); G.forEach(x => x.g.times.forEach(t => { const d = new Date(t); if (d.getMinutes() === 0 && dayStr(d) === date) T.add(whenOf(t)); }));
-    let rec = null; if (T.size || !netRec) { const g0 = G[0].g; rec = { src: 'grib', date, fetched: G.reduce((s, x) => s + (x.f.added || 0) % 1e9, 0) + (netRec ? netRec.fetched % 1e9 : 0), run: g0.run, model: g0.model + (G.length > 1 ? ` et ${G.length - 1} autre${G.length > 2 ? 's' : ''}` : '') + ' (fichier)', time: [...T].sort(), center: null, halfKm: 1e6, G, net: netRec || null, nFiles: G.length }; }
+  function wxRec(date, netRec) { const G = gribs(); if (!G.length) return null; const key = date + '|' + G.map(x => x.f.id).join(',') + '|' + (netRec ? netRec.fetched : 0) + '|' + gapMs(); if (MEM.recs.has(key)) return MEM.recs.get(key);
+    const T = new Set(), X = new Set(); G.forEach(x => hoursOf(x.g).forEach(([t, ex]) => { if (dayStr(new Date(t)) !== date) return; T.add(whenOf(t)); if (ex) X.add(whenOf(t)); }));
+    let rec = null; if (T.size || !netRec) { const g0 = G[0].g; rec = { src: 'grib', date, exact: [...X].sort(), fetched: G.reduce((s, x) => s + (x.f.added || 0) % 1e9, 0) + (netRec ? netRec.fetched % 1e9 : 0), run: g0.run, model: g0.model + (G.length > 1 ? ` et ${G.length - 1} autre${G.length > 2 ? 's' : ''}` : '') + ' (fichier)', time: [...T].sort(), center: null, halfKm: 1e6, G, net: netRec || null, nFiles: G.length }; }
     MEM.recs.set(key, rec); return rec; }
   const boxOf = c => { const s = Math.floor((c.lat - 1.25) * 4) / 4, w = Math.floor((c.lng - 1.75) * 4) / 4; return { s, w, n: s + 2.75, e: w + 3.75 }; };
   const zoneCenter = () => { let c = null; try { c = zmtOf() || isv().ptu; } catch (e) {} return c || current.center; };
-  function wxField(rec, when, center) { const t = new Date(when + ':00').getTime(), box = boxOf(center || zoneCenter()), ck = rec.fetched + '|' + when + '|' + box.s + ',' + box.w; if (MEM.fields.has(ck)) return MEM.fields.get(ck);
-    const parts = []; rec.G.forEach(x => { if (!x.g.steps[t]) return; const F = Grib.field(x.g, t, box); if (F) parts.push(F); });
+  function wxField(rec, when, center) { const t = new Date(when + ':00').getTime(), box = boxOf(center || zoneCenter()), gap = gapMs(), ck = rec.fetched + '|' + when + '|' + box.s + ',' + box.w + '|' + gap; if (MEM.fields.has(ck)) return MEM.fields.get(ck);
+    const parts = []; rec.G.forEach(x => { const F = Grib.field(x.g, t, box, gap); if (F) parts.push(F); });
     let F = null; if (parts.length) { if (rec.net) { const Fn = fieldOf(rec.net, when); if (Fn) parts.push(Fn); } F = parts.length === 1 ? parts[0] : { parts }; }
     if (MEM.fields.size > 40) MEM.fields.clear(); MEM.fields.set(ck, F); return F; }
   /* heures (locales) pour lesquelles un fichier météo de la zone a des vents, tous jours confondus */
-  function wxHours() { const T = new Set(); gribs().forEach(x => x.g.times.forEach(t => { if (new Date(t).getMinutes() === 0) T.add(whenOf(t)); })); return [...T].sort(); }
+  function wxHours(all) { const T = new Set(); gribs().forEach(x => hoursOf(x.g).forEach(([t, ex]) => { if (ex || all) T.add(whenOf(t)); })); return [...T].sort(); } /* all : avec les heures interpolées */
+  /* l'heure demandée n'est dans aucun fichier : heures (locales) entre lesquelles le fichier le plus précis qui la couvre est interpolé ; sinon null */
+  function wxInterp(rec, when) { if (!rec || rec.src !== 'grib' || !when) return null; const t = new Date(when + ':00').getTime(); if (rec.G.some(x => x.g.steps[t])) return null; for (const x of rec.G) { const b = Grib.bracket(x.g, t, gapMs()); if (b && b.b != null) return [whenOf(b.a), whenOf(b.b)]; } return null; }
   const inB = (B, p) => p.lat >= B.s - 1e-9 && p.lat <= B.n + 1e-9 && p.lng >= B.w - 1e-9 && p.lng <= B.e + 1e-9;
-  const wxCovers = (rec, p, when) => { const t = when ? new Date(when + ':00').getTime() : null; return rec.G.some(x => (t == null || x.g.steps[t]) && inB(x.g.bounds, p)); };
+  const wxCovers = (rec, p, when) => { const t = when ? new Date(when + ':00').getTime() : null; return rec.G.some(x => (t == null || Grib.bracket(x.g, t, gapMs())) && inB(x.g.bounds, p)); };
   /* la trace ou un point sort de la zone couverte par les fichiers météo (et Internet ne complète pas) → texte d'avertissement */
   function wxCoverWarn() { try { if (!sol || !sol.ok) return ''; const rec = typeof wxFor === 'function' ? wxFor(current.when.slice(0, 10)) : null; if (!rec || rec.src !== 'grib' || rec.net) return '';
       const out = [], chk = (p, n) => { if (p && !wxCovers(rec, p, current.when) && !out.includes(n)) out.push(n); }; chk(zmtOf(), 'la ZMT'); chk(isv().ptu, 'le PTU'); (sol.trace || []).forEach(p => chk(p, 'la trace')); if (sol.vec) { chk(sol.vec.green, 'le vecteur'); chk(sol.vec.red, 'le vecteur'); }
@@ -107,6 +113,6 @@
   const usedElse = (id, z) => { try { return zones.some(q => q.id !== z.id && (q.files || []).some(f => f.id === id)); } catch (e) { return false; } };
   async function dropZone(z) { for (const f of (z.files || [])) if (!usedElse(f.id, z)) await dropData(f); for (const r of (z.zrt || [])) await dropLayerData(r); }
 
-  root.ZF = { DB, sinkFor, tileKey, netOk, netCat, withNet, NET_ALL, NET_NONE, MEM, files, ofType, load, dataChanged, elev, elevSync, hasAlt, hasWx, hasBg, wxRec, wxField, wxHours, wxCovers, wxCoverWarn, gribs, syncLayers, refreshLayer, bgFiles, drawPdf,
+  root.ZF = { DB, sinkFor, tileKey, netOk, netCat, withNet, NET_ALL, NET_NONE, MEM, files, ofType, load, dataChanged, elev, elevSync, hasAlt, hasWx, hasBg, wxRec, wxField, wxHours, wxInterp, wxCovers, wxCoverWarn, gribs, syncLayers, refreshLayer, bgFiles, drawPdf,
     supWarn, supPeriod, frDate, removeFile, dropZone, dropLayerData, dropData, verifying: false, ui: null, render() { if (this.ui) this.ui.render(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

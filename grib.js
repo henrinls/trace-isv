@@ -84,16 +84,28 @@
     const G = g.grid; g.bounds = { s: G.lat0, n: G.lat0 + (G.ni - 1) * G.dLat, w: G.lng0, e: G.lng0 + (G.nj - 1) * G.dLng };
     g.res = Math.sqrt(G.dLat * 110950 * G.dLng * 111320 * Math.cos((g.bounds.s + g.bounds.n) / 2 * Math.PI / 180));
     return g; }
+  /* v0.64.1 (Henri, 08/12) : heure absente du fichier mais comprise entre deux heures qu'il contient (écart ≤ maxGap ms) → les deux
+     encadrantes et le poids de la seconde. Heure présente : { a, b: null }. Hors du fichier ou écart trop grand : null. */
+  function bracket(g, t, maxGap) { if (g.steps[t]) return { a: t, b: null, w: 0 }; const T = g.times; if (!(maxGap > 0)) return null;
+    for (let k = 1; k < T.length; k++) if (T[k - 1] < t && t < T[k]) return T[k] - T[k - 1] <= maxGap ? { a: T[k - 1], b: T[k], w: (t - T[k - 1]) / (T[k] - T[k - 1]) } : null; return null; }
   /* Champ de vent à une heure (ms UTC), au format de calc.js : { lat0, lng0, dLat, dLng, ni, nj, nodes[i * nj + j] = { elev, lv, pz } }.
-     box { s, w, n, e } (facultatif) : seule la partie de la grille qui touche ce rectangle est construite. */
-  function field(g, t, box) { const S = g.steps[t]; if (!S) return null; const G = g.grid; let i0 = 0, i1 = G.ni - 1, j0 = 0, j1 = G.nj - 1;
+     box { s, w, n, e } (facultatif) : seule la partie de la grille qui touche ce rectangle est construite.
+     Entre deux heures du fichier : chaque grandeur (vent est-ouest et nord-sud, température, humidité, géopotentiel, pression) est
+     prise au prorata du temps entre les deux, AVANT de bâtir les niveaux (c'est le vent en composantes qui est interpolé, pas sa direction). */
+  function field(g, t, box, maxGap) { const br = bracket(g, t, maxGap); if (!br) return null; const A = g.steps[br.a], B = br.b != null ? g.steps[br.b] : null, w = br.w, G = g.grid; let i0 = 0, i1 = G.ni - 1, j0 = 0, j1 = G.nj - 1;
     if (box) { i0 = Math.max(0, Math.floor((box.s - G.lat0) / G.dLat)); i1 = Math.min(G.ni - 1, Math.ceil((box.n - G.lat0) / G.dLat)); j0 = Math.max(0, Math.floor((box.w - G.lng0) / G.dLng)); j1 = Math.min(G.nj - 1, Math.ceil((box.e - G.lng0) / G.dLng));
       if (i1 - i0 < 1) { if (i0 > 0) i0--; else i1++; } if (j1 - j0 < 1) { if (j0 > 0) j0--; else j1++; } if (i0 > i1 || j0 > j1 || i1 > G.ni - 1 || j1 > G.nj - 1 || i0 < 0 || j0 < 0) return null; }
+    const ni = i1 - i0 + 1, nj = j1 - j0 + 1;
+    /* extrait de la grille (et mélange des deux heures) : tout le reste travaille sur cet extrait */
+    const pick = (a, b) => { if (!a || (B && !b)) return null; const o = new Float32Array(ni * nj); let k = 0; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const q = i * G.nj + j; o[k++] = B ? a[q] * (1 - w) + b[q] * w : a[q]; } return o; };
+    const lay = (LA, LB) => { const o = {}; for (const n in LA) { const v = pick(LA[n], LB ? LB[n] : null); if (v) o[n] = v; } return o; };
+    const S = { p: {}, h: {}, s: lay(A.s, B ? B.s : null) }; ['p', 'h'].forEach(kd => { for (const lev in A[kd]) if (!B || B[kd][lev]) S[kd][lev] = lay(A[kd][lev], B ? B[kd][lev] : null); });
+    const oro = g.oro ? (() => { const o = new Float32Array(ni * nj); let k = 0; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) o[k++] = g.oro[i * G.nj + j]; return o; })() : null;
     const P = Object.keys(S.p).map(Number).sort((a, b) => b - a), H = Object.keys(S.h).map(Number).sort((a, b) => a - b), s = S.s, nodes = [], ok = v => v != null && v === v;
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const q = i * G.nj + j, lv = [], pz = [];
+    for (let q = 0; q < ni * nj; q++) { const lv = [], pz = [];
       const zOf = p => { const L = S.p[p]; return L.gh ? L.gh[q] : L.z ? L.z[q] / G0 : NaN; };
       P.forEach(p => { const z = zOf(p); if (ok(z)) pz.push({ p, z }); });
-      let elev = g.oro && ok(g.oro[q]) ? g.oro[q] : null;
+      let elev = oro && ok(oro[q]) ? oro[q] : null;
       if (elev == null) { /* pas de relief dans le fichier : déduit de la pression à la plus basse hauteur au-dessus du sol */
         const h0 = H.find(h => S.h[h].pres && ok(S.h[h].pres[q])); if (h0 != null && pz.length > 1) { const pr = S.h[h0].pres[q] / 100; let a = pz[0], b = pz[1]; for (let k = 1; k < pz.length; k++) { b = pz[k]; a = pz[k - 1]; if (pr >= b.p) break; }
           elev = a.z + (b.z - a.z) * (Math.log(pr) - Math.log(a.p)) / (Math.log(b.p) - Math.log(a.p)) - h0; } }
@@ -107,6 +119,6 @@
       pz.sort((a, b) => b.p - a.p);
       nodes.push({ elev, lv, pz }); }
     if (!nodes.length || nodes.some(nd => nd.lv.length < 2)) return null;
-    return { lat0: G.lat0 + i0 * G.dLat, lng0: G.lng0 + j0 * G.dLng, dLat: G.dLat, dLng: G.dLng, ni: i1 - i0 + 1, nj: j1 - j0 + 1, nodes, res: g.res }; }
-  root.Grib = { parse, field };
+    return { lat0: G.lat0 + i0 * G.dLat, lng0: G.lng0 + j0 * G.dLng, dLat: G.dLat, dLng: G.dLng, ni, nj, nodes, res: g.res, interp: B ? [br.a, br.b] : null }; }
+  root.Grib = { parse, field, bracket };
 })(typeof window !== 'undefined' ? window : globalThis);
