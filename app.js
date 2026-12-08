@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.9';
+const VERSION = '0.66.10';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2439,7 +2439,7 @@ function renderBrief() {
   row('CDO', cdoText(s), true);
   row('Cap para', capBrief(s), true);
   row('Hauteur d\'arrivée au PTU', `${fmtInt(I.hPtu)} m au-dessus du sol de la ZMT`); /* v0.18.1 : en blanc (Henri) */
-  if (zmtOf() && F) { const w = Calc.spdDir(Calc.windAt(F, zmtOf().lat, zmtOf().lng, elev0() + 10)); row('Vent au sol (ZMT)', `${Math.round(w.spd * KT)} kt du ${hdg(w.dir)}`); } /* v0.66.9 (Henri) : déplacé de Saut vers Consignes para, entre hauteur au PTU et sens du PTU */
+  if (zmtOf() && F) { const w = Calc.spdDir(Calc.windAt(F, zmtOf().lat, zmtOf().lng, elev0() + 10)); row('Vent au sol (ZMT)', `${fmt1(w.spd)} m/s du ${hdg(w.dir)}`); /* v0.66.10 (Henri) : en m/s ; le vent au largage reste en kt */ } /* v0.66.9 (Henri) : déplacé de Saut vers Consignes para, entre hauteur au PTU et sens du PTU */
   row('PTU', (handOf(s) ? `main ${handOf(s)}` : 'dans l\'axe') + ' <button class="seept seeptu">🗺 Voir sur la carte</button>', true); /* v0.66.8 (Henri) : ZMT et PTU ensemble */
   zxBrief(I, s).forEach(([k, v]) => row(k, v)); /* v0.66.0 (Henri) : ZDR puis ZPN, même ordre des mots : côté, points, écart */
   end(); out.push('</div>');
