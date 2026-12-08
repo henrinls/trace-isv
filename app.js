@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.64.0';
+const VERSION = '0.64.1';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -33,7 +33,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -85,8 +85,10 @@ function wxFrozen(date) { const I = isv(); if (!I) return null; const L = passLe
 /* v0.64.0 : fichiers météo de la zone d'abord ; la prévision d'Internet seulement si la zone l'autorise (elle complète alors les fichiers) */
 function wxFor(date) { const fz = wxFrozen(date); if (fz) return fz; const net = ZF.netOk('wx') ? wxCached(current.id, date) : null; return ZF.wxRec(date, net) || net; }
 const fmtRun = t => { const d = new Date(t); return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)} à ${pad2(d.getUTCHours())} h UTC`; };
-const wxName = rec => rec.model.split(' (')[0] + (rec.src === 'grib' ? ' (fichier)' : '');
-const wxLabel = rec => (rec.src === 'grib' ? `${rec.model}, run du ${fmtRun(rec.run)}${rec.net ? ', complété par Internet' : ''}` : `${rec.model.split(' (')[0]}, prévision du ${fmtFetched(rec.fetched)}`);
+/* v0.64.1 (Henri, 08/12) : heure du saut entre deux heures du fichier météo → vents interpolés, et c'est écrit partout où la prévision est nommée */
+const wxMix = rec => { const m = ZF.wxInterp(rec, current.when); return m ? `vents interpolés entre ${+m[0].slice(11, 13)}h et ${+m[1].slice(11, 13)}h` : ''; };
+const wxName = rec => rec.model.split(' (')[0] + (rec.src === 'grib' ? ` (fichier${wxMix(rec) ? ', ' + wxMix(rec) : ''})` : '');
+const wxLabel = rec => (rec.src === 'grib' ? `${rec.model}, run du ${fmtRun(rec.run)}${wxMix(rec) ? ', ' + wxMix(rec) : ''}${rec.net ? ', complété par Internet' : ''}` : `${rec.model.split(' (')[0]}, prévision du ${fmtFetched(rec.fetched)}`);
 const wxVia = rec => (!rec ? '' : rec.src === 'grib' ? (rec.net ? ' et Open-Meteo' : '') : ' via Open-Meteo');
 function wxWanted() { const I = isv(); return { center: I.ptu || zmtOf(I) || { lat: current.center.lat, lng: current.center.lng }, halfKm: Math.max(GRID_KM, current.gridKm || 0) }; }
 function wxFits(rec) { if (!rec || !rec.center) return false; const w = wxWanted(); return Calc.dist(rec.center, w.center) < 5000 && rec.halfKm >= w.halfKm - 0.5; }
@@ -1504,16 +1506,12 @@ function updateInfo() {
   const I = isv(); let t = null;
   if (placing) return;
   let ti = null;
-  if (I.link && !teamPlaced(I)) { const n = teamNo(I); /* v0.51.0 : équipe du passage pas encore posée → consigne de pose (guidage) */
-    if (I.zst === 'ptu') { t = `Équipe ${tl(n)} : sa ZMT est posée, il reste son PTU (bouton « Poser le PTU » de Prépa ISV ou de la liste). Les pointillés montrent où il est possible.`; ti = `Pose le PTU de l'équipe ${tl(n)}`; }
-    else { t = `Équipe ${tl(n)} : rien n'est calculé tant que sa ZMT et son PTU ne sont pas posés. Bouton « Poser la ZMT » de Prépa ISV ou de la liste ; pour prendre la même zone qu'une autre équipe, touche SA ZMT.`; ti = `Pose la ZMT de l'équipe ${tl(n)}`; }
-    if (!guideOn()) t = null; return setBanner(t, ti); }
-  if (!current.zmt && !I.ptu) { t = 'Onglet Zones : place la zone de posé (ZMT), puis le point d\'entrée PTU dans l\'onglet Prépa ISV.'; ti = 'Pose la ZMT, puis le PTU'; }
-  else if (!I.ptu) { t = 'Place le point d\'entrée PTU (onglet Prépa ISV).'; ti = 'Pose le PTU'; }
+  if (I.link && !teamPlaced(I)) {
+    return setBanner(null); } /* v0.64.1 (Henri, 08/12) : plus de consigne de guidage dans le bandeau du haut (« Pose la ZMT, puis le PTU », « Pose le PTU », et les mêmes pour une équipe) : le pas à pas le dit déjà. Le bandeau du haut ne sert plus qu'aux poses en cours et aux alertes de calcul. */
+  if (!I.ptu) t = null;
   else if (sol && !sol.ok) { t = sol.err; ti = 'Calcul impossible'; }
   else if (sol && sol.warn) { t = '⚠️ ' + sol.warn; ti = '⚠️ Attention'; }
   else if (!F) { t = zeroWind ? null : '⚠️ Pas de prévision de vent pour cette heure : trace calculée SANS VENT.'; ti = '⚠️ Trace sans vent'; }
-  if (!guideOn() && (ti === 'Pose la ZMT, puis le PTU' || ti === 'Pose le PTU')) t = null; /* guidage seulement ; erreurs et alertes restent */
   setBanner(t, ti);
 }
 
@@ -1569,7 +1567,7 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_tileQ', prm.tileQ); setVal('p_tileMax', prm.tileMax);
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); setVal('p_tileMax', prm.tileMax);
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
@@ -1681,8 +1679,8 @@ const fmtFetched = ts => { const d = new Date(ts); return `${pad2(d.getDate())}/
 const wxFailed = {}; // jour → dernier téléchargement raté
 function wxStatus(rec, when) {
   if (!rec && !ZF.netOk('wx')) return '⚠️ Aucune donnée météo pour ce jour : charge un fichier météo ou autorise Internet (☰ Zones › Fichiers de la zone). Calcul sans vent.';
-  if (rec && rec.src === 'grib') { const hs = rec.time.map(w => `${+w.slice(11, 13)}h`).join(', '), all = ZF.wxHours(); /* v0.64.0 : fichier météo */
-    return `${esc(rec.model)} · run du ${fmtRun(rec.run)}${rec.net ? ' · complété par Internet' : ''} · ` + (rec.time.length ? `heures du fichier ce jour : ${hs}${rec.time.includes(when) ? '' : ' <b class="warn">(pas de vent à cette heure : calcul sans vent)</b>'}` : `<b class="warn">le fichier ne couvre pas ce jour (il va du ${all.length ? fmtWhen(all[0]) : '?'} au ${all.length ? fmtWhen(all[all.length - 1]) : '?'}) : calcul sans vent</b>`); }
+  if (rec && rec.src === 'grib') { const hs = rec.exact.map(w => `${+w.slice(11, 13)}h`).join(', '), all = ZF.wxHours(), mx = ZF.wxInterp(rec, when); /* v0.64.0 : fichier météo ; v0.64.1 : interpolation entre deux heures */
+    return `${esc(rec.model)} · run du ${fmtRun(rec.run)}${rec.net ? ' · complété par Internet' : ''} · ` + (rec.time.length ? `heures du fichier ce jour : ${hs || 'aucune'}${mx ? ` · <b>vents interpolés entre ${+mx[0].slice(11, 13)}h et ${+mx[1].slice(11, 13)}h</b>` : rec.time.includes(when) ? '' : ' <b class="warn">(pas de vent à cette heure : calcul sans vent)</b>'}` : `<b class="warn">le fichier ne couvre pas ce jour (il va du ${all.length ? fmtWhen(all[0]) : '?'} au ${all.length ? fmtWhen(all[all.length - 1]) : '?'}) : calcul sans vent</b>`); }
   if (!rec) return navigator.onLine === false || wxFailed[when.slice(0, 10)] ? '⚠️ Pas de réseau et aucune prévision gardée pour ce jour.' : 'Prévision en cours de téléchargement…';
   const ok = (rec.time || []).includes(when);
   return `${rec.model.split(' (')[0]} · prévision du ${fmtFetched(rec.fetched)} · 9 points sur ${Math.round(rec.halfKm * 2)} km${Date.now() - rec.fetched > 3 * 3600e3 ? ' <b class="warn">(ancienne : mets à jour si tu as du réseau)</b>' : ''}${ok ? '' : ' <b class="warn">(pas de donnée à cette heure)</b>'}`;
@@ -2964,7 +2962,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }

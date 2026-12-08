@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.64.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.64.1">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.64.0">
+<link rel="stylesheet" href="style.css?v=0.64.1">
 </head>
 <body>
 <div id="map"></div>
@@ -298,8 +298,10 @@
     <div class="grid2">
       <div><label>Fond de carte importé : qualité des images (%)</label><input id="p_tileQ" inputmode="numeric"></div>
       <div><label>Fond de carte importé : nombre maximal d'images</label><input id="p_tileMax" inputmode="numeric"></div>
-      <div><label>Affichage : couches ZRT au-delà desquelles un seul bouton les regroupe</label><input id="p_zrtBtnMax" inputmode="numeric"></div><div></div>
+      <div><label>Affichage : couches ZRT au-delà desquelles un seul bouton les regroupe</label><input id="p_zrtBtnMax" inputmode="numeric"></div>
+      <div><label>Fichier météo : écart maximal entre deux heures pour interpoler (h ; 0 = jamais)</label><input id="p_wxGapH" inputmode="numeric"></div>
     </div>
+    <p class="hint">Fichier météo : pour une heure de saut située entre deux heures du fichier (celui d'AROME en donne une toutes les 2 h), les vents, la température et la pression sont pris au prorata du temps entre les deux ; l'appli écrit alors « vents interpolés entre … et … ». Rien n'est inventé avant la première heure ni après la dernière.</p>
     <p class="hint">Un GeoTIFF est découpé en images de 256 points ; au-delà du nombre maximal, le détail est réduit d'un cran (et l'appli le dit).</p>
     <p class="hint">Bouton « ⬇︎ hors-ligne » de chaque zone qui a droit à Internet (onglet Zones) : altitudes et photos d'Internet de ce rayon gardées sur le téléphone ; photos fines seulement à 5 km de la ZMT.</p>
 
@@ -448,28 +450,28 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.64.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.64.0"></script>
-<script src="vendor/mgrs.min.js?v=0.64.0"></script>
-<script src="geo.js?v=0.64.0"></script>
-<script src="undo.js?v=0.64.0"></script>
-<script src="clubs.js?v=0.64.0"></script>
-<script src="wmm.js?v=0.64.0"></script>
-<script src="calc.js?v=0.64.0"></script>
-<script src="canopy.js?v=0.64.0"></script>
-<script src="pass.js?v=0.64.0"></script>
-<script src="terrain.js?v=0.64.0"></script>
-<script src="grib.js?v=0.64.0"></script>
-<script src="tiles.js?v=0.64.0"></script>
-<script src="supaip.js?v=0.64.0"></script>
-<script src="zfiles.js?v=0.64.0"></script>
-<script src="windpick.js?v=0.64.0"></script>
-<script src="pdfview.js?v=0.64.0"></script>
-<script src="lpmove.js?v=0.64.0"></script>
-<script src="app.js?v=0.64.0"></script>
-<script src="mypos.js?v=0.64.0"></script>
-<script src="photo.js?v=0.64.0"></script>
-<script src="offline.js?v=0.64.0"></script>
-<script src="zfiles-ui.js?v=0.64.0"></script>
+<script src="vendor/leaflet.js?v=0.64.1"></script>
+<script src="vendor/leaflet-rotate.js?v=0.64.1"></script>
+<script src="vendor/mgrs.min.js?v=0.64.1"></script>
+<script src="geo.js?v=0.64.1"></script>
+<script src="undo.js?v=0.64.1"></script>
+<script src="clubs.js?v=0.64.1"></script>
+<script src="wmm.js?v=0.64.1"></script>
+<script src="calc.js?v=0.64.1"></script>
+<script src="canopy.js?v=0.64.1"></script>
+<script src="pass.js?v=0.64.1"></script>
+<script src="terrain.js?v=0.64.1"></script>
+<script src="grib.js?v=0.64.1"></script>
+<script src="tiles.js?v=0.64.1"></script>
+<script src="supaip.js?v=0.64.1"></script>
+<script src="zfiles.js?v=0.64.1"></script>
+<script src="windpick.js?v=0.64.1"></script>
+<script src="pdfview.js?v=0.64.1"></script>
+<script src="lpmove.js?v=0.64.1"></script>
+<script src="app.js?v=0.64.1"></script>
+<script src="mypos.js?v=0.64.1"></script>
+<script src="photo.js?v=0.64.1"></script>
+<script src="offline.js?v=0.64.1"></script>
+<script src="zfiles-ui.js?v=0.64.1"></script>
 </body>
 </html>

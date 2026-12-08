@@ -160,7 +160,7 @@
     const cnt = (L, none) => (L.length ? `${L.length} fichier${L.length > 1 ? 's' : ''}` : none);
     line('Fond de carte', cnt(bg, N.bg ? 'par Internet' : 'aucun fichier : pas de fond de carte'), bg.some(f => f.state === 'part') ? 'découpage à reprendre (▶)' : '', chk('bg', bg.length));
     line('Altitudes', cnt(alt, N.alt ? 'par Internet' : 'aucun fichier : pas d\'altitudes'), alt.length && zmt && Z.MEM.demList.length && Z.elevSync(zmt) == null && !N.alt ? '⚠️ la ZMT est hors des cartes chargées' : '', chk('alt', alt.length));
-    const H = wx.length ? Z.wxHours() : []; line('Météo', cnt(wx, N.wx ? 'par Internet' : 'aucun fichier : calcul sans vent'), wx.length && H.length && !H.includes(current.when) && !N.wx ? `⚠️ pas de vent dans les fichiers pour le ${fmtWhen(current.when)}` : '', chk('wx', wx.length));
+    const H = wx.length ? Z.wxHours(true) : []; line('Météo', cnt(wx, N.wx ? 'par Internet' : 'aucun fichier : calcul sans vent'), wx.length && H.length && !H.includes(current.when) && !N.wx ? `⚠️ pas de vent dans les fichiers pour le ${fmtWhen(current.when)}` : '', chk('wx', wx.length));
     line('ZRT', current.zrt.length ? `${current.zrt.length} couche${current.zrt.length > 1 ? 's' : ''}` : 'aucune (fichiers seulement : KML ou PDF de SUP AIP)', '', null);
     if (!SA) { const s = el('select'); s.innerHTML = '<option value="0">Ne pas afficher</option><option value="1">Par Internet</option>'; s.value = N.pw ? '1' : '0'; s.addEventListener('change', e => setNet('pw', e.target.value === '1')); line('Lignes électriques', '', '', s); }
     else line('Lignes électriques', 'par fichier GeoJSON (Zones › Lignes électriques)', '', null); }
