@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.5';
+const VERSION = '0.66.6';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2470,11 +2470,10 @@ function renderBrief() {
   if (av && av.max && I.alti && I.alti.miss > 0) row('', `<b class="warn">⚠️ La carte des altitudes ne couvre pas ${I.alti.miss} % de la zone de recherche du point haut : point haut incertain</b>`); /* v0.64.0 */
   row('Perte de hauteur à l\'ouverture', `${fmtInt(s.openDrop)} m`);
   row('Dérive sous RSE', `${fmtInt(s.rseLen)} m`);
-  row('Ouvreur de sécurité', osoSame ? `déclenchement ${fmtInt(paraOso(I.team[0]))} ft au-dessus du point haut` : 'déclenchement selon le para (voir Équipe), au-dessus du point haut');
+  /* v0.66.6 (Henri) : lignes « Ouvreur de sécurité » et « Zone de recherche du point haut » retirées du Briefing (donc du PDF) : inutiles au briefing ; la page 2 du PDF garde la zone de recherche */
   if (current.show.lost) { const Z = lostZone(); if (Z) { const pa = I.team[(s.vec.exits[Z.i] || { i: Z.i }).i] || {}; /* v0.49.0 : seulement si la zone est affichée */
     row(`Voile libérée (para ${Z.i + 1}${pa.name ? ' ' + esc(pa.name) : ''})`, `à chercher de ${fmtKm(Z.dNear)} à ${fmtKm(Z.dFar)} de son point d'ouverture, vers le ${hdg(Z.brg)} (chute de ${fmt1(Z.vmax)} à ${fmt1(Z.vmin)} m/s)`);
     row(`… au plus près (${fmt1(Z.vmax)} m/s)`, fmtPos(Z.near)); row(`… au plus loin (${fmt1(Z.vmin)} m/s)`, fmtPos(Z.far)); } }
-  row('Zone de recherche du point haut', `${fmtInt(I.secLong)} m avant / après le vecteur, ${fmtInt(I.secLat)} m de côté, prolongée le long de la dérive sous RSE jusqu'à 1013,25 hPa`);
   end();
   sec('Navigation sous voile');
   row('Trace', fmtKm(s.length));
