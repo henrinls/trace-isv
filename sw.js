@@ -1,5 +1,5 @@
 // Service worker : appli disponible hors-ligne + images satellite en cache.
-const APP_CACHE = 'isv-app-v0.66.4';
+const APP_CACHE = 'isv-app-v0.66.5';
 const TILE_CACHE = 'isv-tiles-v1';
 const APP_FILES = ['./', 'index.html', 'style.css', 'geo.js', 'undo.js', 'clubs.js', 'wmm.js', 'calc.js', 'canopy.js', 'pass.js', 'zpn.js', 'lpmove.js', 'app.js', 'mypos.js', 'photo.js', 'offline.js', 'terrain.js', 'grib.js', 'tiles.js', 'supaip.js', 'zfiles.js', 'zfiles-ui.js', 'windpick.js', 'pdfview.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet-rotate.js', 'vendor/leaflet.css', 'vendor/mgrs.min.js', 'vendor/jspdf.umd.min.js',
