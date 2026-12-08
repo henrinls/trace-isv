@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.65.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.66.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.65.0">
+<link rel="stylesheet" href="style.css?v=0.66.0">
 </head>
 <body>
 <div id="map"></div>
@@ -239,6 +239,13 @@
     </div>
     <p class="hint" id="v_warn"></p>
 
+    <h3>ZDR et ZPN (facultatives)</h3>
+    <div class="zxrow"><label class="chk"><input type="checkbox" id="x_zdr"><span>ZDR · zone de descente rapide</span></label><button id="x_zdrE" class="hidden">Régler</button></div>
+    <p class="zxst" id="x_zdrS"></p>
+    <div class="zxrow"><label class="chk"><input type="checkbox" id="x_zpn"><span>ZPN · zone de perte de niveau</span></label><button id="x_zpnE" class="hidden">Régler</button></div>
+    <p class="zxst" id="x_zpnS"></p>
+    <p class="hint">Cocher une zone la dessine avec les valeurs par défaut (Param. › ZDR et ZPN), recentre la carte sur son départ et ouvre son bandeau de réglage : départ, fin, côté, écart. La ZDR est toujours du côté opposé à la ZPN. Toucher une zone sur la carte rouvre son bandeau. Elles suivent la trace si elle bouge.</p>
+
     <h3>Altimétrie</h3>
     <div class="grid2">
       <div><label>Sécurité avant / après le vecteur (m)</label><input id="a_long" inputmode="numeric"></div>
@@ -263,7 +270,7 @@
     <div class="row grid2"><button id="btnPdf" class="primary">📄 PDF A4</button><button id="btnGpx" class="primary">🧭 Export GPX</button></div>
     <div class="row"><button id="btnTxt" class="wide">📝 Feuille de route (.txt)</button></div>
     <div class="row"><button id="btnPassPdf" class="wide hidden">✈️ PDF du passage (équipage)</button></div>
-    <p class="hint">PDF : une page A4 paysage, carte cap para vers le haut et Briefing. GPX : la liste de tout ce que contient le fichier s'ouvre (vecteur, OUV, trace, points de passage, PTU, ZMT, zones de posé alternatives, tes points et tes formes), tout coché ; décoche ce que tu ne veux pas exporter. Feuille de route : pour naviguer sans GPS, un tableau par couple voile + MTE de l'équipe — à chaque point de la trace, la hauteur, la distance et le temps depuis le point OUV, puis le cap, la distance et le temps jusqu'au point suivant.</p>
+    <p class="hint">PDF : une page A4 paysage, carte cap para vers le haut et Briefing. GPX : la liste de tout ce que contient le fichier s'ouvre (vecteur, OUV, trace, points de passage, ZDR, ZPN, PTU, ZMT, zones de posé alternatives, tes points et tes formes). Est coché ce qui est affiché sur la carte, décoché ce qui est masqué dans Affichage ; coche ou décoche avant d'exporter. Feuille de route : pour naviguer sans GPS, un tableau par couple voile + MTE de l'équipe — à chaque point de la trace, la hauteur, la distance et le temps depuis le point OUV, puis le cap, la distance et le temps jusqu'au point suivant.</p>
 
     <div id="briefBody"></div>
   </div>
@@ -332,6 +339,19 @@
     <p class="hint">« La trace a bougé, revérifie… » (bandeaux jaunes, sommets, zones délicates) n'apparaît que si la route au sol s'est vraiment écartée de plus de cette distance. Une trace raccourcie par le haut (ouverture abaissée), des hauteurs qui changent (ZMT déplacée) ou un point de la trace en plus ou en moins sur la même route ne comptent pas.</p>
     <p class="hint">Un sommet S posé depuis la coupe se place sur le point le plus haut du terrain dans un cercle autour de l'endroit choisi sur la trace (rayon = longueur du vecteur de largage). Le point de la trace avant le sommet ou le début de la zone délicate prend « -MINI » : la hauteur alti minimale pour passer avec cette marge.</p>
 
+    <h3>ZDR et ZPN</h3>
+    <div class="grid2">
+      <div><label>ZPN : hauteur de départ (m)</label><input id="p_zpnH" inputmode="numeric"></div>
+      <div><label>ZPN : écart avec la trace (m)</label><input id="p_zpnOff" inputmode="numeric"></div>
+      <div><label>ZPN : étendue en hauteur (m)</label><input id="p_zpnSpan" inputmode="numeric"></div>
+      <div><label>ZPN : un point tous les (m de hauteur)</label><input id="p_zpnStep" inputmode="numeric"></div>
+      <div><label>ZDR : départ au moins (m) sous le point OUV</label><input id="p_zdrDrop" inputmode="numeric"></div>
+      <div><label>ZDR : angle de sortie et de retour (°)</label><input id="p_zdrAng" inputmode="numeric"></div>
+      <div><label>ZDR : écart avec la trace (m)</label><input id="p_zdrOff" inputmode="numeric"></div>
+      <div><label>ZDR : hauteur de fin sans ZPN (m)</label><input id="p_zdrEnd" inputmode="numeric"></div>
+    </div>
+    <p class="hint">Valeurs proposées quand tu prévois une ZDR ou une ZPN (Prépa ISV, ou les deux dernières étapes du pas à pas). Le départ, la fin, le côté et l'écart se changent ensuite pour chaque préparation ; l'étendue, le pas et l'angle se règlent ici pour toutes. La ZDR finit là où commence la ZPN quand elle est prévue. Dans une ZPN, chaque point est en face du point de même hauteur de la trace : le demi-tour n'est pas compté, le para l'anticipe.</p>
+
     <h3>Zones de posé alternatives</h3>
     <div class="grid2">
       <div><label>OSO : à moins de … du point de posé OSO le plus proche (km)</label><input id="p_osoKm" inputmode="decimal"></div>
@@ -390,9 +410,20 @@
   <div class="box"><button id="chX" class="chx" title="Fermer">✕</button><p id="chText"></p><div class="dlgbtns" id="chBtns"></div></div>
 </div>
 
+<div id="zxBar" class="hidden">
+  <div class="zh"><b id="zxT"></b><span id="zxMsg"></span></div>
+  <div class="zg">
+    <label>Départ<select id="zxH1"></select></label>
+    <label id="zxH2L">Fin<select id="zxH2"></select></label>
+    <label class="zside">Côté<span class="seg"><button id="zxR">Droite</button><button id="zxL">Gauche</button></span></label>
+    <label class="zoff">Écart (m)<input id="zxOff" inputmode="numeric"></label>
+  </div>
+  <div class="zb"><button id="zxDel">Supprimer</button><button id="zxOk" class="ok">✓ Fait</button></div>
+</div>
+
 <div id="gpxDlg" class="hidden">
   <div class="box">
-    <p><b>Export GPX</b><br><small class="mut">Tout est coché. Décoche ce que tu ne veux pas dans le fichier.</small></p>
+    <p><b>Export GPX</b><br><small class="mut" id="gxHint">Tout est coché. Décoche ce que tu ne veux pas dans le fichier.</small></p>
     <div class="dlgbtns"><button id="gxAll">Tout cocher</button><button id="gxNone">Tout décocher</button></div>
     <div id="gxList"></div>
     <div class="dlgbtns"><button id="gxCancel">Annuler</button><button id="gxOk" class="primary">Exporter</button></div>
@@ -461,28 +492,29 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.65.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.65.0"></script>
-<script src="vendor/mgrs.min.js?v=0.65.0"></script>
-<script src="geo.js?v=0.65.0"></script>
-<script src="undo.js?v=0.65.0"></script>
-<script src="clubs.js?v=0.65.0"></script>
-<script src="wmm.js?v=0.65.0"></script>
-<script src="calc.js?v=0.65.0"></script>
-<script src="canopy.js?v=0.65.0"></script>
-<script src="pass.js?v=0.65.0"></script>
-<script src="terrain.js?v=0.65.0"></script>
-<script src="grib.js?v=0.65.0"></script>
-<script src="tiles.js?v=0.65.0"></script>
-<script src="supaip.js?v=0.65.0"></script>
-<script src="zfiles.js?v=0.65.0"></script>
-<script src="windpick.js?v=0.65.0"></script>
-<script src="pdfview.js?v=0.65.0"></script>
-<script src="lpmove.js?v=0.65.0"></script>
-<script src="app.js?v=0.65.0"></script>
-<script src="mypos.js?v=0.65.0"></script>
-<script src="photo.js?v=0.65.0"></script>
-<script src="offline.js?v=0.65.0"></script>
-<script src="zfiles-ui.js?v=0.65.0"></script>
+<script src="vendor/leaflet.js?v=0.66.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.66.0"></script>
+<script src="vendor/mgrs.min.js?v=0.66.0"></script>
+<script src="geo.js?v=0.66.0"></script>
+<script src="undo.js?v=0.66.0"></script>
+<script src="clubs.js?v=0.66.0"></script>
+<script src="wmm.js?v=0.66.0"></script>
+<script src="calc.js?v=0.66.0"></script>
+<script src="canopy.js?v=0.66.0"></script>
+<script src="pass.js?v=0.66.0"></script>
+<script src="zpn.js?v=0.66.0"></script>
+<script src="terrain.js?v=0.66.0"></script>
+<script src="grib.js?v=0.66.0"></script>
+<script src="tiles.js?v=0.66.0"></script>
+<script src="supaip.js?v=0.66.0"></script>
+<script src="zfiles.js?v=0.66.0"></script>
+<script src="windpick.js?v=0.66.0"></script>
+<script src="pdfview.js?v=0.66.0"></script>
+<script src="lpmove.js?v=0.66.0"></script>
+<script src="app.js?v=0.66.0"></script>
+<script src="mypos.js?v=0.66.0"></script>
+<script src="photo.js?v=0.66.0"></script>
+<script src="offline.js?v=0.66.0"></script>
+<script src="zfiles-ui.js?v=0.66.0"></script>
 </body>
 </html>
