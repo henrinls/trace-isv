@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.63.1';
+const VERSION = '0.64.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -33,7 +33,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4,
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -82,7 +82,12 @@ function wxCached(zid, date) { const k = wxKey(zid, date); return wxMem[k] || (w
 /* v0.51.5 (Henri, 25/11) : une ISV importée (export d'ISV ou de zones) garde les VENTS DE L'EXPORT (wxf, porté par la première équipe du
    passage) : rien ne se retélécharge ni ne se recalcule tout seul. « Recalculer avec la prévision actuelle » (fenêtre de l'heure) les libère. */
 function wxFrozen(date) { const I = isv(); if (!I) return null; const L = passLead(I) || I; return L.wxf && L.wxf.date === date && L.wxf.time ? L.wxf : null; }
-function wxFor(date) { return wxFrozen(date) || wxCached(current.id, date); }
+/* v0.64.0 : fichiers météo de la zone d'abord ; la prévision d'Internet seulement si la zone l'autorise (elle complète alors les fichiers) */
+function wxFor(date) { const fz = wxFrozen(date); if (fz) return fz; const net = ZF.netOk('wx') ? wxCached(current.id, date) : null; return ZF.wxRec(date, net) || net; }
+const fmtRun = t => { const d = new Date(t); return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)} à ${pad2(d.getUTCHours())} h UTC`; };
+const wxName = rec => rec.model.split(' (')[0] + (rec.src === 'grib' ? ' (fichier)' : '');
+const wxLabel = rec => (rec.src === 'grib' ? `${rec.model}, run du ${fmtRun(rec.run)}${rec.net ? ', complété par Internet' : ''}` : `${rec.model.split(' (')[0]}, prévision du ${fmtFetched(rec.fetched)}`);
+const wxVia = rec => (!rec ? '' : rec.src === 'grib' ? (rec.net ? ' et Open-Meteo' : '') : ' via Open-Meteo');
 function wxWanted() { const I = isv(); return { center: I.ptu || zmtOf(I) || { lat: current.center.lat, lng: current.center.lng }, halfKm: Math.max(GRID_KM, current.gridKm || 0) }; }
 function wxFits(rec) { if (!rec || !rec.center) return false; const w = wxWanted(); return Calc.dist(rec.center, w.center) < 5000 && rec.halfKm >= w.halfKm - 0.5; }
 async function wxFetch(z, date) {
@@ -111,6 +116,7 @@ let zeroWind = false; try { localStorage.removeItem('isv.zeroWind'); } catch (e)
 const fieldMem = { k: null, F: null };
 function fieldOf(rec, when) {
   if (!rec || !rec.time) return null;
+  if (rec.src === 'grib') return ZF.wxField(rec, when); /* v0.64.0 : fichiers météo de la zone */
   const key = rec.fetched + '|' + when + '|' + zeroWind; if (fieldMem.k === key) return fieldMem.F;
   const i = rec.time.indexOf(when); let F = null;
   if (i >= 0) {
@@ -167,6 +173,9 @@ function upgrade(z) {
   z.isvs.forEach(x => { if (x.link && x.zst === undefined) { const L = z.isvs.find(q => q.id === x.link.to && !q.link); x.zst = x.ptu ? 'ok' : 'todo'; if (L && L.ptu && x.ptu && !x.ozmt && Math.abs(L.ptu.lat - x.ptu.lat) < 1e-5 && Math.abs(L.ptu.lng - x.ptu.lng) < 1e-5) x.zsrc = L.id; } });
   if (!z.isvs.some(i => i.id === z.cur)) z.cur = z.isvs[0].id;
   z.zrt = Array.isArray(z.zrt) ? z.zrt : [];
+  /* v0.64.0 : fichiers de la zone (fond, altitudes, météo) et droits Internet ; zone d'avant la v0.64.0 : ce qu'elle avait (prm.netLegacy) */
+  z.files = Array.isArray(z.files) ? z.files : [];
+  { const d = z.net && typeof z.net === 'object' ? z.net : (prm.netLegacy === 'none' ? ZF.NET_NONE() : ZF.NET_ALL()); z.net = { bg: !!d.bg, alt: !!d.alt, wx: !!d.wx, pw: !!d.pw }; }
   z.show = Object.assign({ relax: true, label: true, trace: true, vec: true, appr: true, ptu: true, oso: true, sec: false, lost: false, reach: false, alt: true, sum: true, free: true, shape: true, zrt: true, power: false }, /* v0.45.0 : bouton Affichage */ typeof z.show === 'object' && z.show ? z.show : {});
   if (!z.reachV) { z.show.reach = false; z.reachV = 1; } /* v0.51.0 : les pointillés du PTU s'affichent pendant la pose, puis seulement par l'interrupteur */
   if (typeof z.when !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:00$/.test(z.when)) z.when = nowWhen(); // date et heure du saut
@@ -177,7 +186,7 @@ function upgrade(z) {
 }
 let prm = store.get('isv.profile', null) || {};
 if (prm.osoV === undefined) { if (+prm.osoKm === 2) prm.osoKm = 0.5; prm.osoV = 1; } /* v0.51.4 (Henri) : OSO à moins de 500 m des points jaunes par défaut (ancienne valeur par défaut 2 km reprise) */
-delete prm.keepPct; if (window.ISV_STANDALONE) prm.offline = true; /* v0.52.0 : la version standalone (fichier HTML) est toujours en mode autonome */ /* v0.51.1 (Henri) : règle d'abaissement d'office de l'ouverture supprimée, réglage retiré */
+delete prm.keepPct; /* v0.64.0 (Henri, 08/12) : la case « mode autonome » disparaît : chaque zone dit ce qu'elle a le droit d'aller chercher sur Internet (rien par défaut pour une nouvelle zone). Les zones d'avant gardent ce qu'elles avaient : tout Internet, ou rien si la case était cochée (prm.netLegacy, fixé une fois). */ if (prm.netLegacy !== 'none' && prm.netLegacy !== 'all') prm.netLegacy = prm.offline ? 'none' : 'all'; delete prm.offline; /* v0.51.1 (Henri) : règle d'abaissement d'office de l'ouverture supprimée, réglage retiré */
 /* v0.45.1 (Henri) : approche 5 NM et dégagement 3 NM par défaut ; les 3 / 1 de la v0.45.0 jamais modifiés sont repris (paramètres et ISV) */
 if (prm.apprV === undefined && prm.def && +prm.def.apprNm === 3 && +prm.def.exitNm === 1) { prm.def.apprNm = 5; prm.def.exitNm = 3; }
 Object.keys(DEFAULT_PARAMS).forEach(k => { if (prm[k] === undefined) prm[k] = clone(DEFAULT_PARAMS[k]); });
@@ -210,12 +219,12 @@ if (!prm.cv63) {
 const canDeriveAll = () => prm.canopies.forEach(c => Can.derive(c, prm.canopies));
 canDeriveAll();
 function openLossNow() { const I = isv(), v = I.team.map(p => { const c = prm.canopies.find(q => q.id === p.canopy) || prm.canopies[0], r = Calc.canOpenRef(c); return r == null ? null : r * Math.sqrt((+p.mte > 0 ? +p.mte : MTE_DEF) / Calc.MTE_REF); }).filter(x => x != null); return v.length ? Math.max(...v) : +prm.openLoss || 0; } /* la plus forte perte de l'équipe (choix validé par Henri : sécurité), MTE de chaque para comprise */ /* v0.31.0 : anciennes voiles = mesure de référence (1 000 m, 150 kg) */
-{ const f0 = window.fetch.bind(window), TILE = /^(server\.arcgisonline\.com|data\.geopf\.fr|s3\.amazonaws\.com)$/;
-  window.fetch = (u, o) => { /* v0.31.0 : mode autonome — rien vers Internet ; les tuiles passent au service worker qui ne sert que son cache */
-    try { const url = new URL(typeof u === 'string' ? u : u.url, location.href); if (prm.offline && url.origin !== location.origin && (window.ISV_STANDALONE ? /^https?:$/.test(url.protocol) : !TILE.test(url.hostname))) return Promise.reject(new Error('Mode autonome : pas d\'Internet')); } catch (e) {} /* v0.52.0 : version standalone, aucune requête Internet, tuiles comprises */
+{ const f0 = window.fetch.bind(window);
+  window.fetch = (u, o) => { /* v0.64.0 : rien vers Internet sans l'accord de la zone, par type de donnée (fond, altitudes, météo, lignes électriques) ; la recherche de lieu seulement par son bouton ; version autonome : jamais */
+    try { const url = new URL(typeof u === 'string' ? u : u.url, location.href); if (url.origin !== location.origin && /^https?:$/.test(url.protocol) && !ZF.netOk(ZF.netCat(url))) return Promise.reject(new Error('Internet non autorisé pour cette zone')); } catch (e) {}
     return f0(u, o); }; }
 saveProfile();
-function newZone(center) { return upgrade({ id: null, name: 'Nouvelle zone', center: center || { lat: 46.6, lng: 2.4 }, zoom: center ? 12 : 6 }); }
+function newZone(center) { return upgrade({ id: null, name: 'Nouvelle zone', center: center || { lat: 46.6, lng: 2.4 }, zoom: center ? 12 : 6, net: ZF.NET_NONE(), files: [] }); } /* v0.64.0 : une nouvelle zone n'a droit à aucun accès Internet tant qu'on ne le lui donne pas */
 let zones = store.get('isv.zones', []).map(upgrade);
 let current = upgrade(store.get('isv.current', null)) || newZone(null);
 function isv() { return current.isvs.find(i => i.id === current.cur) || current.isvs[0]; }
@@ -284,7 +293,17 @@ async function demTile(x, y) {
   })();
   demTiles.set(k, pr); pr.catch(() => demTiles.delete(k)); return pr;
 }
-async function elevTiles(pts) {
+/* v0.64.0 : altitudes des fichiers de la zone d'abord (le plus précis qui couvre le point) ; Internet seulement pour ce qu'ils ne couvrent
+   pas, et seulement si la zone l'autorise. Sans rien : null à cet endroit (les appelants savent déjà s'en passer). */
+async function elevMix(pts, net) {
+  const loc = await ZF.elev(pts); if (loc && !loc.some(v => v == null)) return loc;
+  if (!ZF.netOk('alt')) { if (loc) return loc; throw new Error('pas de carte des altitudes'); }
+  if (!loc) return net(pts);
+  const idx = []; loc.forEach((v, i) => { if (v == null) idx.push(i); }); let got = null; try { got = await net(idx.map(i => pts[i])); } catch (e) { return loc; }
+  idx.forEach((i, k) => { loc[i] = typeof got[k] === 'number' && !isNaN(got[k]) ? got[k] : null; }); return loc;
+}
+const elevTiles = pts => elevMix(pts, elevTilesNet), fetchElev = pts => elevMix(pts, fetchElevNet);
+async function elevTilesNet(pts) {
   const n = 2 ** DEM_Z, pos = pts.map(p => { const la = p.lat * Math.PI / 180; return { fx: (p.lng + 180) / 360 * n, fy: (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n }; });
   const keys = [...new Set(pos.map(q => Math.floor(q.fx) + '/' + Math.floor(q.fy)))];
   await Promise.all(keys.map(k => { const [x, y] = k.split('/').map(Number); return demTile(x, y); }));
@@ -293,7 +312,7 @@ async function elevTiles(pts) {
     return (t.d[i] * 256 + t.d[i + 1] + t.d[i + 2] / 256) - 32768;
   }));
 }
-async function fetchElev(pts) {
+async function fetchElevNet(pts) {
   /* v0.5.4 : paquets de 100 points demandés 4 par 4 en parallèle (avant : l'un après l'autre, 16 allers-retours pour
      1 600 points). Tout est asynchrone : l'appli reste utilisable pendant le calcul. */
   const parts = []; for (let i = 0; i < pts.length; i += 100) parts.push(pts.slice(i, i + 100));
@@ -338,6 +357,7 @@ function elev0(X) {
   if (zmtOf(I)) refreshZmtElev(I);
   if (!zmtOf(I) && typeof I.ptuElev === 'number') return I.ptuElev;
   const rec = wxFor(current.when.slice(0, 10)); if (rec && rec.nodes && rec.nodes[4]) return Math.round(rec.nodes[4].elev);
+  if (rec && rec.src === 'grib') { const Fx = fieldOf(rec, current.when), c = zmtOf(I) || I.ptu; if (Fx && c) return Math.round(Calc.modelElev(Fx, c.lat, c.lng)); } /* v0.64.0 : relief du fichier météo */
   return 0;
 }
 
@@ -350,7 +370,7 @@ let baseLayer = null, tileFails = 0;
 function setBasemap(k, msg) {
   basemap = BASEMAPS[k] ? k : 'esri'; store.set('isv.basemap', basemap);
   if (baseLayer) map.removeLayer(baseLayer);
-  if (window.ISV_STANDALONE) { baseLayer = null; $('map').style.background = '#5b6168'; return; } /* v0.52.0 : version standalone, pas de fond Internet (carte géoréférencée importée seulement) */
+  baseLayer = null; if (!ZF.netOk('bg')) { $('map').style.background = '#5b6168'; return; } /* v0.64.0 : pas de fond Internet sans l'accord de la zone (fonds importés et carte géoréférencée seulement) ; version autonome : jamais */
   const B = BASEMAPS[basemap]; tileFails = 0;
   baseLayer = L.tileLayer(B.url, { maxNativeZoom: B.maxNative, maxZoom: 22, crossOrigin: 'anonymous', attribution: B.attr }).addTo(map);
   baseLayer.on('tileerror', () => { if (++tileFails === 12 && basemap === 'ign') toast('Photos IGN indisponibles ici (hors France ou pas de réseau) : repasse sur « Satellite »'); });
@@ -358,6 +378,9 @@ function setBasemap(k, msg) {
   if (msg) toast(basemap === 'ign' ? 'Fond : photos aériennes IGN (France)' : 'Fond : satellite Esri (monde)');
 }
 setBasemap(basemap);
+/* v0.64.0 : le fond Internet suit les droits de la zone ouverte ; les fonds importés de la zone sont posés par-dessus */
+function syncBase() { const want = ZF.netOk('bg'); if (want !== !!baseLayer) setBasemap(basemap); try { ZF.syncLayers(); } catch (e) { console.error(e); } }
+function bgAttr() { const a = []; if (ZF.hasBg()) a.push('fond de carte importé'); if (ZF.netOk('bg')) a.push(BASEMAPS[basemap].attr); return a.join(' + ') || 'sans fond de carte'; }
 $('bmEsri').addEventListener('click', () => { if (typeof Photo !== 'undefined') Photo.hide(); setBasemap('esri', true); }); /* photo calée = 3e choix du fond (21 nov. 2026) */
 $('bmIgn').addEventListener('click', () => { if (typeof Photo !== 'undefined') Photo.hide(); setBasemap('ign', true); }); /* photo calée = 3e choix du fond (21 nov. 2026) */
 L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -861,6 +884,7 @@ function drawGreenBarb(on) {
 }
 const zmtIcon = L.divIcon({ className: 'tgt zmt', iconSize: [34, 34], iconAnchor: [17, 17], html: '<span></span><b>ZMT</b>' });
 const triIcon = L.divIcon({ className: 'tri', iconSize: [22, 20], iconAnchor: [11, 13], html: '<span></span>' });
+const zrtCenter = P => { let a = 0, b = 0; P.forEach(q => { a += q[0]; b += q[1]; }); return { lat: a / P.length, lng: b / P.length }; };
 const lbl = (ll, html, cls) => L.marker(LL(ll), { interactive: false, icon: L.divIcon({ className: cls || 'glabel', iconSize: [0, 0], html: `<span>${html}</span>` }) });
 const mk = {}; // marqueurs gardés : zmt, ptu, drop, rot, et un par point (pt_<id>)
 let vecHit = null;
@@ -1252,7 +1276,8 @@ function draw(light) {
   const I = isv(), SH = current.show; fig.clearLayers(); /* SH (v0.45.0) : ce que le bouton Affichage laisse voir */
   // ZRT : affichage seulement
   if (window.drawPower) drawPower(fig, !!SH.power); /* v0.52.0 : lignes électriques (masquées par défaut) */
-  current.zrt.forEach(z => { if (z.show === false) return; const kc = layerKind(z).c; z.lines.forEach(ln => L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig)); });
+  current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const kc = (LAYER_KINDS[ln.kd] || layerKind(z)).c; L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig);
+    if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ const B = L.latLngBounds(ln.p), a = map.latLngToContainerPoint(B.getNorthWest()), b = map.latLngToContainerPoint(B.getSouthEast()); if (Math.hypot(b.x - a.x, b.y - a.y) > 150) lbl(zrtCenter(ln.p), `<b style="color:${kc}">${esc(ln.n)}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 'zrtl').addTo(fig); } }); });
   // ZMT et PTU
   keep('zmt', SH.ptu ? zmtOf(I) : null, zmtIcon, 300, ll => { const H = zmtHost(I); H.o[H.p] = ll; /* v0.51.0 : la ZMT est portée par l'équipe qui la tient (elle peut être partagée) */ passMem = {}; solKey = null; dragRecalc(); }, () => { solKey = null; persist(); refreshZmtElev(I); fillInputs(); redraw(); },
     () => { if (placing === 'TP' && I.ozmt) { placing = 'TM'; placeBanner(); redraw(); } });
@@ -1544,14 +1569,15 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm);
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_tileQ', prm.tileQ); setVal('p_tileMax', prm.tileMax);
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
   if (open && lastTab === 'isv') { renderIsvList(); renderPtList(); renderIsvTab(); renderVol(); } /* v0.6.2 : onglet Vol fusionné dans ISV ; v0.6.3 : liste des ISV en tête */
   if (open && lastTab === 'brief') renderBrief();
   if (open && lastTab === 'params') renderCans();
-  if (open && lastTab === 'zones') { renderZones(); renderZrt(); }
+  if (open && lastTab === 'zones') { renderZones(); renderZrt(); ZF.render(); }
+  syncBase(); ZF.load(); if (ZF.ui) ZF.ui.syncWarn(); /* v0.64.0 : fond Internet selon les droits de la zone, fichiers de la zone en mémoire, avertissement de validité des SUP AIP affichés */
 }
 function syncQuick() {
   const I = isv();
@@ -1585,7 +1611,7 @@ const SHOW_ITEMS = [
   ['power', 'Lignes électriques', '<path d="M3 18C8 10 16 10 21 18" fill="none" stroke="#000" stroke-width="4.5" opacity=".5"/><path d="M3 18C8 10 16 10 21 18" fill="none" stroke="#ffc400" stroke-width="2.4"/><path d="M12 4l-3 7h4l-2 7" fill="none" stroke="#ffc400" stroke-width="1.8"/>', false],
   ['sec', 'Zone de recherche du point haut', '<path d="M3 9l8-5 10 6v8l-9 3-9-5z" fill="#ff8c00" fill-opacity=".45" stroke="#ff8c00" stroke-width="1.4"/>', false],
   ['lost', 'Voile libérée', '<path d="M4 19L20 6" stroke="#000" stroke-width="7" stroke-linecap="round" opacity=".5"/><path d="M4 19L20 6" stroke="#4d8dff" stroke-width="4.5" stroke-linecap="round"/><circle cx="4" cy="19" r="2.6" fill="#fff" stroke="#000"/><circle cx="20" cy="6" r="2.6" fill="#fff" stroke="#000"/>', false]];; /* v0.52.0 : le bouton « ZRT » global est remplacé par un bouton par couche importée */
-let showOpen = false;
+let showOpen = false, zrtOpen = false;
 function syncShowPop() {
   const pop = $('showPop'), b = $('qShow'); if (!pop || !b) return;
   pop.classList.toggle('hidden', !showOpen); b.classList.toggle('on', showOpen);
@@ -1594,9 +1620,16 @@ function syncShowPop() {
   if (!showOpen) return;
   pop.textContent = '';
   { const h = document.createElement('div'); h.className = 'sph'; h.innerHTML = '<b>Affichage</b><button class="spx" title="Fermer">✕</button>'; h.querySelector('button').addEventListener('click', e => { e.stopPropagation(); closeShowPop(); }); pop.appendChild(h); } /* v0.45.1 (Henri) : croix pour refermer, en plus du toucher sur la carte */
-  function zrtBtns() { current.zrt.forEach(z => { const on = z.show !== false, kc = layerKind(z).c, x = document.createElement('button'); x.className = on ? 'on' : ''; const label = `${layerKind(z).t} : ${z.name}`; x.title = (on ? 'Masquer : ' : 'Afficher : ') + label;
+  /* v0.64.0 (Henri, 08/12) : un bouton par fichier (SUP AIP : « ZRT 250/26 ») ; au-delà de prm.zrtBtnMax couches, un seul bouton « ZRT » qui déplie la liste */
+  const zrtLabel = z => (z.sup ? `${layerKind(z).t} ${z.sup.num}` : `${layerKind(z).t} : ${z.name}`);
+  function zrtOne(z, sub) { const on = z.show !== false, kc = layerKind(z).c, x = document.createElement('button'); x.className = (on ? 'on' : '') + (sub ? ' sub' : ''); const label = zrtLabel(z); x.title = (on ? 'Masquer : ' : 'Afficher : ') + (z.sup ? `${label} — ${z.sup.title || z.name}` : label);
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="${kc}" fill-opacity=".12" stroke="${kc}" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>`; x.querySelector('span').textContent = label;
-    x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; delete z.tmpShow; persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }); /* v0.52.0 (Henri) : un bouton par fichier importé */ }
+    x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; delete z.tmpShow; persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }
+  function zrtBtns() { const Z = current.zrt, max = Math.max(1, Math.round(+prm.zrtBtnMax || 4)); if (Z.length <= max) { Z.forEach(z => zrtOne(z)); return; }
+    const nOn = Z.filter(z => z.show !== false).length, x = document.createElement('button'); x.className = nOn ? 'on' : ''; x.title = 'Choisir les couches ZRT affichées';
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="#ff2020" fill-opacity=".12" stroke="#ff2020" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>'; x.querySelector('span').textContent = `ZRT et zones (${nOn}/${Z.length}) ${zrtOpen ? '▾' : '▸'}`; x.querySelector('span').style.textDecoration = 'none';
+    x.addEventListener('click', e => { e.stopPropagation(); zrtOpen = !zrtOpen; syncShowPop(); }); pop.appendChild(x);
+    if (zrtOpen) { const all = document.createElement('button'); all.className = 'sub on'; all.innerHTML = '<span></span>'; all.querySelector('span').textContent = nOn === Z.length ? 'Tout masquer' : 'Tout afficher'; all.addEventListener('click', e => { e.stopPropagation(); const v = nOn !== Z.length; Z.forEach(z => { z.show = v; delete z.tmpShow; }); persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(all); Z.forEach(z => zrtOne(z, true)); } }
   SHOW_ITEMS.filter(([k]) => k !== 'reach' || (isv().link && teamPlaced(isv())) /* v0.50.0 : seulement pour une équipe liée ; v0.51.0 : déjà posée (pendant la pose les pointillés sont toujours là) */).forEach(([k, label, svg]) => { if (k === 'ZRT') { zrtBtns(); return; } const x = document.createElement('button'); x.className = current.show[k] ? 'on' : ''; x.title = (current.show[k] ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24">${svg}</svg><span></span>`; x.querySelector('span').textContent = label;
     x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; if (k === 'relax') delete current.show.relaxTmp; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
@@ -1639,10 +1672,17 @@ function syncJump() {
   setVal('j_fl', sol && sol.ok ? sol.fl : isv().fl); $('j_fl').disabled = !!isv().link; /* v0.60.0 (Henri) : FL modifiable ici aussi ; équipe liée d'un passage : FL de la 1re équipe */
   const fz = wxFrozen(current.when.slice(0, 10)); $('wxInfo').innerHTML = (fz ? '<b>Vents de l\'export, gardés tels quels (rien ne se retélécharge).</b> ' : '') + wxStatus(wxFor(current.when.slice(0, 10)), current.when);
   $('j_wxNow').classList.toggle('hidden', !fz);
+  $('j_now').classList.toggle('hidden', !ZF.netOk('wx')); /* v0.64.0 : « mettre à jour la prévision » n'a de sens qu'avec Internet */
+  { const box = $('wxHours'), H = !fz && ZF.hasWx() ? ZF.wxHours() : []; box.innerHTML = ''; box.classList.toggle('hidden', !H.length); /* heures pour lesquelles le fichier météo a des vents : un appui cale l'heure du saut dessus */
+    if (H.length) { const lab = document.createElement('span'); lab.textContent = 'Heures du fichier météo : '; box.append(lab); const i0 = Math.max(0, Math.min(H.length - 12, H.findIndex(w => w >= current.when) - 5));
+      H.slice(i0, i0 + 12).forEach(w => { const b = document.createElement('button'); b.textContent = fmtWhen(w); if (w === current.when) b.className = 'on'; b.onclick = () => setWhen(w); box.append(b); }); } }
 }
 const fmtFetched = ts => { const d = new Date(ts); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} à ${pad2(d.getHours())}h${pad2(d.getMinutes())}`; };
 const wxFailed = {}; // jour → dernier téléchargement raté
 function wxStatus(rec, when) {
+  if (!rec && !ZF.netOk('wx')) return '⚠️ Aucune donnée météo pour ce jour : charge un fichier météo ou autorise Internet (☰ Zones › Fichiers de la zone). Calcul sans vent.';
+  if (rec && rec.src === 'grib') { const hs = rec.time.map(w => `${+w.slice(11, 13)}h`).join(', '), all = ZF.wxHours(); /* v0.64.0 : fichier météo */
+    return `${esc(rec.model)} · run du ${fmtRun(rec.run)}${rec.net ? ' · complété par Internet' : ''} · ` + (rec.time.length ? `heures du fichier ce jour : ${hs}${rec.time.includes(when) ? '' : ' <b class="warn">(pas de vent à cette heure : calcul sans vent)</b>'}` : `<b class="warn">le fichier ne couvre pas ce jour (il va du ${all.length ? fmtWhen(all[0]) : '?'} au ${all.length ? fmtWhen(all[all.length - 1]) : '?'}) : calcul sans vent</b>`); }
   if (!rec) return navigator.onLine === false || wxFailed[when.slice(0, 10)] ? '⚠️ Pas de réseau et aucune prévision gardée pour ce jour.' : 'Prévision en cours de téléchargement…';
   const ok = (rec.time || []).includes(when);
   return `${rec.model.split(' (')[0]} · prévision du ${fmtFetched(rec.fetched)} · 9 points sur ${Math.round(rec.halfKm * 2)} km${Date.now() - rec.fetched > 3 * 3600e3 ? ' <b class="warn">(ancienne : mets à jour si tu as du réseau)</b>' : ''}${ok ? '' : ' <b class="warn">(pas de donnée à cette heure)</b>'}`;
@@ -1651,6 +1691,7 @@ let wxBusy = false;
 async function ensureWx(force, date) {
   date = date || current.when.slice(0, 10);
   const fz = wxFrozen(date); if (fz && !force) return fz; /* v0.51.5 : vents de l'export gardés */
+  if (!ZF.netOk('wx')) return wxFor(date); /* v0.64.0 : pas d'Internet pour la météo de cette zone → fichiers seulement */
   if (force) { const L = passLead(isv()) || isv(); if (L.wxf) { delete L.wxf; persist(); } }
   const have = wxCached(current.id, date);
   /* v0.52.8 (Henri, 26/11) : une ISV est calculée avec les vents choisis et NE BOUGE PLUS toute seule : plus de retéléchargement
@@ -1692,7 +1733,9 @@ async function wxFetchPoint(p, date) {
     nodes: [{ elev: typeof a.elevation === 'number' ? a.elevation : 0, h: slim(a.hourly) }] };
 }
 const pickKey = (p, date) => p.lat.toFixed(4) + ',' + p.lng.toFixed(4) + '|' + date;
+const pickLocal = date => { const zr = ZF.wxRec(date, null); return zr && windPt && ZF.wxCovers(zr, windPt) ? zr : null; }; /* v0.64.0 : le fichier météo de la zone couvre le point choisi */
 async function ensurePick(date) {
+  if (!ZF.netOk('wx')) return null;
   const k = pickKey(windPt, date), have = pickMem[k]; if (have && Date.now() - have.fetched < 3600e3) return have;
   try { const r = await wxFetchPoint(windPt, date); pickMem[k] = r; delete pickFailed[k]; return r; } catch (e) { pickFailed[k] = true; return have; }
 }
@@ -1705,6 +1748,15 @@ function windRows(Fx, pt, e0) { // une ligne par tranche de 1 000 ft (FL), du so
 function renderWinds() {
   const date = tWhen.slice(0, 10);
   $('t_unpick').textContent = zmtOf() ? '↺ Revenir à la ZMT' : isv().ptu ? '↺ Revenir au PTU' : '↺ Revenir au centre';
+  if (windPt && (pickLocal(date) || !ZF.netOk('wx'))) { /* v0.64.0 : point choisi → vents lus dans le fichier météo de la zone (Internet seulement si la météo de la zone vient d'Internet) */
+    const zr = pickLocal(date), Fx = zr ? ZF.wxField(zr, tWhen, windPt) : null, de = ZF.elevSync(windPt), e0 = Fx ? (de != null ? de : Calc.modelElev(Fx, windPt.lat, windPt.lng)) : 0;
+    $('t_date').value = date; $('t_hour').value = tWhen.slice(11, 13);
+    $('t_info').innerHTML = (zr ? wxStatus(zr, tWhen) : ZF.hasWx() ? '⚠️ Ce point est hors de la zone couverte par le fichier météo (ou le fichier ne couvre pas ce jour).' : '⚠️ Aucune donnée météo : charge un fichier météo ou autorise Internet (☰ Zones › Fichiers de la zone).') + ` · <b>au point choisi</b> (${fmtPos(windPt)})` + (Fx ? ` · hauteurs au-dessus du sol (${fmtInt(e0)} m)` : '');
+    const tb = $('windsTable').querySelector('tbody'); tb.innerHTML = '';
+    if (!Fx) { tb.innerHTML = '<tr><td colspan="6" class="mut">Pas de donnée.</td></tr>'; return; }
+    windRows(Fx, windPt, e0).forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${hdgN(r.dir)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; tb.append(tr); });
+    return;
+  }
   if (windPt) { /* point choisi sur la carte */
     const k = pickKey(windPt, date), rec = pickMem[k], Fx = rec ? fieldOf(rec, tWhen) : null, e0 = rec ? rec.nodes[0].elev : 0;
     $('t_date').value = date; $('t_hour').value = tWhen.slice(11, 13);
@@ -1728,7 +1780,7 @@ function renderWinds() {
     tb.append(tr);
   });
 }
-async function setTWhen(w) { tWhen = w; syncTUse(); renderWinds(); if (windPt) { const p0 = windPt; await ensurePick(w.slice(0, 10)); if (windPt === p0) renderWinds(); return; } const d = w.slice(0, 10), have = wxFor(d); if (wxFrozen(d)) { renderWinds(); return; } if (!have) { await ensureWx(false, d); renderWinds(); } } /* v0.52.8 : pas de retéléchargement automatique (voir ensureWx) */
+async function setTWhen(w) { tWhen = w; syncTUse(); renderWinds(); if (windPt && (pickLocal(w.slice(0, 10)) || !ZF.netOk('wx'))) return; if (windPt) { const p0 = windPt; await ensurePick(w.slice(0, 10)); if (windPt === p0) renderWinds(); return; } const d = w.slice(0, 10), have = wxFor(d); if (wxFrozen(d)) { renderWinds(); return; } if (!have) { await ensureWx(false, d); renderWinds(); } } /* v0.52.8 : pas de retéléchargement automatique (voir ensureWx) */
 $('qWinds').addEventListener('click', () => { const b = $('windsBox'); if (!b.classList.contains('hidden')) { b.classList.add('hidden'); syncQuick(); WindPick.sync(); return; } WindPick.reset(); b.classList.remove('hidden'); syncQuick(); setTWhen(current.when); });
 WindPick.init({ map, isOpen: () => !$('windsBox').classList.contains('hidden'),
   open: () => { $('windsBox').classList.remove('hidden'); syncQuick(); setTWhen(tWhen || current.when); },
@@ -2038,6 +2090,7 @@ function measureClick(p) {
 
 let namingZone = false;
 map.on('click', e => {
+  if (ZF.verifying) return; /* v0.64.0 : vérification d'un SUP AIP en cours (zfiles-ui.js) */
   if (Date.now() < suppressClickUntil) return; // fin d'un déplacement de point : pas un appui
   if (showOpen) { closeShowPop(); return; } /* v0.45.0 : toucher la carte referme le menu Affichage */
   if ((typeof Photo !== 'undefined') && Photo.onMapClick(e)) return; // calage d'une image en cours
@@ -2239,6 +2292,7 @@ function renderVol() {
     rSel.innerHTML = T.map((X, k) => o(X, 'green', `Équipe ${tl(k + 1)} · début de largage (vert)`) + X.team.map((p, i) => o(X, p.id, `Équipe ${tl(k + 1)} · n° ${i + 1}${p.name ? ' ' + p.name : ''}`)).join('') + o(X, 'red', `Équipe ${tl(k + 1)} · fin de largage (rouge)`)).join(''); }
   else if (document.activeElement !== rSel) rSel.innerHTML = `<option value="green"${I.relaxRef === 'green' ? ' selected' : ''}>Début de largage (vert)</option>` + I.team.map((p, i) => `<option value="${p.id}"${p.id === I.relaxRef ? ' selected' : ''}>${esc(pName(i))}</option>`).join('') + `<option value="red"${I.relaxRef === 'red' ? ' selected' : ''}>Fin de largage (rouge)</option>`;
   $('v_warn').innerHTML = ok ? (sol.warn ? `<b class="warn">⚠️ ${esc(sol.warn)}</b>` : '') : esc(sol && sol.err || '');
+  { const cw = ok ? ZF.wxCoverWarn() : ''; if (cw) $('v_warn').innerHTML += `${sol.warn ? '<br>' : ''}<b class="warn">⚠️ ${esc(cw)}</b>`; } /* v0.64.0 : trace hors du fichier météo */
 }
 const sgn = (v, plus) => Math.abs(v) < 0.05 ? '0' : `${plus ? '+' : '−'}${fmt1(Math.abs(v))} s`;
 const sg2 = v => (v == null ? '?' : Math.abs(v) < 0.05 ? '0' : `${v > 0 ? '+' : '−'}${fmt1(Math.abs(v))} s`); /* signe pris sur la valeur (créneaux d'un passage : +103 s / +145 s) */
@@ -2353,10 +2407,12 @@ function renderBrief() {
   { const PT = passInfo() ? passTimes() : null; if (PT) { const me = PT.find(p => p.I === I); /* v0.50.0 : passage commun */
     row('Passage commun', `équipe ${tl(me.n)} sur ${PT.length}${I.link ? ` · vert ${Math.round(+I.link.delay || 0)} s après le rouge de l'équipe ${tl(me.n - 1)}` : ''}`, true); } } /* v0.51.2 (Henri) : « même avion, même FL, même cap » retiré (toujours vrai, inutile) */
   { const ze = zmtElev(), e0 = elev0(); /* v0.14.0 : coordonnées et sol de la ZMT avec le nom de la zone (plus de paragraphe Arrivée) */
-    row('Zone', `${esc(current.id ? current.name : 'Nouvelle zone')}${zmtOf() ? ` (${isv().ozmt ? 'ZMT propre à cette équipe : ' : ''}${fmtPos(zmtOf())} · ${fmtInt(e0)} m${ze == null ? ' provisoire' : ''})` : ''}`); }
+    row('Zone', `${esc(current.id ? current.name : 'Nouvelle zone')}${zmtOf() ? ` (${isv().ozmt ? 'ZMT propre à cette équipe : ' : ''}${fmtPos(zmtOf())} · ${fmtInt(e0)} m${ze == null ? ' provisoire' : ''})` : ''}`);
+    if (zmtOf() && ze == null && !ZF.netOk('alt') && ZF.elevSync(zmtOf()) == null) row('', `<b class="warn">⚠️ Altitude du sol de la ZMT inconnue : aucune carte des altitudes ne la couvre (☰ Zones › Fichiers de la zone). Hauteurs comptées à partir de ${fmtInt(e0)} m${wxRec ? ' (relief du modèle météo)' : ''}.</b>`); } /* v0.64.0 */
   row('ISV', esc(I.name));
   row('Date et heure', fmtWhenY(current.when));
-  row('Météo', wxRec ? `${esc(wxRec.model.split(' (')[0])}, prévision du ${fmtFetched(wxRec.fetched)}` : '<b class="warn">aucune prévision : calcul sans vent</b>');
+  row('Météo', wxRec && F ? esc(wxLabel(wxRec)) : wxRec ? `${esc(wxName(wxRec))} : <b class="warn">pas de vent à cette heure, calcul sans vent</b>` : '<b class="warn">aucune prévision : calcul sans vent</b>');
+  { const cw = ZF.wxCoverWarn(); if (cw) row('', `<b class="warn">⚠️ ${esc(cw)}</b>`); }
   if (zeroWind) row('', '<b class="warn">ESSAI VENT 0</b>');
   if (zmtOf() && F) { const w = Calc.spdDir(Calc.windAt(F, zmtOf().lat, zmtOf().lng, elev0() + 10)); row('Vent au sol (ZMT)', `${Math.round(w.spd * KT)} kt du ${hdg(w.dir)}`); }
   end();
@@ -2403,6 +2459,7 @@ function renderBrief() {
   { const q = openLowInfo(); if (q) row('(CDO possible sur la trace)', `(${fmtInt(q.hCmd)} m · ouverture terminée ${fmtInt(q.hOpen)} m, soit ${fmtInt(q.gain)} m plus bas) <button class="applyFl applyOpen">Appliquer</button>`); } /* v0.47.0 (Henri) */
   row('Ouverture terminée, au-dessus de la ZMT', `${fmtInt(s.hOpen)} m`);
   row('Ouverture terminée, au-dessus du point haut', av && av.max ? `${fmtInt(s.elev0 + s.hOpen - av.max.elev)} m` : 'non calculé');
+  if (av && av.max && I.alti && I.alti.miss > 0) row('', `<b class="warn">⚠️ La carte des altitudes ne couvre pas ${I.alti.miss} % de la zone de recherche du point haut : point haut incertain</b>`); /* v0.64.0 */
   row('Perte de hauteur à l\'ouverture', `${fmtInt(s.openDrop)} m`);
   row('Dérive sous RSE', `${fmtInt(s.rseLen)} m`);
   row('Ouvreur de sécurité', osoSame ? `déclenchement ${fmtInt(paraOso(I.team[0]))} ft au-dessus du point haut` : 'déclenchement selon le para (voir Équipe), au-dessus du point haut');
@@ -2729,7 +2786,9 @@ async function computeAlti(manual) {
     }
     let best = -1;
     el.forEach((e, i) => { if (typeof e === 'number' && (best < 0 || e > el[best])) best = i; });
-    if (best >= 0 && isv() === I) { I.alti = { key, max: { lat: pts[best].lat, lng: pts[best].lng, elev: Math.round(el[best]) }, n: pts.length, step, drift: Math.round(g.drift), t: Date.now() }; persist(); redraw(); if (lastTab === 'alti') renderAlti(); if (lastTab === 'brief' && !$('sheet').classList.contains('hidden')) renderBrief(); }
+    const miss = el.filter(e => typeof e !== 'number' || isNaN(e)).length; /* v0.64.0 : points de la zone de recherche sans altitude (carte importée qui ne couvre pas tout) */
+    if (best < 0 && miss) { I.altiErr = true; if (manual) toast('Aucune altitude pour la zone de recherche du point haut : la carte des altitudes ne la couvre pas'); }
+    if (best >= 0 && isv() === I) { I.alti = { key, max: { lat: pts[best].lat, lng: pts[best].lng, elev: Math.round(el[best]) }, n: pts.length, miss: Math.round(100 * miss / pts.length), step, drift: Math.round(g.drift), t: Date.now() }; persist(); redraw(); if (lastTab === 'alti') renderAlti(); if (lastTab === 'brief' && !$('sheet').classList.contains('hidden')) renderBrief(); }
   } catch (e) { I.altiErr = true; if (manual) toast('Altitudes impossibles à télécharger (réseau ?)'); }
   finally { altiBusy = false; altiState(); }
 }
@@ -2899,15 +2958,13 @@ $('btnAddCan').addEventListener('click', async () => {
   const how = await choose(`« ${c.name} » créée. Première mesure :`, [['man', '✏️ À la main'], ['imp', '⬇︎ Importer des traces']]);
   if (how === 'imp') mesImport(c); else if (how === 'man') mesEdit(c, null);
 });
-/* v0.31.0 (Henri) : mode autonome — plus aucune requête vers Internet (sauf les tuiles déjà gardées sur le téléphone, servies par le
-   service worker sans réseau). L'appli elle-même se met à jour comme avant (même site). */
-$('p_offline').addEventListener('change', e => { prm.offline = !!e.target.checked; saveProfile(); syncOffline(); toast(prm.offline ? 'Mode autonome : l\'appli ne va plus sur Internet' : 'Internet réactivé'); changed(); });
-function syncOffline() { $('p_offline').checked = !!prm.offline; $('p_offline').disabled = !!window.ISV_STANDALONE; try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ offline: !!prm.offline }); } catch (e) {} }
+/* v0.64.0 : la case « mode autonome » a disparu (droits Internet par zone, zfiles.js). Le service worker ne bloque plus rien lui-même : les tuiles d'Internet ne sont demandées que si la zone ouverte l'autorise. */
+function syncOffline() { try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ offline: false }); } catch (e) {} }
 const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(); }, min, max);
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -2925,7 +2982,7 @@ function renderZones() {
     };
     const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => {
       if (!(await ask(`Supprimer « ${z.name} » et ses ${z.isvs.length} ISV ?`))) return;
-      zones = zones.filter(x => x.id !== z.id); store.set('isv.zones', zones); if ((typeof Photo !== 'undefined')) Photo.remove(z.id);
+      zones = zones.filter(x => x.id !== z.id); store.set('isv.zones', zones); if ((typeof Photo !== 'undefined')) Photo.remove(z.id); ZF.dropZone(z); /* v0.64.0 : fichiers de la zone supprimés avec elle */
       if (current.id === z.id) { current = newZone(map.getCenter()); current.zoom = map.getZoom(); resetMarkers(); placing = null; suspended = null; persist(); redraw(); }
       fillInputs();
     };
@@ -2933,7 +2990,7 @@ function renderZones() {
     const off = document.createElement('span'); off.className = 'zoff';
     if (dlProgress[z.id]) off.innerHTML = `<small>⬇︎ ${dlProgress[z.id]}</small>`;
     else if (z.offline) { off.innerHTML = `<small>hors-ligne ${esc(z.offline)}</small>`; const rm = document.createElement('button'); rm.className = 'zoffdel'; rm.textContent = '🗑'; rm.title = 'Supprimer le hors-ligne'; rm.onclick = e => { e.stopPropagation(); removeOffline(z.id); }; off.append(rm); }
-    else { const dl = document.createElement('button'); dl.className = 'zoffdel'; dl.textContent = '⬇︎ hors-ligne'; dl.title = 'Tout télécharger pour le hors-ligne'; dl.onclick = e => { e.stopPropagation(); downloadOffline(z.id); }; off.append(dl); }
+    else if (!window.ISV_STANDALONE && z.net && (z.net.bg || z.net.alt)) { const dl = document.createElement('button'); dl.className = 'zoffdel'; dl.textContent = '⬇︎ hors-ligne'; dl.title = 'Tout télécharger pour le hors-ligne'; dl.onclick = e => { e.stopPropagation(); downloadOffline(z.id); }; off.append(dl); }
     li.querySelector('.zn').append(off);
     li.append(ren, del); ul.append(li);
     dragReorder(li, li.querySelector('.zhandle'), order => { zones.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); store.set('isv.zones', zones); });
@@ -3044,7 +3101,7 @@ async function startNewZone(center, zoom) {
   resetMarkers(); stopMeasure();
   map.setView([center.lat, center.lng], current.zoom);
   closeSheet(); fillInputs(); persist(); draw(); placeBanner(); /* v0.57.0 (Henri, 01/12) : plus de pose de la ZMT d'office — il faut d'abord les cartes (fond, altitudes, ZRT, météo) pour savoir où la poser */
-  toast(`« ${n} » créée${guideOn() ? ' : suis le bandeau jaune (fond de carte, altitudes, ZRT, météo, puis ZMT)' : ' : pose la ZMT quand tu es prêt (☰ Zones › ZMT)'}`);
+  toast(`« ${n} » créée${guideOn() ? ' : suis le bandeau jaune (fichiers de la zone, puis ZMT)' : ' : charge ses fichiers ou autorise Internet (☰ Zones › Fichiers de la zone), puis pose la ZMT'}`);
 }
 $('btnNewZone').addEventListener('click', () => { $('searchResults').innerHTML = ''; $('nzDlg').classList.remove('hidden'); });
 $('nzCancel').addEventListener('click', () => $('nzDlg').classList.add('hidden'));
@@ -3068,14 +3125,15 @@ async function doSearch() {
     b.onclick = () => startNewZone({ lat: k.lat, lng: k.lng }, 13);
     li.append(b); ul.append(li);
   });
-  // 2) Puis la recherche de lieux habituelle
-  const wait = document.createElement('li'); wait.className = 'mut'; wait.textContent = 'Recherche…'; ul.append(wait);
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=fr&q=' + encodeURIComponent(q));
-    const js = await r.json(); wait.remove();
-    if (!js.length && !clubs.length) ul.innerHTML = '<li class="mut">Rien trouvé.</li>';
-    js.forEach(x => { const li = document.createElement('li'), b = document.createElement('button'); b.className = 'res'; b.textContent = x.display_name; b.onclick = () => startNewZone({ lat: +x.lat, lng: +x.lon }, 12); li.append(b); ul.append(li); });
-  } catch (e) { wait.textContent = clubs.length ? 'Autres lieux : pas de réseau.' : 'Recherche impossible (pas de réseau ?). Tu peux taper des coordonnées.'; }
+  /* v0.64.0 (Henri, 08/12) : plus de recherche sur Internet d'office. Un bouton la lance, à la demande (jamais dans la version autonome). */
+  if (!clubs.length) { const li = document.createElement('li'); li.className = 'mut'; li.textContent = 'Rien dans la liste de l\'appli (centres-écoles). Tu peux taper des coordonnées (degrés, DMS, DMM ou MGRS).'; ul.append(li); }
+  if (window.ISV_STANDALONE) return;
+  const li0 = document.createElement('li'), bn = document.createElement('button'); bn.className = 'res net'; bn.textContent = `🌐 Chercher « ${q} » sur Internet`; li0.append(bn); ul.append(li0);
+  bn.onclick = async () => { bn.disabled = true; bn.textContent = 'Recherche sur Internet…';
+    try { const js = await ZF.withNet(['search'], async () => (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=fr&q=' + encodeURIComponent(q))).json()); li0.remove();
+      if (!js.length) { const li = document.createElement('li'); li.className = 'mut'; li.textContent = 'Rien trouvé sur Internet.'; ul.append(li); }
+      js.forEach(x => { const li = document.createElement('li'), b = document.createElement('button'); b.className = 'res'; b.textContent = x.display_name; b.onclick = () => startNewZone({ lat: +x.lat, lng: +x.lon }, 12); li.append(b); ul.append(li); }); }
+    catch (e) { bn.disabled = false; bn.textContent = 'Recherche impossible (pas de réseau ?) — réessayer'; } };
 }
 $('btnSearch').addEventListener('click', doSearch);
 $('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
@@ -3141,28 +3199,13 @@ function parseTraces(txt) {
   }));
   return lines;
 }
-$('btnZrt').addEventListener('click', async () => { if (!(await askZoneName())) return; $('zrtFile').value = ''; $('zrtFile').click(); });
-$('zrtFile').addEventListener('change', async e => {
-  const F = [...(e.target.files || [])]; if (!F.length) return;
-  const kind = await choose(`${F.length > 1 ? `${F.length} fichiers` : `« ${F[0].name} »`} : quel type de couche ?`, [['autre', 'Autre'], ['danger', 'Zone de danger'], ['zrt', 'ZRT']]); if (!kind) return;
-  const added = [], bad = [];
-  for (const f of F) { try {
-    const txt = /\.kmz$/i.test(f.name) ? await unzipFirst(await f.arrayBuffer(), '.kml') : await f.text();
-    const raw = /\.(geo)?json$/i.test(f.name) || /^\s*\{/.test(txt) ? parseGeoJsonLines(txt) : parseTraces(txt); if (!raw.length) { bad.push(f.name); continue; }
-    let n = 0; raw.forEach(l => { n += l.length; });
-    if (n > 50000) { bad.push(f.name + ' (trop lourd)'); continue; }
-    const z = { id: uid('r'), kind, name: f.name.replace(/\.(kml|kmz|gpx|geojson|json)$/i, ''), show: true, lines: raw.map(l => ({ c: !!l.closed, p: Array.from(l) })) };
-    current.zrt.push(z); added.push(z);
-  } catch (er) { console.error(er); bad.push(f.name); } }
-  if (added.length) { persist(); fillInputs(); redraw(); map.fitBounds(L.latLngBounds([].concat(...added.map(z => [].concat(...z.lines.map(l => l.p))))), { padding: [30, 30] }); }
-  toast(`${added.length ? `${LAYER_KINDS[kind].t} : ${added.length} fichier(s) importé(s)` : 'Rien d\'importé'}${bad.length ? ` · illisible : ${bad.join(', ')}` : ''}`);
-});
 function renderZrt() {
-  const ul = $('zrtList'); ul.innerHTML = '';
+  const ul = $('zrtList'); ul.innerHTML = ''; if (!current.zrt.length) ul.innerHTML = '<li class="mut">Aucune couche.</li>';
   current.zrt.forEach(z => {
-    const li = document.createElement('li'); li.innerHTML = `<span class="zn"><b style="color:${layerKind(z).c}">${esc(layerKind(z).t)}</b> · ${esc(z.name)}</span>`;
+    const li = document.createElement('li'); li.innerHTML = `<span class="zn"><b style="color:${layerKind(z).c}">${esc(layerKind(z).t)}</b> · ${esc(z.name)}${z.sup ? ` <small class="mut">${z.lines.length} zone${z.lines.length > 1 ? 's' : ''}${ZF.supPeriod(z.sup) ? ' · valable ' + esc(ZF.supPeriod(z.sup)) : ''}${z.lines.some(l => l.ed) ? ' · modifiée à la main' : ''}</small>` : ''}</span>`;
+    if (z.sup) { const v = document.createElement('button'); v.textContent = '🔍'; v.title = 'Revoir et corriger les zones lues dans le SUP AIP'; v.onclick = () => ZF.ui.reverify(z); li.append(v); } /* v0.64.0 */
     const eye = document.createElement('button'); eye.textContent = z.show === false ? '🚫' : '👁'; eye.onclick = () => { z.show = z.show === false; delete z.tmpShow; persist(); fillInputs(); redraw(); };
-    const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => { if (!(await ask(`Retirer la couche « ${z.name} » ?`))) return; current.zrt = current.zrt.filter(x => x.id !== z.id); persist(); fillInputs(); redraw(); };
+    const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => { if (!(await ask(`Retirer la couche « ${z.name} » ?`))) return; current.zrt = current.zrt.filter(x => x.id !== z.id); ZF.dropLayerData(z); persist(); fillInputs(); redraw(); };
     li.append(eye, del); ul.append(li);
   });
 }
@@ -3187,18 +3230,18 @@ function offlinePlan(z) {
 }
 async function downloadOffline(id) {
   if (!('caches' in window)) { toast('Hors-ligne non pris en charge ici'); return; }
-  if (prm.offline) { toast('Mode autonome coché (Param.) : décoche-le pour télécharger'); return; }
   if (dlProgress[id]) return;
   const z = id === current.id ? current : zones.find(x => x.id === id); if (!z) return;
+  if (window.ISV_STANDALONE || !z.net || !(z.net.bg || z.net.alt)) { toast('Cette zone n\'a pas le droit d\'aller sur Internet (☰ Zones › Fichiers de la zone)'); return; } /* v0.64.0 */
   if (!z.zmt) { toast('Pose d\'abord la ZMT de cette zone'); return; }
-  const P = offlinePlan(z), mo = Math.round((P.dem.length * 110 + P.sat.length * 25) / 1024);
+  const P = offlinePlan(z); if (!z.net.alt) P.dem = []; if (!z.net.bg) P.sat = []; /* v0.64.0 : seulement ce que la zone a le droit de prendre sur Internet */ const mo = Math.round((P.dem.length * 110 + P.sat.length * 25) / 1024);
   if (!(await ask(`Tout télécharger pour « ${z.name} » dans un rayon de ${fmtInt(+prm.offKm || 200)} km autour de la ZMT ?\n• altitudes : ${fmtInt(P.dem.length)} tuiles\n• photos ${P.inFr ? 'satellite et IGN' : 'satellite'} : ${fmtInt(P.sat.length)} images (détail fin à 5 km de la ZMT)\nEnviron ${fmtInt(mo)} Mo, en Wi-Fi de préférence. La météo n'est pas téléchargée (c'est une prévision).`, undefined, null, 'Télécharger'))) return;
   const list = P.dem.concat(P.sat), total = list.length; let done = 0, fail = 0; dlProgress[id] = `0/${fmtInt(total)}`; renderZones();
   const c = await caches.open(TILE_CACHE);
   const worker = async () => { while (list.length) { const u = list.shift();
     try { if (!(await c.match(u))) { const r = await fetch(u, { mode: 'cors' }); if (r.ok) await c.put(u, r); else fail++; } } catch (e) { fail++; }
     done++; if (done % 50 === 0) { dlProgress[id] = `${fmtInt(done)}/${fmtInt(total)}`; renderZones(); } } };
-  await Promise.all(Array.from({ length: 8 }, worker));
+  await ZF.withNet(['bg', 'alt'], () => Promise.all(Array.from({ length: 8 }, worker))); /* v0.64.0 : téléchargement demandé pour CETTE zone, même si la zone ouverte n'a pas Internet */
   delete dlProgress[id];
   const date = new Date().toLocaleDateString('fr-FR'), ok = fail < total * 0.01, i = zones.findIndex(x => x.id === id);
   if (ok) { if (i >= 0) { zones[i].offline = date; store.set('isv.zones', zones); } if (current.id === id) { current.offline = date; persist(); } }
@@ -3295,7 +3338,7 @@ function roadmapText() {
     `Zone : ${current.id ? current.name : 'Nouvelle zone'}   ISV : ${I.name}   Saut du ${fmtWhenY(current.when)}`,
     `${jumpType(s).replace(/[\u202f\u00a0]/g, ' ')}   Largage FL${s.fl}, cap avion ${hdg(s.acHeading)}   CDO : ${cdo}`,
     `Prise de cap : ${s.turn ? 'à ' + s.turn : 'dans l\'axe'}   CAP PARA : ${hdg(s.cap)}   PTU : ${handOf(s) ? 'main ' + handOf(s) : 'dans l\'axe'}`,
-    `Météo : ${wxRec && F ? wxRec.model.split(' (')[0] + ', prévision du ' + fmtFetched(wxRec.fetched) : 'AUCUNE PRÉVISION : calcul sans vent'}   Marge sur le vent : ${prm.margin} %   Marge sur les performances de voile : ${prm.perfMargin} %`, '',
+    `Météo : ${wxRec && F ? wxLabel(wxRec) : 'AUCUNE PRÉVISION : calcul sans vent'}   Marge sur le vent : ${prm.margin} %   Marge sur les performances de voile : ${prm.perfMargin} %`, '',
     'Hauteurs au-dessus du sol de la ZMT (altimètre calé sur ALPHA). Caps magnétiques.',
     'Distances et temps comptés depuis le point OUV (ouverture terminée). Le cap para est le même pour tous, de l\'OUV au PTU.',
     'Tronçon suivant : cap à tenir, distance et temps jusqu\'au point suivant.'];
@@ -3393,7 +3436,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   const wy0 = Math.min(...corners.map(p => p.y)) / f, wy1 = Math.max(...corners.map(p => p.y)) / f;
   const jobs = [];
   let fails = 0;
-  for (let tx = Math.floor(wx0 / 256); tx <= Math.floor(wx1 / 256); tx++)
+  if (ZF.netOk('bg')) for (let tx = Math.floor(wx0 / 256); tx <= Math.floor(wx1 / 256); tx++) /* v0.64.0 : fond Internet seulement si la zone l'autorise */
     for (let ty = Math.floor(wy0 / 256); ty <= Math.floor(wy1 / 256); ty++) jobs.push({ tx, ty });
   g.save();
   g.translate(W / 2, mapCY); g.scale(s, s); g.translate(-cxr, -cyr); g.rotate(-th); g.translate(-c0.x, -c0.y);
@@ -3408,6 +3451,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
     }
   };
   await Promise.all(Array.from({ length: 6 }, run));
+  try { await ZF.drawPdf(g, Z0, z, wx0 * f, wx1 * f, wy0 * f, wy1 * f); } catch (e) { console.error(e); } /* v0.64.0 : fonds de carte importés */
   g.restore();
   if ((typeof Photo !== 'undefined')) { try { await Photo.drawPdf(g, toC); } catch (e) {} }
 
@@ -3518,7 +3562,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   g.save(); g.fillStyle = 'rgba(12,12,12,.85)'; g.fillRect(0, by, W, band); g.restore();
   const col1 = 30 * u, col2 = W * 0.36, col3 = W * 0.69, l0 = by + lh * 1.1;
   tx(`${current.name} — ${I.name}`, col1, l0, '#fff', fs * 1.3, true);
-  tx(`Saut du ${fmtWhen(current.when).replace(' ', ' à ')} · ${wxRec && F ? wxRec.model.split(' (')[0] : 'SANS PRÉVISION DE VENT'}${zeroWind ? ' · ESSAI VENT 0' : ''}`, col1, l0 + lh * 1.2, '#bbb');
+  tx(`Saut du ${fmtWhen(current.when).replace(' ', ' à ')} · ${wxRec && F ? wxName(wxRec) : 'SANS PRÉVISION DE VENT'}${zeroWind ? ' · ESSAI VENT 0' : ''}`, col1, l0 + lh * 1.2, '#bbb');
   tx(`Largage FL${sol.fl} · ${hdg(sol.acHeading)} · ${fmtInt(sol.vec.length)} m · ${I.team.length} para${I.team.length > 1 ? 's' : ''}`, col1, l0 + lh * 2.4, '#fff', fs, true);
   tx(`Créneau de largage au point de relaxation ${sg2(relOf().before)} / ${sg2(relOf().after)}`, col1, /* v0.50.1 (Henri) : le point de référence du créneau est nommé partout « point de relaxation » */ l0 + lh * 3.4, '#fff', fs);
   tx(`CAP PARA ${hdg(sol.cap)} · trace ${fmtKm(sol.length)}`, col1, l0 + lh * 4.4, C_TRACE, fs, true);
@@ -3535,7 +3579,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   hi.forEach((t, i) => tx(t, col2, l0 + lh * (0.3 + i * 1.9), '#ffd400', big, true));
   hi2.forEach((t, i) => tx(t, col3, l0 + lh * (0.1 + i * 1.4), '#00e5ff', big, true));
   }
-  if (band) tx(`${BASEMAPS[basemap].attr} · vents ${wxRec ? wxRec.model.split(' (')[0] : '—'} via Open-Meteo · trace-isv v${VERSION}`, W - 20 * u, H - 10 * u, '#888', 8, false, 'right'); /* PDF briefing : écrit dans le cartouche */
+  if (band) tx(`${bgAttr()} · vents ${wxRec ? wxName(wxRec) : '—'}${wxVia(wxRec)} · trace-isv v${VERSION}`, W - 20 * u, H - 10 * u, '#888', 8, false, 'right'); /* PDF briefing : écrit dans le cartouche */
   return { canvas: cv, landscape, fails };
 }
 // Page 2 : toutes les données de vol, l'altimétrie et l'équipe. Page 3 : vents à la verticale du PTU.
@@ -3570,7 +3614,7 @@ function pdfDataPages(doc) {
   doc.addPage('a4', 'portrait');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(clean(`Vents à la verticale du PTU - ${fmtWhen(current.when).replace(' ', ' à ')}`), 15, 18);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-  doc.text(clean(`${wxRec.model} via Open-Meteo, téléchargée le ${new Date(wxRec.fetched).toLocaleString('fr-FR')} - hauteurs au-dessus du sol de la ZMT (${Math.round(sol.elev0)} m)`), 15, 25);
+  doc.text(clean(`${wxRec.src === 'grib' ? wxLabel(wxRec) : `${wxRec.model} via Open-Meteo, téléchargée le ${new Date(wxRec.fetched).toLocaleString('fr-FR')}`} - hauteurs au-dessus du sol de la ZMT (${Math.round(sol.elev0)} m)`), 15, 25);
   const cols = [['Niveau', 15], ['Hauteur sol', 42], ['Axe (M)', 78], ['Force', 102], ['', 124], ['Temp.', 152], ['Hum.', 177]];
   y = 35; doc.setFont('helvetica', 'bold'); doc.setFontSize(10); cols.forEach(([t, x]) => doc.text(t, x, y)); doc.setFont('helvetica', 'normal');
   windRows(F, I.ptu, sol.elev0).forEach((r, i) => {
@@ -3624,7 +3668,7 @@ function pdfBriefPage(doc, mapCanvas, mapW, secs0, title0) { /* v0.51.0 : secs0 
   };
   let fs = secs0 ? 9.5 : 7.5; while (fs > 5.5 && draw(fs, true) > 204) fs -= 0.25;
   draw(fs, false);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(120); doc.text(clean(`trace-isv v${VERSION} - ${BASEMAPS[basemap].attr} - vents ${wxRec ? wxRec.model.split(' (')[0] : '-'} via Open-Meteo`), 294, 207.5, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(120); doc.text(clean(`trace-isv v${VERSION} - ${bgAttr()} - vents ${wxRec ? wxName(wxRec) : '-'}${wxVia(wxRec)}`), 294, 207.5, { align: 'right' });
   return fs;
 }
 $('btnPdf').addEventListener('click', async () => {
@@ -3653,7 +3697,7 @@ function passPdfData() { const I = isv(), PI = passInfo(I); if (!PI) return null
   const pts = [g, r]; T.forEach(o => { pts.push(o.sol.vec.green, o.sol.vec.red); if (o.sol.ok) o.sol.trace.forEach(q => pts.push(q)); }); segs.forEach(sg => sg.line.forEach(q => pts.push(q))); zmts.forEach(z => pts.push(z.ll)); ptus.forEach(p => pts.push(p.ll));
   return { L, P, teams: T, relax: R, h, segs, zmts, ptus, G, pts: pts.map(q => ({ lat: q.lat, lng: q.lng })), len: Calc.dist(g, r), s0, A, E }; }
 function passPdfSecs(D) { const L = D.L, s0 = D.s0, R = D.relax, secs = [], nb = D.P.reduce((n, p) => n + p.I.team.length, 0), last = R.slots[R.slots.length - 1], first = R.slots[0];
-  secs.push({ title: 'Passage', rows: [['Zone', current.id ? current.name : 'Nouvelle zone', false], ['Date et heure', fmtWhenY(current.when), false], ['Météo', wxRec ? `${wxRec.model.split(' (')[0]}, prévision du ${fmtFetched(wxRec.fetched)}` : 'aucune prévision : calcul sans vent', false],
+  secs.push({ title: 'Passage', rows: [['Zone', current.id ? current.name : 'Nouvelle zone', false], ['Date et heure', fmtWhenY(current.when), false], ['Météo', wxRec ? wxLabel(wxRec) : 'aucune prévision : calcul sans vent', false],
     ['Équipes', `${D.P.length} équipes · ${nb} paras`, true], ['FL de largage', `FL${s0.fl}`, true], ['Cap avion (axe du passage)', hdg(D.h), true],
     ['Vitesse de largage', `${fmt1(+L.acMs)} m/s badin (${Math.round(L.acMs * KT)} KIAS) = ${Math.round(s0.tas * KT)} kt vraie`, false], ['Vitesse sol de l\'avion', `${Math.round(s0.vg * KT)} kt (${Math.round(s0.vg)} m/s)`, false],
     ['Vent au largage', `${Math.round(s0.windRel.spd * KT)} kt du ${hdg(s0.windRel.dir)}`, false], ['Passage', `${fmtInt(Math.round(D.len))} m du premier vert au dernier rouge${last.b != null ? ` · ${fmt1(last.b - first.a)} s` : ''}`, false],
@@ -3970,10 +4014,11 @@ function fitOso() { const pts = greyPoints() || lowPoints() || []; if (!pts.leng
 function fitVec() { if (!sol || !sol.ok) return; const pts = [sol.vec.green, sol.vec.red]; (lowPoints() || []).forEach(p => pts.push(p)); (greyPoints() || []).forEach(p => pts.push(p)); closeSheet(); fitBox(pts); }
 const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après les caps, zones intermédiaires juste avant court/long */
   { id: 'zone', z: 1, t: 'Créer la zone', d: 'Crée la zone (☰ › ＋ Nouvelle zone) : ses documents et sa ZMT lui appartiennent.', auto: () => !!current.id, go: () => { closeSheet(); $('btnNewZone').click(); } },
-  { id: 'fond', z: 1, t: 'Fond de carte', d: 'Choisis le fond de carte : satellite, IGN France ou carte géoréférencée.', go: () => goSec('zones', 'Fond de carte') },
-  { id: 'alti', z: 1, t: 'Carte des altitudes', d: 'Valide la carte des altitudes prise sur Internet, ou importe la tienne (Zones › Carte des altitudes).', go: () => goSec('zones', 'Carte des altitudes') },
-  { id: 'zrt', z: 1, t: 'ZRT et zones de danger', d: 'Importe les ZRT et les zones de danger (KML, KMZ, GPX ou GeoJSON ; un ou plusieurs fichiers). Pas de fichier : passe.', auto: () => current.zrt.length > 0, go: () => goSec('zones', 'ZRT') },
-  { id: 'wx', z: 1, t: 'Données météo (vents)', d: 'Prends les vents sur Internet (vérifie la date et l\'heure du saut), ou importe ton fichier météo (Zones › Données météo).', auto: () => !!wxRec, go: () => goSec('zones', 'Données météo') },
+  /* v0.64.0 (Henri, 08/12) : fond de carte, altitudes, ZRT et météo = une seule étape. Deux boutons : charger d'un coup tous les fichiers
+     de la zone, ou autoriser Internet pour tout. Faite dès qu'un fichier est là ou qu'un accès Internet est donné. */
+  { id: 'files', z: 1, t: 'Fichiers de la zone', d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
+    auto: () => current.files.length > 0 || current.zrt.length > 0 || Object.keys(current.net).some(k => current.net[k]),
+    btns: () => [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']]), go: () => goSec('zones', 'Fichiers de la zone') },
   { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && current.zmt), go: () => startPlacing('Z') },
   { id: 'ptu', t: 'Point d\'entrée PTU', d: 'Pose le PTU : la trace apparaît.', auto: () => !!isv().ptu, go: () => startPlacing('P') },
   { id: 'team', t: 'Équipe', d: 'Vérifie la composition et la configuration de l\'équipe.', go: () => goSec('isv', 'Équipe') },
@@ -4046,8 +4091,6 @@ function powerTmpSync() { try {
   (current.zrt || []).forEach(z => { if (vec && z.show === false) { z.show = true; z.tmpShow = true; ch = true; } else if (!vec && z.tmpShow) { z.show = false; delete z.tmpShow; ch = true; } });
   if (ch) { persist(); redraw(); }
 } catch (e) {} }
-/* v0.57.0 : boutons d'import (altitudes, météo) en place ; la lecture des fichiers (MNT GeoTIFF, GRIB PMIA V2) viendra avec la partie B hors ligne, quand Sancho aura fourni ses fichiers d'exemple */
-['btnAltiImp', 'btnWxImp'].forEach(id => { const b = $(id); if (b) b.addEventListener('click', () => toast(id === 'btnAltiImp' ? 'Import d\'une carte des altitudes : pas encore disponible (attend les fichiers d\'exemple de Sancho). Celle d\'Internet est utilisée.' : 'Import d\'un fichier météo : pas encore disponible (attend les fichiers d\'exemple de Sancho). Les vents d\'Internet sont utilisés.')); });
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
 function syncSteps() {
   const I = isv(), SL = stepList(), states = SL.map(stepState), n = SL.length, fi = SL.findIndex(x => x.id === stepFocus), open = s => s === 'todo' || s === 'recheck';
@@ -4074,6 +4117,7 @@ function syncSteps() {
   if (stepInfoFor !== st.id) hideStepInfo(); stepInfoFor = st.id;
   const sb = bar.querySelector('.sb'), btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; sb.append(b); };
   if (pr.length) { btn('Reculer le point d\'alerte', () => miniBack(pr[0].k)); btn('Poser une zone', placeAlt); }
+  else if (st.btns) st.btns().forEach(b => btn(b[0], b[1], b[2])); /* v0.64.0 : étape à plusieurs boutons */
   else if (st.go) btn(st.goL || 'Aller', () => st.go(), 'go');
   if ((!st.auto && !st.chk) || s === 'recheck') btn('✓ Fait', () => stepSet(st.id, 'done'), 'ok');
   btn('Passer', () => stepSet(st.id, 'skip'));
@@ -4113,9 +4157,9 @@ window._stepsReady = true; syncSteps();
 
 /* 26 nov. 2026 (Henri, toutes les applis carte) : boutons ↶ ↷ à côté de « Paramètres » qui annule la dernière action (undo.js) */
 $('btnUndo').innerHTML = Undo.ICON; $('btnRedo').innerHTML = Undo.ICON_REDO; /* et ↷ juste à côté pour rétablir l'action annulée */
-Undo.init({ toast, ignore: ['rts', 'locMem', 'ptuElev', 'ptuElevKey', 'ozmtElev', 'ozmtElevKey', 'alti', 'altiErr', 'sumSig', 'sumRoute'], state: () => ({ key: current.id || '', obj: { z: current, p: prm } }),
+Undo.init({ toast, ignore: ['rts', 'locMem', 'ptuElev', 'ptuElevKey', 'ozmtElev', 'ozmtElevKey', 'alti', 'altiErr', 'sumSig', 'sumRoute', 'files', 'net'], state: () => ({ key: current.id || '', obj: { z: current, p: prm } }),
   restore: o => {
-    const keep = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() };
+    const keep = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), files: current.files, net: current.net }; /* v0.64.0 : les fichiers de la zone et ses droits Internet ne s'annulent pas (les données sont sur le téléphone, pas dans la photo) */
     Object.keys(prm).forEach(k => { delete prm[k]; }); Object.assign(prm, o.p); store.set('isv.profile', prm);
     current = upgrade(Object.assign(o.z, keep));
     resetMarkers(); placing = null; suspended = null; setBanner(null); stopMeasure(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ draw(); persist(); ensureWx(false);
