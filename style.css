@@ -35,8 +35,8 @@ ul{list-style:none;padding:0;margin:0}
 .search{display:flex;gap:6px}
 #searchResults .res{width:100%;text-align:left;margin:3px 0;background:#202020;font-size:13px}
 #ioText{min-height:90px;margin-top:6px}
-#dialog,#pdfReady,#nzDlg,#chDlg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
-#dialog .box,#pdfReady .box,#nzDlg .box,#chDlg .box{background:#1d1d1d;border-radius:14px;padding:16px;width:100%;max-width:380px}
+#dialog,#pdfReady,#nzDlg,#chDlg,#gpxDlg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
+#dialog .box,#pdfReady .box,#nzDlg .box,#chDlg .box,#gpxDlg .box{background:#1d1d1d;border-radius:14px;padding:16px;width:100%;max-width:380px}
 #dialog input{margin:8px 0 12px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom));background:#333;color:#fff;padding:9px 14px;border-radius:10px;z-index:2100;max-width:90vw;text-align:center;font-size:14px;pointer-events:none}
 .dot span{display:block;border-radius:50%;border:2px solid #111;box-shadow:0 0 0 1.5px rgba(255,255,255,.8)}
@@ -433,3 +433,9 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #wxHours{display:flex;flex-wrap:wrap;gap:5px;align-items:center}#wxHours.hidden{display:none}#wxHours span{flex-basis:100%}#wxHours button{padding:6px 9px;font-size:12px;min-height:32px;border-radius:8px}#wxHours button.on{background:#1ec83c;color:#111;border-color:#1ec83c;font-weight:700}
 #showPop button.sub{margin-left:16px;min-height:32px;font-size:12px}
 #searchResults .res.net{background:#1b2a3a;border-color:#3b6ea5}
+/* v0.65.0 (Henri, 08/12/2026) : export GPX — liste à cocher de tout ce que contient le fichier */
+#gpxDlg{z-index:2001}#gpxDlg.hidden{display:none}#gpxDlg .box{display:flex;flex-direction:column;max-height:88vh;max-width:420px}#gpxDlg .box>p{margin:0 0 10px}
+#gxList{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:10px 0;border-top:1px solid #2a2a2a}
+#gxList label.chk{padding:8px 2px;border-bottom:1px solid #262626;font-size:15px}#gxList label.chk span{flex:1;min-width:0;word-break:break-word}#gxList label.chk small{flex:none;max-width:48%;text-align:right;color:#999;font-size:12px;line-height:1.25}
+#gxList label.grp{font-weight:700;background:#242424;padding-left:6px}#gxList label.sub{padding-left:30px}
+#gxOk:disabled{opacity:.4}

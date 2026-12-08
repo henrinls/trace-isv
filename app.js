@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.64.1';
+const VERSION = '0.65.0';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -33,7 +33,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -1567,7 +1567,7 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); setVal('p_tileMax', prm.tileMax);
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax);
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
@@ -2962,7 +2962,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -3276,36 +3276,61 @@ async function getTileBlob(url) {
    de Param (prm.gpxZoneSym, « Waypoint » par défaut : la cible n'est pas encore identifiée) ; trace en itinéraire seul (plus de
    trace en double) ; vecteur = UNE ligne sans nom avec un petit trait à DROITE du sens de vol pour chaque sortie (prm.gpxTick m),
    plus de points DEBUT LARG, P1…, FIN LARG ; formes libres = une ligne chacune. Zone de relaxation non exportée (Henri). */
-function gpxText() {
+/* v0.65.0 (Henri, 08/12/2026) : « Export GPX » ouvre la liste de TOUT ce que contient le fichier, élément par élément, tout coché à
+   chaque ouverture ; ce qui est décoché n'est pas écrit. gpxItems() est la SEULE source : la liste affichée et le fichier en sortent
+   tous les deux (ne jamais écrire dans le GPX quelque chose qui n'est pas dans cette liste). sec = place imposée par le format GPX :
+   0 points, 1 itinéraire, 2 lignes. Décocher un point de passage retire son étoile ; la ligne de la trace, elle, garde tous ses sommets. */
+const GPX_G = { wp: 'Points de passage de la trace', alt: 'Zones de posé alternatives', zd: 'Zones délicates', sum: 'Sommets', free: 'Points libres', shp: 'Formes libres' };
+const GPX_ORD = ['vec', 'ouv', 'trace', 'wp', 'ptu', 'zmt', 'alt', 'zd', 'sum', 'free', 'shp']; /* ordre de la liste : celui du saut */
+function gpxItems() {
   const I = isv(), s = sol, x = t => esc(t).replace(/'/g, '&apos;'), ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lng.toFixed(7)}"`;
   const wpt = (p, name, sym, ele) => `  <wpt ${ll(p)}>${ele != null ? `<ele>${Math.round(ele)}</ele>` : ''}<name>${x(name)}</name><sym>${x(sym)}</sym></wpt>\n`;
   const col = (tag, c) => c ? `<extensions><gpxx:${tag}><gpxx:DisplayColor>${c}</gpxx:DisplayColor></gpxx:${tag}></extensions>` : '';
   const trk = (name, pts, color) => `  <trk><name>${x(name)}</name>${col('TrackExtension', color)}<trkseg>\n` + pts.map(p => `    <trkpt ${ll(p)}></trkpt>\n`).join('') + `  </trkseg></trk>\n`;
   const MI = traceMini(), tn = (p, i) => (i === s.trace.length - 1 ? 'PTU' : String(Math.round(p.h))) + miniTag(MI, i);
   const STAR = 'Waypoint', ZSYM = String(prm.gpxZoneSym || '').trim() || STAR, ouv = s.attachOuv || s.trace[0];
-  let o = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="trace-isv ${VERSION}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">\n` +
-    `  <metadata><name>${x(current.name + ' - ' + I.name)}</name><time>${new Date().toISOString()}</time></metadata>\n`;
+  const A = [], add = (k, g, t, d, sec, xml) => A.push({ k, g, t, d, sec, xml });
   // Points : ZMT et zones de posé (cible si le symbole est connu), OUV, points de passage et PTU (étoiles), autres points
-  if (zmtOf()) o += wpt(zmtOf(), 'ZMT', ZSYM, zmtElev());
-  o += wpt(ouv, 'OUV', 'Flag, Blue', s.elev0 + s.hOpen);
-  s.trace.forEach((p, i) => { if (i === s.trace.length - 1 || (i === 0 && Calc.dist(p, ouv) < 300)) return; /* le haut de la trace = OUV (à quelques dizaines de mètres près quand le vecteur a glissé) */ o += wpt(p, tn(p, i), STAR, s.elev0 + p.h); });
-  o += wpt(I.ptu, 'PTU', STAR, s.elev0 + I.hPtu);
-  I.points.forEach(pt => { o += wpt(pt, pointLabel(pt) || (pt.kind === 'alt' ? 'ZMT ALT' : 'POINT'), pt.kind === 'alt' ? ZSYM : 'Pin, Blue', pt.elev); });
+  if (zmtOf()) add('zmt', 'zmt', 'ZMT', 'zone de mise à terre', 0, wpt(zmtOf(), 'ZMT', ZSYM, zmtElev()));
+  add('ouv', 'ouv', 'OUV', 'point d\'ouverture', 0, wpt(ouv, 'OUV', 'Flag, Blue', s.elev0 + s.hOpen));
+  s.trace.forEach((p, i) => { if (i === s.trace.length - 1 || (i === 0 && Calc.dist(p, ouv) < 300)) return; /* le haut de la trace = OUV (à quelques dizaines de mètres près quand le vecteur a glissé) */ add('wp' + i, 'wp', tn(p, i), 'point de passage', 0, wpt(p, tn(p, i), STAR, s.elev0 + p.h)); });
+  add('ptu', 'ptu', 'PTU', 'point d\'entrée', 0, wpt(I.ptu, 'PTU', STAR, s.elev0 + I.hPtu));
+  I.points.forEach(pt => { const alt = pt.kind === 'alt', g = alt ? 'alt' : pt.kind === 'zd' ? 'zd' : pt.auto === 'S' ? 'sum' : 'free', nm = pointLabel(pt) || (alt ? 'ZMT ALT' : 'POINT');
+    add('pt' + pt.id, g, nm, alt ? 'zone de posé alternative' : pt.kind === 'zd' ? 'zone délicate' + (pt.role === 'deb' ? ' (début)' : pt.role === 'fin' ? ' (fin)' : '') : pt.auto === 'S' ? 'sommet' : 'point libre', 0, wpt(pt, nm, alt ? ZSYM : 'Pin, Blue', pt.elev)); });
   // Trace : itinéraire de l'ouverture terminée au PTU (lu comme une ligne par son téléphone, comme celui de CASPER)
-  o += `  <rte><name>${x('TRACE ' + I.name)}</name>${col('RouteExtension', 'Magenta')}\n` + s.trace.map((p, i) => `    <rtept ${ll(p)}><ele>${Math.round(s.elev0 + p.h)}</ele><name>${x(tn(p, i))}</name><sym>${STAR}</sym></rtept>\n`).join('') + `  </rte>\n`;
+  add('trace', 'trace', 'Trace', 'ligne de l\'ouverture au PTU', 1, `  <rte><name>${x('TRACE ' + I.name)}</name>${col('RouteExtension', 'Magenta')}\n` + s.trace.map((p, i) => `    <rtept ${ll(p)}><ele>${Math.round(s.elev0 + p.h)}</ele><name>${x(tn(p, i))}</name><sym>${STAR}</sym></rtept>\n`).join('') + `  </rte>\n`);
   // Vecteur : une ligne, un trait à droite du sens de vol à chaque sortie
   { const g = s.vec.green, d = Calc.toLocal(g, s.vec.red), n = Math.hypot(d.x, d.y) || 1, r = { x: d.y / n, y: -d.x / n }, Lt = Math.max(5, +prm.gpxTick || 80), V = [g];
     s.vec.exits.forEach(e => { V.push(e, Calc.fromLocal(e, { x: r.x * Lt, y: r.y * Lt }), e); }); V.push(s.vec.red);
-    o += trk('', V, 'White'); }
-  // Formes libres : toujours exportées
-  (I.shapes || []).forEach(f => { const P = shpLine(f); if (P.length > 1) o += trk(f.name || '', P, 'White'); });
-  return o + '</gpx>\n';
+    add('vec', 'vec', 'Vecteur de largage', `ligne, un trait par sortie (${s.vec.exits.length})`, 2, trk('', V, 'White')); }
+  // Formes libres : une ligne chacune
+  (I.shapes || []).forEach(f => { const P = shpLine(f); if (P.length > 1) add('sh' + f.id, 'shp', f.name || SHP_T[f.type], 'forme libre' + (f.name ? ' : ' + SHP_T[f.type].toLowerCase() : ''), 2, trk(f.name || '', P, 'White')); });
+  return A;
 }
+/* off : ensemble des clés décochées (rien = tout exporter) */
+function gpxText(off) {
+  const I = isv(), x = t => esc(t).replace(/'/g, '&apos;'), A = gpxItems().filter(a => !(off && off.has(a.k)));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="trace-isv ${VERSION}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">\n` +
+    `  <metadata><name>${x(current.name + ' - ' + I.name)}</name><time>${new Date().toISOString()}</time></metadata>\n` + [0, 1, 2].map(sec => A.filter(a => a.sec === sec).map(a => a.xml).join('')).join('') + '</gpx>\n';
+}
+/* Liste à cocher : un groupe (case qui coche ou décoche tous ses éléments) dès qu'une famille a au moins deux éléments */
+function gpxPick() { return new Promise(res => {
+  const A = gpxItems(), box = $('gxList'), dlg = $('gpxDlg'), off = new Set(); box.innerHTML = '';
+  const row = (cls, t, d) => { const l = document.createElement('label'); l.className = 'chk ' + cls; l.innerHTML = `<input type="checkbox" checked><span>${esc(t)}</span>${d ? `<small>${esc(d)}</small>` : ''}`; box.append(l); return l.firstChild; };
+  const heads = [], sync = () => { heads.forEach(h => { const n = h.L.filter(a => !off.has(a.k)).length; h.c.checked = n > 0; h.c.indeterminate = n > 0 && n < h.L.length; }); const n = A.length - off.size; $('gxOk').textContent = `Exporter (${n})`; $('gxOk').disabled = !n; };
+  const set = (L, on) => { L.forEach(a => { on ? off.delete(a.k) : off.add(a.k); a.c.checked = on; }); sync(); };
+  GPX_ORD.forEach(g => { const L = A.filter(a => a.g === g); if (!L.length) return; const grp = !!GPX_G[g] && L.length > 1;
+    if (grp) { const c = row('grp', `${GPX_G[g]} (${L.length})`, ''); heads.push({ c, L }); c.addEventListener('change', () => set(L, c.checked)); }
+    L.forEach(a => { a.c = row(grp ? 'sub' : '', a.t, grp && g !== 'zd' && g !== 'shp' ? '' : a.d); /* sous un titre de groupe, le type ne se répète pas */ a.c.addEventListener('change', () => { a.c.checked ? off.delete(a.k) : off.add(a.k); sync(); }); }); });
+  const done = v => { dlg.classList.add('hidden'); $('gxOk').onclick = $('gxCancel').onclick = $('gxAll').onclick = $('gxNone').onclick = null; res(v); };
+  $('gxAll').onclick = () => set(A, true); $('gxNone').onclick = () => set(A, false); $('gxCancel').onclick = () => done(null); $('gxOk').onclick = () => done(off);
+  sync(); dlg.classList.remove('hidden'); box.scrollTop = 0; }); }
 let pdfFile = null;
 function fileReady(file, note) { pdfFile = file; $('pdfName').textContent = file.name + (note || ''); $('pdfReady').classList.remove('hidden');  $('pdfPreview').classList.toggle('hidden', !/\.(pdf|txt)$/i.test(file.name)); }
-$('btnGpx').addEventListener('click', () => {
+$('btnGpx').addEventListener('click', async () => {
   compute(); if (!sol || !sol.ok) return toast(sol && sol.err ? sol.err : 'Pas encore de trace');
-  fileReady(new File([gpxText()], `${dateStamp()}_Trace_ISV_${safeName(current.name)}_${safeName(isv().name)}.gpx`, { type: 'application/gpx+xml' }));
+  const off = await gpxPick(); if (!off) return;
+  fileReady(new File([gpxText(off)], `${dateStamp()}_Trace_ISV_${safeName(current.name)}_${safeName(isv().name)}.gpx`, { type: 'application/gpx+xml' }));
 });
 
 /* ---------- Feuille de route .txt (v0.45.0, Henri — exigence « Black Out » : naviguer sans GPS, au cap, à la distance et au temps) ----------
