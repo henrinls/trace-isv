@@ -62,13 +62,32 @@
 
   // ---------- import ----------
   function pick() { if (busy) return toast('Un import est déjà en cours'); askZoneName().then(ok => { if (!ok) return; resumeFor = null; const i = $('zfFile'); i.multiple = true; i.value = ''; i.click(); }); }
-  $('zfFile').addEventListener('change', e => { const L = [...(e.target.files || [])]; if (!L.length) return; if (resumeFor) { const id = resumeFor; resumeFor = null; resumeWith(id, L[0]); } else importFiles(L); });
+  /* v0.65.0 (Henri, 08/12/2026, iPhone) : en sélectionnant tous les fichiers d'un coup, un seul passait et les autres étaient dits « vides » ;
+     un par un, tout passait. Non reproduit sur ordinateur : c'est le téléphone qui ne remet pas (ou pas tout de suite, ou pas longtemps) le
+     contenu des fichiers choisis ensemble. Parades, toutes ici : 1. la lecture de TOUS les fichiers part dès la sélection, en même temps,
+     sans rien attendre (ne jamais remettre un « await » avant) ; 2. un fichier jusqu'à prm.zfMemMo Mo est copié en mémoire tout de suite :
+     il ne dépend plus du fichier temporaire du téléphone (total limité à 3 fois cette taille) ; 3. un fichier reçu vide ou incomplet est
+     relu chaque seconde pendant prm.zfWaitS secondes ; 4. sinon le compte rendu dit exactement ce que le téléphone a remis. */
+  let memUsed = 0;
+  async function secure(f) { const max = Math.max(0, +prm.zfMemMo || 0) * 1048576, wait = Math.max(0, +prm.zfWaitS || 0) * 1000, t0 = Date.now(); let tries = 0, size = 0, got = 0, err = '';
+    for (;;) { tries++; err = ''; got = 0;
+      try { size = f.size;
+        if (size > 0 && size <= max && memUsed + size <= 3 * max) { memUsed += size; let b = null; try { b = await f.arrayBuffer(); } finally { if (!b || b.byteLength < size) memUsed -= size; } got = b.byteLength; if (got >= size) return { f: new File([b], f.name, { type: f.type, lastModified: f.lastModified }), tries, mem: size }; }
+        else if (size > 0) { got = (await f.slice(0, 1100).arrayBuffer()).byteLength; if (got >= Math.min(4, size)) return { f, tries, mem: 0, size }; } }
+      catch (e) { err = String(e && (e.name || e.message) || 'erreur'); }
+      if (Date.now() - t0 >= wait) return { f, tries, mem: 0, bad: { size, got, err, s: Math.round((Date.now() - t0) / 1000) } };
+      await new Promise(r => setTimeout(r, 1000)); } }
+  const badTxt = (b, tries) => `le téléphone n'a pas remis le contenu de ce fichier (${b.size ? `${mo(b.size)} annoncés, ${fmtInt(b.got)} octet${b.got > 1 ? 's' : ''} lu${b.got > 1 ? 's' : ''}` : 'taille annoncée : 0'}${b.err ? `, erreur ${b.err}` : ''} ; ${tries} essai${tries > 1 ? 's' : ''} en ${b.s} s) : recharge-le seul par « ＋ D'autres fichiers »`;
+  $('zfFile').addEventListener('change', e => { const L = [...(e.target.files || [])]; if (!L.length) return; if (resumeFor) { const id = resumeFor; resumeFor = null; resumeWith(id, L[0]); } else { memUsed = 0; importFiles(L, L.map(secure)); } });
   const UNREAD = { ecw: 'format ECW (fermé) : illisible ici. Dans Global Mapper, exporte en GeoTIFF ou en MBTiles.', jp2: 'JPEG 2000 : illisible ici. Exporte en GeoTIFF ou en MBTiles.', sid: 'MrSID : illisible ici. Exporte en GeoTIFF ou en MBTiles.',
     photo: 'simple image, sans géoréférencement (un GeoTIFF envoyé comme photo est converti par le téléphone : envoie le fichier .tif lui-même). Pour caler une photo à la main : Zones › Fond de carte › Carte géoréf.', vide: 'fichier vide', inconnu: 'format non reconnu' };
-  async function importFiles(list) { if (busy) return; busy = true; stopFlag = false; const rep = [], sup = []; lastRep = rep;
-    try { show('Lecture des fichiers…', '', 'dim'); await tick();
+  async function importFiles(list, secured) { if (busy) return; busy = true; stopFlag = false; const rep = [], sup = []; lastRep = rep;
+    try { show('Lecture des fichiers…', list.length > 1 ? `${list.length} fichiers` : list[0].name, 'dim');
+      const S = await Promise.all(secured || list.map(secure)); list = [];
+      const seen = new Map(); S.forEach(r => { if (r.bad) rep.push({ name: r.f.name, ok: false, txt: badTxt(r.bad, r.tries) }); else { list.push(r.f); seen.set(r.f, r.size || 0); } });
       const items = []; for (const f of list) { let k; try { k = await kindOf(f); } catch (e) { k = 'inconnu'; }
         if (k === 'zip') { const inner = []; try { $('zbS').textContent = f.name; await unzip(f, inner, rep); } catch (e) { rep.push({ name: f.name, ok: false, txt: e.message || 'zip illisible' }); } for (const g of inner) { let kk; try { kk = await kindOf(g); } catch (e) { kk = 'inconnu'; } items.push({ f: g, k: kk === 'zip' ? 'inconnu' : kk, from: f.name }); } if (!inner.length && !rep.some(r => r.zipOf === f.name)) rep.push({ name: f.name, ok: false, txt: 'zip sans fichier utilisable', zipOf: f.name }); }
+        else if (k === 'vide') rep.push({ name: f.name, ok: false, txt: `le téléphone a retiré ce fichier avant sa lecture (${mo(seen.get(f) || 0)} annoncés à la sélection, plus rien ensuite) : recharge-le seul par « ＋ D'autres fichiers »` }); /* v0.65.0 : lisible à la sélection (secure), vide ensuite */
         else items.push({ f, k }); }
       const of = (...K) => items.filter(it => K.includes(it.k));
       /* 1. zones en KML, KMZ, GPX, GeoJSON */
@@ -83,7 +102,7 @@
       const B = of('mbtiles', 'geotiff'); if (B.length) { await keepAwake(true); try { for (const it of B) { if (stopFlag) { rep.push({ name: it.f.name, ok: false, txt: 'pas traité (import interrompu) : recharge-le' }); continue; } if (it.k === 'mbtiles') await impMbt(it.f, rep); else await impTiff(it.f, rep, null); } } finally { await keepAwake(false); } }
       items.filter(it => UNREAD[it.k]).forEach(it => rep.push({ name: it.f.name, ok: false, txt: UNREAD[it.k] }));
     } catch (e) { console.error(e); rep.push({ name: 'import', ok: false, txt: 'erreur : ' + (e && e.message || e) }); }
-    finally { hide(); busy = false; }
+    finally { hide(); busy = false; memUsed = 0; }
     Z.MEM.key = null; await Z.load(); Z.MEM.laySig = null; Z.syncLayers(); persist(); fillInputs(); redraw();
     for (const job of sup) { const r = await verify(job, null); rep.push(r ? { name: job.name, ok: true, type: 'zrt', txt: `ZRT · SUP AIP ${job.parsed.num || ''} · ${r.n} zone${r.n > 1 ? 's' : ''} gardée${r.n > 1 ? 's' : ''}${r.period ? ' · valable ' + r.period : ''}` } : { name: job.name, ok: false, txt: 'SUP AIP annulé : rien n\'a été gardé' }); }
     fitNew(rep); openDlg(rep); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }

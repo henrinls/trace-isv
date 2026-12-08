@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.64.1">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.65.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.64.1">
+<link rel="stylesheet" href="style.css?v=0.65.0">
 </head>
 <body>
 <div id="map"></div>
@@ -263,7 +263,7 @@
     <div class="row grid2"><button id="btnPdf" class="primary">📄 PDF A4</button><button id="btnGpx" class="primary">🧭 Export GPX</button></div>
     <div class="row"><button id="btnTxt" class="wide">📝 Feuille de route (.txt)</button></div>
     <div class="row"><button id="btnPassPdf" class="wide hidden">✈️ PDF du passage (équipage)</button></div>
-    <p class="hint">PDF : une page A4 paysage, carte cap para vers le haut et Briefing. GPX : vecteur, trace (itinéraire et ligne), OUV, PTU, ZMT et tes points. Feuille de route : pour naviguer sans GPS, un tableau par couple voile + MTE de l'équipe — à chaque point de la trace, la hauteur, la distance et le temps depuis le point OUV, puis le cap, la distance et le temps jusqu'au point suivant.</p>
+    <p class="hint">PDF : une page A4 paysage, carte cap para vers le haut et Briefing. GPX : la liste de tout ce que contient le fichier s'ouvre (vecteur, OUV, trace, points de passage, PTU, ZMT, zones de posé alternatives, tes points et tes formes), tout coché ; décoche ce que tu ne veux pas exporter. Feuille de route : pour naviguer sans GPS, un tableau par couple voile + MTE de l'équipe — à chaque point de la trace, la hauteur, la distance et le temps depuis le point OUV, puis le cap, la distance et le temps jusqu'au point suivant.</p>
 
     <div id="briefBody"></div>
   </div>
@@ -300,6 +300,8 @@
       <div><label>Fond de carte importé : nombre maximal d'images</label><input id="p_tileMax" inputmode="numeric"></div>
       <div><label>Affichage : couches ZRT au-delà desquelles un seul bouton les regroupe</label><input id="p_zrtBtnMax" inputmode="numeric"></div>
       <div><label>Fichier météo : écart maximal entre deux heures pour interpoler (h ; 0 = jamais)</label><input id="p_wxGapH" inputmode="numeric"></div>
+      <div><label>Fichiers chargés : copie en mémoire dès la sélection, jusqu'à (Mo par fichier ; 0 = jamais)</label><input id="p_zfMemMo" inputmode="numeric"></div>
+      <div><label>Fichiers chargés : nouveaux essais pour un fichier reçu vide, pendant (s)</label><input id="p_zfWaitS" inputmode="numeric"></div>
     </div>
     <p class="hint">Fichier météo : pour une heure de saut située entre deux heures du fichier (celui d'AROME en donne une toutes les 2 h), les vents, la température et la pression sont pris au prorata du temps entre les deux ; l'appli écrit alors « vents interpolés entre … et … ». Rien n'est inventé avant la première heure ni après la dernière.</p>
     <p class="hint">Un GeoTIFF est découpé en images de 256 points ; au-delà du nombre maximal, le détail est réduit d'un cran (et l'appli le dit).</p>
@@ -388,6 +390,15 @@
   <div class="box"><button id="chX" class="chx" title="Fermer">✕</button><p id="chText"></p><div class="dlgbtns" id="chBtns"></div></div>
 </div>
 
+<div id="gpxDlg" class="hidden">
+  <div class="box">
+    <p><b>Export GPX</b><br><small class="mut">Tout est coché. Décoche ce que tu ne veux pas dans le fichier.</small></p>
+    <div class="dlgbtns"><button id="gxAll">Tout cocher</button><button id="gxNone">Tout décocher</button></div>
+    <div id="gxList"></div>
+    <div class="dlgbtns"><button id="gxCancel">Annuler</button><button id="gxOk" class="primary">Exporter</button></div>
+  </div>
+</div>
+
 <div id="nzDlg" class="hidden">
   <div class="box">
     <p><b>Nouvelle zone : où ?</b></p>
@@ -450,28 +461,28 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.64.1"></script>
-<script src="vendor/leaflet-rotate.js?v=0.64.1"></script>
-<script src="vendor/mgrs.min.js?v=0.64.1"></script>
-<script src="geo.js?v=0.64.1"></script>
-<script src="undo.js?v=0.64.1"></script>
-<script src="clubs.js?v=0.64.1"></script>
-<script src="wmm.js?v=0.64.1"></script>
-<script src="calc.js?v=0.64.1"></script>
-<script src="canopy.js?v=0.64.1"></script>
-<script src="pass.js?v=0.64.1"></script>
-<script src="terrain.js?v=0.64.1"></script>
-<script src="grib.js?v=0.64.1"></script>
-<script src="tiles.js?v=0.64.1"></script>
-<script src="supaip.js?v=0.64.1"></script>
-<script src="zfiles.js?v=0.64.1"></script>
-<script src="windpick.js?v=0.64.1"></script>
-<script src="pdfview.js?v=0.64.1"></script>
-<script src="lpmove.js?v=0.64.1"></script>
-<script src="app.js?v=0.64.1"></script>
-<script src="mypos.js?v=0.64.1"></script>
-<script src="photo.js?v=0.64.1"></script>
-<script src="offline.js?v=0.64.1"></script>
-<script src="zfiles-ui.js?v=0.64.1"></script>
+<script src="vendor/leaflet.js?v=0.65.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.65.0"></script>
+<script src="vendor/mgrs.min.js?v=0.65.0"></script>
+<script src="geo.js?v=0.65.0"></script>
+<script src="undo.js?v=0.65.0"></script>
+<script src="clubs.js?v=0.65.0"></script>
+<script src="wmm.js?v=0.65.0"></script>
+<script src="calc.js?v=0.65.0"></script>
+<script src="canopy.js?v=0.65.0"></script>
+<script src="pass.js?v=0.65.0"></script>
+<script src="terrain.js?v=0.65.0"></script>
+<script src="grib.js?v=0.65.0"></script>
+<script src="tiles.js?v=0.65.0"></script>
+<script src="supaip.js?v=0.65.0"></script>
+<script src="zfiles.js?v=0.65.0"></script>
+<script src="windpick.js?v=0.65.0"></script>
+<script src="pdfview.js?v=0.65.0"></script>
+<script src="lpmove.js?v=0.65.0"></script>
+<script src="app.js?v=0.65.0"></script>
+<script src="mypos.js?v=0.65.0"></script>
+<script src="photo.js?v=0.65.0"></script>
+<script src="offline.js?v=0.65.0"></script>
+<script src="zfiles-ui.js?v=0.65.0"></script>
 </body>
 </html>
