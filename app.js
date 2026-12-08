@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.0';
+const VERSION = '0.66.1';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -3424,7 +3424,7 @@ function gpxPick() { return new Promise(res => {
     if (grp) { const c = row('grp', `${GPX_G[g]} (${L.length})`, ''); heads.push({ c, L }); c.addEventListener('change', () => set(L, c.checked)); }
     L.forEach(a => { a.c = row(grp ? 'sub' : '', a.t, grp && g !== 'zd' && g !== 'shp' ? '' : a.d); a.c.checked = !off.has(a.k); /* sous un titre de groupe, le type ne se répète pas */ a.c.addEventListener('change', () => { a.c.checked ? off.delete(a.k) : off.add(a.k); sync(); }); }); });
   const done = v => { dlg.classList.add('hidden'); $('gxOk').onclick = $('gxCancel').onclick = $('gxAll').onclick = $('gxNone').onclick = null; res(v); };
-  $('gxAll').onclick = () => set(A, true); $('gxNone').onclick = () => set(A, false); $('gxHint').textContent = off.size ? 'Coché : ce qui est affiché sur la carte. Décoché : ce qui est masqué dans Affichage. Tu peux changer avant d\'exporter.' : 'Tout est coché. Décoche ce que tu ne veux pas dans le fichier.'; $('gxCancel').onclick = () => done(null); $('gxOk').onclick = () => done(off);
+  $('gxAll').onclick = () => set(A, true); $('gxNone').onclick = () => set(A, false); $('gxHint').textContent = off.size ? 'Coché : ce qui est affiché sur la carte. Décoché : ce qui est masqué dans Affichage. Tu peux changer avant d\'exporter.' : 'Tout est coché : tout est affiché sur la carte. Décoche ce que tu ne veux pas dans le fichier.'; $('gxCancel').onclick = () => done(null); $('gxOk').onclick = () => done(off);
   sync(); dlg.classList.remove('hidden'); box.scrollTop = 0; }); }
 let pdfFile = null;
 function fileReady(file, note) { pdfFile = file; $('pdfName').textContent = file.name + (note || ''); $('pdfReady').classList.remove('hidden');  $('pdfPreview').classList.toggle('hidden', !/\.(pdf|txt)$/i.test(file.name)); }
