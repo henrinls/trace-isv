@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.3';
+const VERSION = '0.66.4';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -3660,12 +3660,13 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   if (SH.shape !== false) (isv().shapes || []).forEach(f => { const P = shpLine(f).map(toC); if (P.length < 2) return; /* v0.59.0 : formes libres */
     g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); P.forEach((c, i) => (i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y))); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 4.6 * u; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2.2 * u; g.stroke(); g.restore();
     if (f.name) { const c = toC(shpLabelAt(f)); shadowText(f.name, c.x + 6 * u, c.y - 7 * u, '#fff', 10); } });
-  if (SH.vec || SH.trace) { const OP = ouvPts(), OV = OP && SH.vec ? ouvVec() : null; if (OV) OV.forEach(p => dot(p, C_OUV_END, 4.5)); /* v0.66.0 : OUV avec la trace, les autres points d'ouverture avec le vecteur */
-    if (OP) { OP.forEach((p, i) => { if (i === sol.dropIdx ? SH.trace : SH.vec) dot(p, C_TRACE, 4.5); }); if (SH.trace) { const c = toC(sol.attachOuv); shadowText(`OUV ${fmtInt(sol.hOpen)}`, c.x - 12 * u, c.y - 16 * u, C_TRACE, 11, 'right'); } } } /* v0.46.0 : points d'ouverture roses, OUV = para sur la trace */
+  /* v0.66.4 (Henri) : EXCEPTION du PDF — ni points d'ouverture roses, ni projections du vert et du rouge, ni points OSO gris et jaunes,
+     ni point haut, même affichés à l'écran : ils ne servent qu'au calcul et encombrent. Le PDF garde le vecteur et le point OUV (avec la trace). */
+  if (SH.trace) { const OP = ouvPts();
+    if (OP) { OP.forEach((p, i) => { if (i === sol.dropIdx) dot(p, C_TRACE, 4.5); }); if (SH.trace) { const c = toC(sol.attachOuv); shadowText(`OUV ${fmtInt(sol.hOpen)}`, c.x - 12 * u, c.y - 16 * u, C_TRACE, 11, 'right'); } } } /* v0.46.0 : points d'ouverture roses, OUV = para sur la trace */
   if (SH.lost) { const Z = lostZone(); if (Z) [[Z.near, `${fmt1(Z.vmax)} m/s`], [Z.far, `voile libérée P${Z.i + 1} · ${fmt1(Z.vmin)} m/s`]].forEach(([q, t]) => { const c = dot(q, '#fff', 4); shadowText(t, c.x - 9 * u, c.y, '#fff', 10, 'right'); }); } /* v0.49.0 : noms à gauche, les hauteurs de la trace sont à droite */
-  if (SH.oso) { (lowPoints() || []).forEach(p => dot(p, C_GREY, 4.5)); (greyPoints() || []).forEach(p => dot(p, C_LOW, 4.5)); }
   av = altiVals();
-  if (SH.oso && av && av.max) { const c = toC(av.max), r = 9 * u; g.save(); g.beginPath(); g.moveTo(c.x, c.y - r); g.lineTo(c.x + r, c.y + r * .8); g.lineTo(c.x - r, c.y + r * .8); g.closePath(); g.fillStyle = '#ffd400'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1.6 * u; g.stroke(); g.restore(); }
+  if (false && SH.oso && av && av.max) { const c = toC(av.max), r = 9 * u; g.save(); g.beginPath(); g.moveTo(c.x, c.y - r); g.lineTo(c.x + r, c.y + r * .8); g.lineTo(c.x - r, c.y + r * .8); g.closePath(); g.fillStyle = '#ffd400'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1.6 * u; g.stroke(); g.restore(); }
   }
   // ---- Flèche du nord (coin haut gauche) ----
   const nx = 85 * u, ny = 95 * u, na = pageAngle(0);
