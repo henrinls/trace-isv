@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.6';
+const VERSION = '0.66.7';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2416,7 +2416,7 @@ function renderBrief() {
   { const ze = zmtElev(), e0 = elev0(); /* v0.14.0 : coordonnées et sol de la ZMT avec le nom de la zone (plus de paragraphe Arrivée) */
     row('Zone', `${esc(current.id ? current.name : 'Nouvelle zone')}${zmtOf() ? ` (${isv().ozmt ? 'ZMT propre à cette équipe : ' : ''}${fmtPos(zmtOf())} · ${fmtInt(e0)} m${ze == null ? ' provisoire' : ''})` : ''}`);
     if (zmtOf() && ze == null && !ZF.netOk('alt') && ZF.elevSync(zmtOf()) == null) row('', `<b class="warn">⚠️ Altitude du sol de la ZMT inconnue : aucune carte des altitudes ne la couvre (☰ Zones › Fichiers de la zone). Hauteurs comptées à partir de ${fmtInt(e0)} m${wxRec ? ' (relief du modèle météo)' : ''}.</b>`); } /* v0.64.0 */
-  row('ISV', esc(I.name));
+  /* v0.66.7 (Henri) : ligne « ISV » retirée (le nom est le titre du PDF et reprend le plus souvent la date et l'heure) */
   row('Date et heure', fmtWhenY(current.when));
   row('Météo', wxRec && F ? esc(wxLabel(wxRec)) : wxRec ? `${esc(wxName(wxRec))} : <b class="warn">pas de vent à cette heure, calcul sans vent</b>` : '<b class="warn">aucune prévision : calcul sans vent</b>');
   { const cw = ZF.wxCoverWarn(); if (cw) row('', `<b class="warn">⚠️ ${esc(cw)}</b>`); }
