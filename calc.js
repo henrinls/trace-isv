@@ -44,14 +44,25 @@
     return Math.exp(Math.log(a.p) + (Math.log(b.p) - Math.log(a.p)) * (z - a.z) / (b.z - a.z));
   }
   // Poids des 4 nœuds autour d'un point (hors grille : on prend le bord)
-  function weights(F, lat, lng) {
-    const fi = Math.max(0, Math.min(F.n - 1, (lat - F.lat0) / F.dLat)), fj = Math.max(0, Math.min(F.n - 1, (lng - F.lng0) / F.dLng));
-    const i0 = Math.min(F.n - 2, Math.floor(fi)), j0 = Math.min(F.n - 2, Math.floor(fj)), a = fi - i0, b = fj - j0;
-    if (F.n < 2) return [[F.nodes[0], 1]];
-    return [[F.nodes[i0 * F.n + j0], (1 - a) * (1 - b)], [F.nodes[i0 * F.n + j0 + 1], (1 - a) * b],
-      [F.nodes[(i0 + 1) * F.n + j0], a * (1 - b)], [F.nodes[(i0 + 1) * F.n + j0 + 1], a * b]].filter(w => w[1] > 1e-9 && w[0]);
+  /* v0.64.0 (Henri, 08/12) : la grille peut être rectangulaire (F.ni latitudes × F.nj longitudes ; F.n = ancienne grille carrée) et le champ
+     peut être fait de plusieurs grilles (F.parts, de la plus précise à la moins précise : fichiers météo importés, puis Internet) :
+     en un point, la première grille qui le couvre est utilisée ; hors de toutes, celle dont le bord est le plus proche. */
+  const inOne = (G, lat, lng) => lat >= G.lat0 - 1e-9 && lat <= G.lat0 + ((G.ni || G.n) - 1) * G.dLat + 1e-9 && lng >= G.lng0 - 1e-9 && lng <= G.lng0 + ((G.nj || G.n) - 1) * G.dLng + 1e-9;
+  function partOf(F, lat, lng) { const P = F.parts; if (!P) return F; if (P.length === 1) return P[0];
+    for (let k = 0; k < P.length; k++) if (inOne(P[k], lat, lng)) return P[k];
+    let best = P[0], bd = Infinity; for (let k = 0; k < P.length; k++) { const G = P[k], a1 = G.lat0 + ((G.ni || G.n) - 1) * G.dLat, o1 = G.lng0 + ((G.nj || G.n) - 1) * G.dLng, dy = Math.max(G.lat0 - lat, 0, lat - a1), dx = Math.max(G.lng0 - lng, 0, lng - o1) * Math.cos(lat * Math.PI / 180), d = dx * dx + dy * dy; if (d < bd) { bd = d; best = G; } }
+    return best; }
+  function weights(F0, lat, lng) {
+    const F = partOf(F0, lat, lng), ni = F.ni || F.n, nj = F.nj || F.n;
+    if (ni < 2 || nj < 2) return [[F.nodes[0], 1]];
+    const fi = Math.max(0, Math.min(ni - 1, (lat - F.lat0) / F.dLat)), fj = Math.max(0, Math.min(nj - 1, (lng - F.lng0) / F.dLng));
+    const i0 = Math.min(ni - 2, Math.floor(fi)), j0 = Math.min(nj - 2, Math.floor(fj)), a = fi - i0, b = fj - j0;
+    return [[F.nodes[i0 * nj + j0], (1 - a) * (1 - b)], [F.nodes[i0 * nj + j0 + 1], (1 - a) * b],
+      [F.nodes[(i0 + 1) * nj + j0], a * (1 - b)], [F.nodes[(i0 + 1) * nj + j0 + 1], a * b]].filter(w => w[1] > 1e-9 && w[0]);
   }
-  function inGrid(F, p) { return !F || (p.lat >= F.lat0 && p.lat <= F.lat0 + (F.n - 1) * F.dLat && p.lng >= F.lng0 && p.lng <= F.lng0 + (F.n - 1) * F.dLng); }
+  /* relief du modèle météo en un point (m) */
+  function modelElev(F, lat, lng) { if (!F) return 0; let e = 0, w0 = 0; weights(F, lat, lng).forEach(([nd, w]) => { e += w * (nd.elev || 0); w0 += w; }); return w0 ? e / w0 : 0; }
+  function inGrid(F, p) { return !F || (F.parts ? F.parts.some(G => inOne(G, p.lat, p.lng)) : inOne(F, p.lat, p.lng)); }
   function windAt(F, lat, lng, z) {
     if (!F) return { u: 0, v: 0, T: 15 - 0.0065 * z };
     let u = 0, v = 0, T = 0, s = 0;
@@ -571,7 +582,7 @@
     return n360(isv.reversed ? h + 180 : h);
   }
 
-  const api = { toLocal, fromLocal, unit, bearingOf, dist, n360, stdP, stdH, RHO_REF, MTE_REF, canRef, canOpenRef, rhoAt, kRho, ffK, windAt, rhAt, windMean, zOfP, pOfZ, flToAlt, altToFl, spdDir, inGrid,
+  const api = { toLocal, fromLocal, unit, bearingOf, dist, n360, stdP, stdH, RHO_REF, MTE_REF, canRef, canOpenRef, rhoAt, kRho, ffK, windAt, rhAt, windMean, zOfP, pOfZ, flToAlt, altToFl, spdDir, inGrid, modelElev,
     tasOf, groundSpeed, fall, tFallFor, rseDrift, rsePath, heights, trace, bestCap, relaxCircle, zoneJoin, teamZone, zoneR, zoneOut, zonePts, zoneSpan, nearestOn, pointAt, capThrough, exitTimes, defaultDropIdx, solve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

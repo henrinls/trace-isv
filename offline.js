@@ -37,7 +37,7 @@
     try { (greyPoints() || []).forEach(y => out.push(boxOf([y], W))); } catch (e) {}
     return out; }
   async function powerAuto(force) {
-    if (SA || prm.offline) { if (force) toast('Mode autonome : pas de téléchargement. Importe un fichier GeoJSON.'); return; }
+    if (!ZF.netOk('pw')) { if (force) toast(SA ? 'Version autonome : pas de téléchargement. Importe un fichier GeoJSON.' : 'Lignes électriques : Internet non autorisé pour cette zone (☰ Zones › Fichiers de la zone).'); return; } /* v0.64.0 : droit par zone */
     const z = pwCenter(); if (!z) { if (force) toast('Pose d\'abord la ZMT de la zone'); return; }
     const k = pwKey(); pwData(); if (PW.v === undefined && !force) return; /* lecture en cours : relancé à la fin */
     let have = PW.v; if (have && have.src === 'import' && !force) return; if (force || (have && have.src === 'import')) have = null;
@@ -60,7 +60,7 @@
   function pwFill() { const el = document.getElementById('pwInfo'); if (!el) return; const v = PW.key === pwKey() ? PW.v : undefined;
     el.textContent = PW.busy ? 'Téléchargement des lignes électriques…' : v === undefined ? '' : !v ? 'Aucune ligne électrique pour cette zone.' :
       `${v.lines.length} tronçon(s) · ${v.src === 'import' ? `importées (« ${v.name} »)` : `OpenStreetMap, mises à jour le ${hm(v.fetched)} : ${v.km} km autour de la ZMT et ${v.wkm || 3} km de part et d'autre de la trace`}${current.show.power ? '' : ' · masquées (bouton Affichage)'}`;
-    $('btnPwGet').classList.toggle('hidden', SA || !!prm.offline); }
+    $('btnPwGet').classList.toggle('hidden', !ZF.netOk('pw')); }
   $('btnPwGet').addEventListener('click', () => powerAuto(true));
   $('btnPwDel').addEventListener('click', async () => { if (!pwData()) return toast('Aucune ligne électrique pour cette zone'); if (!(await ask('Retirer les lignes électriques de cette zone ?'))) return;
     const k = pwKey(); await IDB.del(k); PW.v = null; PW.tried = {}; PW.tried[`${k}|${(zmtOf() || { lat: 0 }).lat.toFixed(3)}`] = 1; pwFill(); redraw(); });
@@ -148,7 +148,7 @@
 
   // ---------- Remplissage (appelé par fillInputs) et premier lancement de la version autonome ----------
   window.offlineFill = () => { pwData(); pwFill(); archSync(); insSync();
-    $('saRow').classList.toggle('hidden', SA); $('bmEsri').classList.toggle('hidden', SA); $('bmIgn').classList.toggle('hidden', SA); $('saHint').classList.toggle('hidden', SA);
+    $('saRow').classList.toggle('hidden', SA); { const nb = !ZF.netOk('bg'); $('bmEsri').classList.toggle('hidden', nb); $('bmIgn').classList.toggle('hidden', nb); } $('saHint').classList.toggle('hidden', SA);
     $('saNote').innerHTML = SA ? `<b>Version autonome v${esc(window.ISV_STANDALONE.v || VERSION)}</b> (fichier HTML créé le ${esc(String(window.ISV_STANDALONE.built || '').slice(0, 10))}) : jamais d'Internet ; tout se fait par fichiers importés.` : ''; };
   async function firstRun() { if (!SA || store.get('isv.saWelcome', false)) return;
     const txt = ARCH.api ? 'Version autonome de trace-isv : elle ne va jamais sur Internet. Choisis le dossier où ranger automatiquement les préparations (un fichier par ISV, réimportable).' : '⚠️ Ce navigateur ne sait pas ranger les sauvegardes dans un dossier : ouvre ce fichier avec Edge. Sinon, les sauvegardes passeront par Téléchargements (bouton « Archiver maintenant », onglet Zones).';
