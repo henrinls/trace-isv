@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.13';
+const VERSION = '0.66.14';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -4183,7 +4183,12 @@ function roundCaps() {
   });
 }
 /* v0.52.4 (Henri) : « Poser » de l'étape Points OSO : zoom seulement sur les points OSO jaunes (greyPoints, dessinés en C_LOW), sans le vecteur */
-function fitOso() { const pts = greyPoints() || lowPoints() || []; if (!pts.length) return fitVec(); closeSheet(); fitBox(pts); }
+function fitOso() { const pts = greyPoints() || lowPoints() || []; if (!pts.length) return fitVec(); closeSheet();
+  /* v0.66.14 (Henri) : carte déjà centrée à moins de prm.osoKm (distance qui fait d'une zone de posé une zone OSO) d'un point jaune → on la laisse telle quelle, zoom compris ;
+     sinon cadrage sur les points jaunes comme avant */
+  const c = map.getCenter(), Y = greyPoints() || [];
+  if (Y.some(y => { const q = Calc.toLocal(y, { lat: c.lat, lng: c.lng }); return Math.hypot(q.x, q.y) <= (+prm.osoKm || 0) * 1000; })) return;
+  fitBox(pts); }
 function fitVec() { if (!sol || !sol.ok) return; const pts = [sol.vec.green, sol.vec.red]; (lowPoints() || []).forEach(p => pts.push(p)); (greyPoints() || []).forEach(p => pts.push(p)); closeSheet(); fitBox(pts); }
 const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après les caps, zones intermédiaires juste avant court/long */
   { id: 'zone', z: 1, t: 'Créer la zone', d: 'Crée la zone (☰ › ＋ Nouvelle zone) : ses documents et sa ZMT lui appartiennent.', auto: () => !!current.id, go: () => { closeSheet(); $('btnNewZone').click(); } },
