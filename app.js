@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.68.0';
+const VERSION = '0.69.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -903,7 +903,7 @@ const vecEndFn = async () => {
   moveDone();
 };
 function moveDone() { manualFit(); persist(); fillInputs(); redraw(); const I = isv();
-  toast(sol && sol.ok ? `${sol.openLowered ? 'Ouverture à ' + fmtInt(sol.hOpen) + ' m' : fmt1(sol.tFall) + ' s de chute' + (I.manual && I.keepH ? ' (hauteur d\'ouverture gardée)' : '')} · cap para ${hdg(sol.cap)}` : (sol && sol.err) || ''); }
+  toast(sol && sol.ok ? `${sol.openLowered ? 'Ouverture à ' + fmtInt(altiAt(sol.attachOuv, sol.hOpen)) + ' m' : fmt1(sol.tFall) + ' s de chute' + (I.manual && I.keepH ? ' (hauteur d\'ouverture gardée)' : '')} · cap para ${hdg(sol.cap)}` : (sol && sol.err) || ''); }
 /* ===== v0.45.0 (Henri, 23 nov. 2026) : déplacer = toujours le POINT D'OUVERTURE ; trois sortes de poignées =====
    - le vecteur (hors vert et rouge, qui le font pivoter) : le VECTEUR arrive là où on appuie, l'ouverture est recalculée (vecMoveFn) ;
    - le point OUV : le point d'ouverture arrive là où on appuie ;
@@ -1101,7 +1101,7 @@ function dragRecalc() { const n = performance.now(); if (n - dragT > 220) { drag
    de la trace (du vecteur de largage vers la ZMT) — « PONT1 », « ALT2 P12 » ; un point seul garde son nom tel quel. */
 function ptSuffix(pt) {
   const I = isv();
-  if (pt.kind === 'alt') { if (typeof pt.elev !== 'number' || (zmtElev() == null && typeof I.ptuElev !== 'number' && !wxRec)) return ''; const d = Math.round(pt.elev - elev0()); return `${d >= 0 ? 'P' : 'N'}${Math.abs(d)}`; }
+  if (pt.kind === 'alt') { if (typeof pt.elev !== 'number' || (zmtElev() == null && typeof I.ptuElev !== 'number' && !wxRec)) return ''; const d = Math.round(altiAt(pt, pt.elev - elev0())); /* v0.69.0 : ce que lira l'Alpha une fois posé là */ return `${d >= 0 ? 'P' : 'N'}${Math.abs(d)}`; }
   /* v0.20.0 (Henri) : sommet S créé depuis la coupe : hauteur de la trace au-dessus du terrain à cet endroit.
      v0.21.0 : plus de point P séparé, c'est le point précédent de la trace qui prend « -MINIxxxx » (traceMini) */
   if (pt.kind === 'zd') return pt.role === 'deb' ? 'DEB' : 'FIN'; /* v0.27.0 : ZD-DEB / ZD-FIN (ZD1-DEB… si plusieurs zones) */
@@ -1126,7 +1126,7 @@ async function miniBack(i) { /* v0.35.5 (Henri) : on peut aussi rebasculer vers 
   const canBack = i > 0, canFwd = S.some(q => (q.back || 0) > 0);
   if (!canBack && !canFwd) { toast('C\'est déjà le point d\'ouverture : impossible de remonter plus loin'); return; }
   $('dlgDel').classList.remove('danger'); /* « Avancer » n'est pas une suppression : bouton neutre */
-  const pr = ask(`Point d'alerte ${fmtInt(T[i].h)}-MINI${M[i]}.${canBack ? ` Reculer : la hauteur mini passe sur le point d'avant (${fmtInt(T[i - 1].h)}).` : ' (Déjà au début de la trace.)'}${canFwd ? ` Avancer : elle revient sur le point suivant (${fmtInt(T[i + 1].h)}).` : ''}`, undefined, canBack ? '◀ Reculer d\'un point' : null, 'Avancer d\'un point ▶'); /* v0.35.6 (Henri) : Reculer à gauche, Avancer à droite ; v0.51.2 (Henri) : Reculer TOUJOURS à gauche, même quand on ne peut pas encore avancer */
+  const pr = ask(`Point d'alerte ${fmtInt(pha(T[i]))}-MINI${M[i]}.${canBack ? ` Reculer : la hauteur mini passe sur le point d'avant (${fmtInt(pha(T[i - 1]))}).` : ' (Déjà au début de la trace.)'}${canFwd ? ` Avancer : elle revient sur le point suivant (${fmtInt(pha(T[i + 1]))}).` : ''}`, undefined, canBack ? '◀ Reculer d\'un point' : null, 'Avancer d\'un point ▶'); /* v0.35.6 (Henri) : Reculer à gauche, Avancer à droite ; v0.51.2 (Henri) : Reculer TOUJOURS à gauche, même quand on ne peut pas encore avancer */
   if (!canFwd) $('dlgOk').classList.add('hidden'); const r = await pr; $('dlgOk').classList.remove('hidden');
   $('dlgDel').classList.add('danger');
   const back = () => S.forEach(q => { q.back = (q.back || 0) + 1; }), fwd = () => S.forEach(q => { if ((q.back || 0) > 0) q.back--; });
@@ -1146,6 +1146,16 @@ function traceSlice(T, s0, s1) { /* morceau de la trace entre les abscisses s0 e
 }
 function zdSpans() { if (!sol || !sol.ok) return []; const T = sol.trace; return zdPairs().map(z => { const a = Calc.nearestOn(T, z.d).s, b = Calc.nearestOn(T, z.f).s; return { s0: Math.min(a, b), s1: Math.max(a, b), zid: z.d.zid, stale: sStale(z.d) || sStale(z.f) }; }); }
 function zdPairs() { const P = isv().points; return P.filter(q => q.kind === 'zd' && q.role === 'deb').map(d => ({ d, f: P.find(q => q.kind === 'zd' && q.role === 'fin' && q.zid === d.zid) })).filter(z => z.f); }
+/* v0.69.0 (Henri, 09/12/2026) : tout ce que le para lit ou compare à son ALPHA est en LECTURE ALTIMÈTRE. L'Alpha (modèle de l'altimètre
+   du para) est calé sur le QFE de la ZMT ; il lit une pression convertie en atmosphère standard, pas une hauteur vraie. Sur des dizaines
+   de km, pression au sol différente et air plus froid ou plus chaud que l'atmosphère standard → écart (dangereux quand l'air est froid :
+   l'altimètre affiche plus que la hauteur vraie). Le calcul (trace, relief, marges) reste en hauteurs VRAIES ; seules les valeurs
+   affichées et annoncées au para sont converties. Points de passage : placés là où l'Alpha lit 500, 1 000… (Calc.trace, champ ha).
+   PIÈGE : ne jamais afficher p.h d'un point de la trace (hauteur vraie, non ronde) : pha(p). */
+function alphaRef() { const I = isv(), r = (I && I.ptu) || current.zmt; return r ? Calc.pOfZ(F, r.lat, r.lng, elev0()) : null; }
+function altiAt(pt, h) { const pr = alphaRef(); pt = pt || (sol && sol.ok && sol.trace[0]) || null; return pr == null || !pt ? h : Calc.altInd(F, pt, elev0() + h, pr); } /* hauteur vraie au-dessus du sol de la ZMT → lecture de l'Alpha */
+const pha = p => (!p ? 0 : p.ha != null ? p.ha : p.h);
+function cdoA(s) { return s.hCmdA != null ? s.hCmdA : Math.ceil(altiAt(s.attachOuv || (s.trace && s.trace[0]) || isv().ptu, s.hCmd) / 100 - 1e-6) * 100; }
 function traceMini() {
   const out = []; out.stale = []; out.src = []; if (!sol || !sol.ok || sol.trace.length < 2) return out;
   const T = sol.trace, mg = +prm.sumMargin || 0, e0 = elev0();
@@ -1156,6 +1166,7 @@ function traceMini() {
   isv().points.forEach(S => { if (S.auto !== 'S' || typeof S.elev !== 'number') return;
     const n = Calc.nearestOn(T, S), Q = Z.find(q => n.s >= q.s0 - 1 && n.s <= q.s1 + 1), k = Q ? Q.k : sumVertex(T, S).k;
     add(k, Math.ceil(S.elev + mg - e0 + (T[k].h - n.h)), sStale(S), Q ? Q.deb : S); });
+  out.forEach((m, k) => { if (m != null) out[k] = Math.ceil(altiAt(T[k], m)); }); /* v0.69.0 : hauteur vraie exigée → lecture de l'Alpha au point */
   return out;
 }
 /* v0.22.0 (Henri) : si la trace a bougé depuis la pose d'un sommet S, bandeau d'alerte sur la carte pour revérifier les sommets
@@ -1313,7 +1324,7 @@ function draw(light) {
     if (i === k0) return; // le PTU a son propre point
     const far = !lastLab || TP[i].distanceTo(lastLab) >= (flat ? 26 : 20) || i === 0, farPtu = TP[i].distanceTo(TP[k0]) >= 30;
     const show = far && (farPtu || i === 0); if (show) lastLab = TP[i]; /* hauteurs toujours affichées (bouton Infos retiré en v0.5.3) */
-    const vm = L.marker(LL(p), { interactive: MI[i] != null, icon: dotIcon(MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, /* v0.29.0 : points d'alerte en violet */ MI[i] != null ? 12 : 8, /* v0.22.0 : point de passage -MINI en blanc (appli seulement, pas dans les exports) */ ((show && !(i === 0 && ouvNear)) || MI[i] != null) ? fmtInt(p.h) + miniTag(MI, i) : '', flat ? ' up' : '') }).addTo(fig);
+    const vm = L.marker(LL(p), { interactive: MI[i] != null, icon: dotIcon(MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, /* v0.29.0 : points d'alerte en violet */ MI[i] != null ? 12 : 8, /* v0.22.0 : point de passage -MINI en blanc (appli seulement, pas dans les exports) */ ((show && !(i === 0 && ouvNear)) || MI[i] != null) ? fmtInt(pha(p)) + miniTag(MI, i) : '', flat ? ' up' : '') }).addTo(fig);
     if (MI[i] != null) vm.on('click', () => { if (Date.now() < suppressClickUntil) return; miniBack(i); });
   });
   }
@@ -1355,7 +1366,7 @@ function draw(light) {
     ouvHandles(OV, 'ouvE', osoIcon(C_OUV_END), 615, 'oso'); /* v0.46.1 (Henri) : les deux points rose clair sont des poignées comme les autres */
     ouvHandles(OP, 'ouvP', osoIcon(C_TRACE), 620, i => i === sol.dropIdx ? 'ouv' : 'oso', lostPick, i => (i === sol.dropIdx ? !SH.trace : !SH.vec)); /* zone de recherche affichée : toucher un point rose choisit ce para */
     if (OP && SH.trace) { const k0 = sol.trace.length - 1, a = map.latLngToLayerPoint(LL(sol.trace[0])), b = map.latLngToLayerPoint(LL(sol.trace[k0])), flat = Math.abs(b.x - a.x) > Math.abs(b.y - a.y);
-      L.marker(LL(sol.attachOuv), { interactive: false, icon: L.divIcon({ className: 'dot' + (flat ? ' up' : ''), html: `<b style="color:${C_TRACE}">OUV ${fmtInt(sol.hOpen)}</b>`, iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(fig); } }
+      L.marker(LL(sol.attachOuv), { interactive: false, icon: L.divIcon({ className: 'dot' + (flat ? ' up' : ''), html: `<b style="color:${C_TRACE}">OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}</b>`, iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(fig); } }
   /* Points OSO, un par para (v0.45.0, vocabulaire d'Henri) : point d'ouverture OSO (gris : voile ouverte par l'ouvreur de sécurité, à la
      hauteur réglée pour ce para au-dessus du point haut) et point de posé OSO (jaune : arrivée à la hauteur du point haut après la
      dérive sous voile). Ce sont des poignées : les déplacer décale d'autant le point d'ouverture, puis ils sont recalculés. */
@@ -2286,8 +2297,8 @@ function vzRefNow() { const I = isv(), ids = I.team.map(p => p.canopy); const us
 function renderVol() {
   const I = isv(), ok = sol && sol.ok;
   setVal('v_fl', ok ? sol.fl : I.fl); setVal('v_ac', fmt1(+I.acMs)); setVal('v_acKt', Math.round(+I.acMs * KT)); setVal('v_tFall', fmt1(ok ? sol.tFall : +I.tFall)); { const ct = ok ? cdoRefT() : null, ec = $('v_cdoRef'); ec.classList.toggle('hidden', ct == null); if (ct != null) ec.innerHTML = `Temps de chute (consigne CDO) : <b>${fmt1(ct)} s</b> (réel ${fmt1(sol.tFall)} s, à cause des arrondis du FL et de la CDO)`; }
-  { const e = $('v_flMin4'), f = ok && sol.flMin4 != null; e.classList.toggle('hidden', !f); if (f) { e.innerHTML = (I.manual ? `FL minimal de largage pour au moins ${fmt1(+prm.tRef || 4)} s de chute, para au même point de la trace (calculé) :` : `FL minimal de largage pour la même ouverture terminée (${fmtInt(Math.round(sol.hOpen))} m) avec ${fmt1(+prm.tRef || 4)} s de chute (calculé) :`) + ` <b>FL${String(sol.flMin4).padStart(3, '0')}</b> <button class="applyFl">Appliquer</button>`; e.querySelector('.applyFl').onclick = applyFlMin4; } } /* v0.35.0 */
-  { const e = $('v_openLow'), q = ok ? openLowInfo() : null; e.classList.toggle('hidden', !q); if (q) { e.innerHTML = `Hauteur d'ouverture gardée : le para s'ouvre ${fmtInt(q.gain)} m plus haut que nécessaire. Ouverture la plus basse pour être sur la trace, au même endroit (calculé) : <b>CDO ${fmtInt(q.hCmd)} m</b> (ouverture terminée ${fmtInt(q.hOpen)} m, ${fmt1(q.tFall)} s de chute) <button class="applyFl">Appliquer</button>`; e.querySelector('.applyFl').onclick = applyOpenLow; } } /* v0.47.0 */ setVal('v_hOpen', ok ? Math.round(sol.hCmd) : ''); /* v0.39.1 (Henri) : hauteur d'action CDO (où il tire), plus l'ouverture terminée */
+  { const e = $('v_flMin4'), f = ok && sol.flMin4 != null; e.classList.toggle('hidden', !f); if (f) { e.innerHTML = (I.manual ? `FL minimal de largage pour au moins ${fmt1(+prm.tRef || 4)} s de chute, para au même point de la trace (calculé) :` : `FL minimal de largage pour la même ouverture terminée (${fmtInt(altiAt(sol.attachOuv, sol.hOpen))} m) avec ${fmt1(+prm.tRef || 4)} s de chute (calculé) :`) + ` <b>FL${String(sol.flMin4).padStart(3, '0')}</b> <button class="applyFl">Appliquer</button>`; e.querySelector('.applyFl').onclick = applyFlMin4; } } /* v0.35.0 */
+  { const e = $('v_openLow'), q = ok ? openLowInfo() : null; e.classList.toggle('hidden', !q); if (q) { e.innerHTML = `Hauteur d'ouverture gardée : le para s'ouvre ${fmtInt(q.gain)} m plus haut que nécessaire. Ouverture la plus basse pour être sur la trace, au même endroit (calculé) : <b>CDO ${fmtInt(q.hCmd)} m</b> (ouverture terminée ${fmtInt(altiAt(sol.attachOuv, q.hOpen))} m, ${fmt1(q.tFall)} s de chute) <button class="applyFl">Appliquer</button>`; e.querySelector('.applyFl').onclick = applyOpenLow; } } /* v0.47.0 */ setVal('v_hOpen', ok ? Math.round(sol.hCmd) : ''); /* v0.39.1 (Henri) : hauteur d'action CDO (où il tire), plus l'ouverture terminée */
   setVal('v_cap', ok ? String(magOf(sol.cap)).padStart(3, '0') : ''); setVal('v_acH', ok ? String(magOf(sol.acHeading)).padStart(3, '0') : '');
   $('v_capAuto').classList.toggle('on', I.capManual == null && !I.manual); $('v_acAuto').classList.toggle('on', I.vecHeading == null);
   const dSel = $('v_drop'), rSel = $('v_relax');
@@ -2325,7 +2336,7 @@ function volRows() { // [libellé, valeur, mis en évidence] — sert à l'écra
   rows.push(['Vent au largage', `${hdg(s.windRel.dir)} · ${Math.round(s.windRel.spd * KT)} kt`]);
   rows.push(['Dérive sous RSE', `${fmtInt(s.rseLen)} m`]);
   rows.push(['Trace (CAP PARA ' + hdg(s.cap) + ')', `${fmtKm(s.length)} · ${fmtKm(s.direct)} en ligne droite`]);
-  rows.push(['Ouverture terminée', `${fmtInt(s.hOpen)} m au-dessus du sol de la ZMT`]);
+  rows.push(['Ouverture terminée', `${fmtInt(altiAt(s.attachOuv, s.hOpen))} m à l'Alpha (0 au sol de la ZMT)`]);
   rows.push([`Temps sous voile (para ${esc(pName(s.dropIdx))}, ${esc(s.own.canopy.name)})`, fmtMin(s.own.tCanopy)]);
   if (s.own.t180 != null) rows.push(['Passage du FL180, depuis le vert', fmtMin(s.own.t180)]);
   if (s.own.t120 != null) rows.push(['Passage du FL120, depuis le vert', fmtMin(s.own.t120)]);
@@ -2394,8 +2405,8 @@ const C_GREEN_DOT = '#1ec83c', C_RED_DOT = '#ff3b30';
 function handOf(s, I) { I = I || isv(); const m = I && I.handManual; return (m === 'droite' || m === 'gauche') && zmtOf(I) ? m : (s ? s.hand : null); }
 /* v0.58.0 (Henri) : consigne CDO, écrite pareil partout (Consignes para, Chute et ouverture) : « 4 s » en HAHO, hauteur arrondie à la centaine au-dessus en HAMO */
 function cdoText(s) { const ct = cdoRefT(), tR = +prm.tRef > 0 ? +prm.tRef : 4; /* même critère HAHO / HAMO que jumpType. Avant : un HAMO saisi par sa hauteur d'action s'écrivait en secondes (« 29,7 s ») */
-  return ct != null ? `${fmt1(ct)} s` : (!s.openLowered && Math.abs(s.tFall - tR) <= 0.05) ? `${fmt1(s.tFall)} s` : `${fmtInt(Math.ceil(s.hCmd / 100 - 1e-6) * 100)} m`; }
-function jumpType(s) { const tR = +prm.tRef > 0 ? +prm.tRef : 4; return !s.openLowered && Math.abs(s.tFall - tR) <= 0.05 ? `HAHO (ouverture à ${fmt1(tR)} s)` : `HAMO (ouverture commandée à ${fmtInt(Math.ceil(s.hCmd / 100 - 1e-6) * 100)} m)`; }
+  return ct != null ? `${fmt1(ct)} s` : (!s.openLowered && Math.abs(s.tFall - tR) <= 0.05) ? `${fmt1(s.tFall)} s` : `${fmtInt(cdoA(s))} m`; }
+function jumpType(s) { const tR = +prm.tRef > 0 ? +prm.tRef : 4; return !s.openLowered && Math.abs(s.tFall - tR) <= 0.05 ? `HAHO (ouverture à ${fmt1(tR)} s)` : `HAMO (ouverture commandée à ${fmtInt(cdoA(s))} m)`; }
 function renderBrief() {
   { const S = $('briefTeam'); /* v0.51.2 (Henri) : choix de l'équipe en haut du Briefing, comme la liste de Prépa ISV */
     S.innerHTML = current.isvs.map(x => `<option value="${esc(x.id)}"${x.id === current.cur ? ' selected' : ''}>${esc(x.name || 'ISV')}</option>`).join(''); }
@@ -2447,8 +2458,8 @@ function renderBrief() {
   sec('Largage');
   { const T = relTemp(); if (T != null) row('Température au largage', `${fmtInt(Math.round(T))} °C`); } /* v0.66.8 (Henri) : au vert, à la hauteur de largage, depuis la prévision ; en tête du paragraphe (Henri) */
   row('FL de largage', `FL${s.fl}`, true);
-  if (s.flMin4 != null) row(`(FL possible pour ${fmt1(+prm.tRef || 4)} s de chute)`, `(FL${String(s.flMin4).padStart(3, '0')} · même ouverture terminée, ${fmtInt(Math.round(s.hOpen))} m) <button class="applyFl">Appliquer</button>`); /* v0.47.1 (Henri) : FL possible et CDO possible = même règle, entre parenthèses, à l'écran comme dans le PDF */ /* v0.37.0 / v0.38.0 (Henri) */
-  row('Hauteur au-dessus de la ZMT', `${fmtInt(s.hRel)} m`);
+  if (s.flMin4 != null) row(`(FL possible pour ${fmt1(+prm.tRef || 4)} s de chute)`, `(FL${String(s.flMin4).padStart(3, '0')} · même ouverture terminée, ${fmtInt(altiAt(s.attachOuv, s.hOpen))} m) <button class="applyFl">Appliquer</button>`); /* v0.47.1 (Henri) : FL possible et CDO possible = même règle, entre parenthèses, à l'écran comme dans le PDF */ /* v0.37.0 / v0.38.0 (Henri) */
+  row('Hauteur au-dessus de la ZMT', `${fmtInt(altiAt(s.vec && s.vec.green, s.hRel))} m`); /* v0.69.0 : lecture de l'Alpha */
   row('Hauteur au-dessus du point haut', av && av.max ? `${fmtInt(av.hRel)} m` : 'non calculé');
   row('Cap avion au largage', hdg(s.acHeading), true);
   { const r = relOf(); row('Point de relaxation', fmtPos(r.pt) + (r.label ? ` · ${esc(r.label)}` : ''), true);
@@ -2462,8 +2473,8 @@ function renderBrief() {
   end();
   sec('Chute et ouverture');
   row('CDO', cdoText(s)); /* v0.58.0 (Henri) : même texte que dans Consignes para (avant : toujours une hauteur, même en HAHO) */ /* v0.39.2 (Henri) : arrondie (centaine supérieure) dans le Briefing et le PDF ; la valeur réelle est dans Prépa ISV */ /* v0.18.0 : hauteur où le para tire ; arrondie à la centaine seulement si c'est la CDO (ouverture abaissée), exacte à 4 s */ /* v0.14.0 : temps de chute retiré (déjà dans la CDO) */
-  { const q = openLowInfo(); if (q) row('(CDO possible sur la trace)', `(${fmtInt(q.hCmd)} m · ouverture terminée ${fmtInt(q.hOpen)} m, soit ${fmtInt(q.gain)} m plus bas) <button class="applyFl applyOpen">Appliquer</button>`); } /* v0.47.0 (Henri) */
-  row('Ouverture terminée, au-dessus de la ZMT', `${fmtInt(s.hOpen)} m`);
+  { const q = openLowInfo(); if (q) row('(CDO possible sur la trace)', `(${fmtInt(q.hCmd)} m · ouverture terminée ${fmtInt(altiAt(s.attachOuv, q.hOpen))} m, soit ${fmtInt(q.gain)} m plus bas) <button class="applyFl applyOpen">Appliquer</button>`); } /* v0.47.0 (Henri) */
+  row('Ouverture terminée, à l\'Alpha (0 au sol de la ZMT)', `${fmtInt(altiAt(s.attachOuv, s.hOpen))} m`);
   row('Ouverture terminée, au-dessus du point haut', av && av.max ? `${fmtInt(s.elev0 + s.hOpen - av.max.elev)} m` : 'non calculé');
   if (av && av.max && I.alti && I.alti.miss > 0) row('', `<b class="warn">⚠️ La carte des altitudes ne couvre pas ${I.alti.miss} % de la zone de recherche du point haut : point haut incertain</b>`); /* v0.64.0 */
   row('Perte de hauteur à l\'ouverture', `${fmtInt(s.openDrop)} m`);
@@ -2491,7 +2502,7 @@ function renderBrief() {
     sec('Points de l\'ISV');
     const rowsP = (sol && sol.ok && sol.trace.length > 1 ? I.points.slice().sort((p, q) => trOrd(p) - trOrd(q)) : I.points).map(pt => ({ pt, o: trOrd(pt) }));
     alerts.forEach(a => { let k = rowsP.findIndex(r => r.o > a.o); if (k < 0) k = rowsP.length; rowsP.splice(k, 0, { al: a.i, o: a.o }); });
-    rowsP.forEach(r => { if (r.al != null) { const v = sol.trace[r.al]; out.push(`<tr><td>${fmtInt(v.h)}-MINI${MIb[r.al]}</td><td>Point ${fmtInt(v.h)} : à franchir à ${fmtInt(MIb[r.al])} m minimum à l'altimètre <button class="seept seealert" data-i="${r.al}">🗺 Voir sur la carte</button></td></tr>`); return; } const pt = r.pt; out.push(`<tr><td>${esc(pointLabel(pt) || (pt.kind === 'alt' ? 'Zone de posé alternative' : 'Point'))}</td><td>${fmtPos(pt)} <button class="seept" data-id="${pt.id}">🗺 Voir sur la carte</button></td></tr>`); }); /* v0.39.3 (Henri) : coordonnées remises (Briefing et PDF) */
+    rowsP.forEach(r => { if (r.al != null) { const v = sol.trace[r.al]; out.push(`<tr><td>${fmtInt(pha(v))}-MINI${MIb[r.al]}</td><td>Point ${fmtInt(pha(v))} : à franchir à ${fmtInt(MIb[r.al])} m minimum à l'altimètre <button class="seept seealert" data-i="${r.al}">🗺 Voir sur la carte</button></td></tr>`); return; } const pt = r.pt; out.push(`<tr><td>${esc(pointLabel(pt) || (pt.kind === 'alt' ? 'Zone de posé alternative' : 'Point'))}</td><td>${fmtPos(pt)} <button class="seept" data-id="${pt.id}">🗺 Voir sur la carte</button></td></tr>`); }); /* v0.39.3 (Henri) : coordonnées remises (Briefing et PDF) */
     end();
   }
   box.innerHTML = out.join(''); box.querySelectorAll('.applyFl').forEach(b => b.onclick = b.classList.contains('applyOpen') ? applyOpenLow : applyFlMin4);
@@ -2584,7 +2595,7 @@ function snapPlace(q) {
 function cutPath() { /* tracé de la coupe : polyligne (trace OUV → PTU avec ses hauteurs, ou les deux bouts de la mesure) */
   const line = [];
   if (meas.a && meas.b) line.push({ lat: meas.a.lat, lng: meas.a.lng, h: null }, { lat: meas.b.lat, lng: meas.b.lng, h: null });
-  else if (sol && sol.ok && sol.trace.length > 1) sol.trace.forEach(q => line.push({ lat: q.lat, lng: q.lng, h: q.h }));
+  else if (sol && sol.ok && sol.trace.length > 1) sol.trace.forEach(q => line.push({ lat: q.lat, lng: q.lng, h: q.h, ha: q.ha }));
   else return null;
   const seg = []; let tot = 0;
   for (let i = 1; i < line.length; i++) { const L0 = map.distance(LL(line[i - 1]), LL(line[i])); seg.push(L0); tot += L0; }
@@ -2593,7 +2604,7 @@ function cutPath() { /* tracé de la coupe : polyligne (trace OUV → PTU avec s
 function cutAt(c, D) { /* point du tracé à la distance D (m) depuis le début */
   let d = Math.max(0, Math.min(c.tot, D)), i = 0; while (i < c.seg.length - 1 && d > c.seg[i]) { d -= c.seg[i]; i++; }
   const f = c.seg[i] ? Math.min(1, d / c.seg[i]) : 0, a = c.line[i], b = c.line[i + 1];
-  return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, d: Math.max(0, Math.min(c.tot, D)), h: a.h == null ? null : a.h + (b.h - a.h) * f };
+  return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, d: Math.max(0, Math.min(c.tot, D)), h: a.h == null ? null : a.h + (b.h - a.h) * f, ha: a.ha == null || b.ha == null ? null : a.ha + (b.ha - a.ha) * f };
 }
 async function cutSample(c, d0, d1, N) { /* N+1 échantillons entre d0 et d1, avec l'altitude du terrain */
   const pts = []; for (let k = 0; k <= N; k++) pts.push(cutAt(c, d0 + (d1 - d0) * k / N));
@@ -2671,7 +2682,7 @@ function drawCut() {
       g.fillStyle = MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : '#ff3fb4'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.arc(X(dv), Y(v.h), MI[i] != null ? 4.5 : 3.2, 0, 7); g.fill(); g.stroke(); }); }
     /* v0.20.0 : sommets S et points de passage en blanc sur la trace, avec leur nom */
     const cutMarks = isv().points.filter(q => q.auto === 'S').map(q => ({ q, t: pointLabel(q), below: true, warn: sStale(q) || PB.ids.has(q.id) }))
-      .concat(sol.trace.map((v, i) => MI[i] != null ? { q: v, t: String(Math.round(v.h)) + miniTag(MI, i), below: false, warn: !!MI.stale[i] || PB.ks.has(i) } : null).filter(Boolean)); /* v0.21.0 : S sous la trace, points « -MINI » de la trace au-dessus */
+      .concat(sol.trace.map((v, i) => MI[i] != null ? { q: v, t: String(Math.round(pha(v))) + miniTag(MI, i), below: false, warn: !!MI.stale[i] || PB.ks.has(i) } : null).filter(Boolean)); /* v0.21.0 : S sous la trace, points « -MINI » de la trace au-dessus */
     cutMarks.forEach(({ q, t, below, warn }) => { const isS = q.auto === 'S'; let d = cutDOf(q), h = Calc.nearestOn(sol.trace, q).h;
       if (c.dragS && c.dragS.S === q) { const j = cutNear(c.dragS.d); d = c.dragS.d; h = cutAt(c, d).h; warn = false; if (c.pts[j]) t = 'S-' + Math.round(h + c.e0 - c.pts[j].z); } /* v0.23.0 : sommet en cours de déplacement sur la coupe */
       if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(h);
@@ -2688,7 +2699,7 @@ function drawCut() {
         for (let k = 0; k < 8 && boxes.some(b => Math.abs(b.x - tx) < (b.w + w) / 2 + 4 && Math.abs(b.y - ty) < 11); k++) ty -= 11; /* noms voisins : empilés */
         boxes.push({ x: tx, y: ty, w }); g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(t, tx, ty); g.fillStyle = alt ? '#ff6b6b' : col; g.fillText(t, tx, ty); });
       g.font = '10px -apple-system,system-ui,sans-serif'; }
-    g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText(`OUV ${fmtInt(sol.hOpen)}`, X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
+    g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText(`OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}`, X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
   /* curseur */
   cutPin(c.lock && c.cur != null && c.pts[c.cur] ? X(c.pts[c.cur].d) : null);
   if (c.cur != null && c.pts[c.cur]) { const q = c.pts[c.cur], x = X(q.d); g.strokeStyle = '#fff'; g.lineWidth = 1; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, pad.t); g.lineTo(x, H - pad.b); g.stroke(); g.setLineDash([]);
@@ -2716,7 +2727,7 @@ function cutText(i) {
   }
   const q = c.pts[i];
   $('cutInfo').innerHTML = c.mode === 'trace'
-    ? `À ${fmtKm(q.d)} du début de la trace : <b>hauteur terrain ${fmtInt(q.h + c.e0 - q.z)} m</b> · hauteur alti ${fmtInt(q.h)} m · altitude terrain ${fmtInt(q.z)} m` /* v0.19.3 (Henri) : hauteur alti = lue à l'altimètre calé sur le sol de la ZMT */
+    ? `À ${fmtKm(q.d)} du début de la trace : <b>hauteur terrain ${fmtInt(q.h + c.e0 - q.z)} m</b> · lecture Alpha ${fmtInt(q.ha != null ? q.ha : altiAt(q, q.h))} m · altitude terrain ${fmtInt(q.z)} m` /* v0.19.3 (Henri) : hauteur alti = lue à l'altimètre calé sur le sol de la ZMT */
     : `À ${fmtDist(q.d)} du 1er point : terrain <b>${fmtInt(q.z)} m</b> d'altitude (${fmtInt(q.z - c.e0)} m par rapport à la ZMT)`;
 }
 /* v0.23.0 (Henri) : déplacer un sommet S le long de la coupe (le prendre, glisser, relâcher = nouvelle place) */
@@ -2853,7 +2864,7 @@ async function computeAlti(manual) {
 function altiVals() { // valeurs d'altimétrie, ou null si le point haut n'est pas à jour
   const I = isv(); if (!sol || !sol.ok) return null;
   const ref = zmtOf(I) || I.ptu, alpha = Calc.pOfZ(F, ref.lat, ref.lng, sol.elev0) /* v0.10.0 : ALPHA au sol de la ZMT */, o = { alpha: Math.round(alpha), elevPtu: sol.elev0 };
-  if (I.alti && I.alti.max && I.alti.key === altiKey()) { const m = I.alti.max; o.max = m; o.oso = Math.round(Calc.pOfZ(F, m.lat, m.lng, m.elev)); o.hRel = sol.altRel - m.elev; }
+  if (I.alti && I.alti.max && I.alti.key === altiKey()) { const m = I.alti.max; o.max = m; const pO = Calc.pOfZ(F, m.lat, m.lng, m.elev); o.oso = Math.round(pO); o.hRel = Calc.altInd(F, m, sol.altRel, pO); /* v0.69.0 : lecture de l'OSO calé sur le QFE du point O */ }
   return o;
 }
 // Ouverture basse : pour chaque para, point d'ouverture terminée s'il chutait jusqu'à LOW_FT au-dessus du point haut
@@ -2862,13 +2873,17 @@ const lowFt = () => { const v = +prm.osoFt; return isFinite(v) && v >= 0 ? v : 1
 /* v0.45.0 (Henri) : la hauteur de déclenchement est celle de CHAQUE para (para.osoFt, 1 900 ft par défaut) : sur un même passage,
    les points d'ouverture OSO peuvent donc être décalés les uns des autres. */
 function paraOso(p) { const v = p == null || p.osoFt === '' || p.osoFt == null ? NaN : +p.osoFt; return isFinite(v) && v >= 0 ? v : lowFt(); }
+/* v0.69.0 (Henri, 09/12) : l'OSO (ouvreur de sécurité opérationnelle) est calé sur le QFE du point O (point haut de la zone de sécurité) :
+   il déclenche quand SA lecture (pression convertie en atmosphère standard) vaut la hauteur réglée, pas à cette hauteur vraie au-dessus
+   du point O. Air froid → déclenchement plus bas en vrai. Altitude vraie (m mer) du déclenchement, au-dessus du point O : */
+function osoTrigZ(av, ft) { const m = av.max; return Calc.altTrue(F, m, ft * 0.3048, Calc.pOfZ(F, m.lat, m.lng, m.elev)); }
 function lowPoints() {
   const av = altiVals(); if (!av || !av.max || !sol || !sol.ok) return null;
   const I = isv(), fts = sol.vec.exits.map(e => paraOso(I.team[e.i]));
   const k = solKey + '|' + altiKey() + '|' + av.max.elev + '|' + fts.join(','); if (lowMem.k === k) return lowMem.v;
   const vff = Math.max(10, +prm.vff || 50), ol = Math.max(0, openLossNow()), kff = Calc.ffK(F, I.ptu, sol.altRel), byFt = {};
   let v = sol.vec.exits.map((e, n) => { const ft = fts[n];
-    if (!(ft in byFt)) { const drop = sol.altRel - (av.max.elev + ft * 0.3048); byFt[ft] = drop > ol + 1 ? Calc.fall(Calc.tFallFor(drop, sol.tas, vff, ol, vzRefNow(), true, kff), sol.tas, vff, ol, vzRefNow(), kff) : null; }
+    if (!(ft in byFt)) { const drop = sol.altRel - osoTrigZ(av, ft); byFt[ft] = drop > ol + 1 ? Calc.fall(Calc.tFallFor(drop, sol.tas, vff, ol, vzRefNow(), true, kff), sol.tas, vff, ol, vzRefNow(), kff) : null; }
     return byFt[ft] ? Calc.fromLocal(e, Calc.rseDrift(F, e, sol.altRel, byFt[ft], sol.acHeading)) : null; });
   if (v.some(q => !q)) v = null; /* largage sous la hauteur de déclenchement d'un para : pas de points (comme avant) */
   lowMem.k = k; lowMem.v = v; return v;
@@ -2883,7 +2898,7 @@ function greyPoints() {
   const k = lowMem.k; if (greyMem.k === k) return greyMem.v;
   const I = isv(), z1 = av.max.elev, STEP = 50;
   const v = low.map((p0, n) => {
-    const ex = sol.vec.exits[n], para = I.team[ex ? ex.i : 0] || I.team[0], z0 = av.max.elev + paraOso(para) * 0.3048, can = prm.canopies.find(c => c.id === para.canopy) || prm.canopies[0];
+    const ex = sol.vec.exits[n], para = I.team[ex ? ex.i : 0] || I.team[0], z0 = osoTrigZ(av, paraOso(para)), can = prm.canopies.find(c => c.id === para.canopy) || prm.canopies[0];
     const mk = Math.sqrt((+para.mte > 0 ? +para.mte : MTE_DEF) / Calc.MTE_REF); let p = p0;
     for (let z = z0; z > z1 + 1e-6;) {
       const z2 = Math.max(z1, z - STEP), zm = (z + z2) / 2, w = Calc.windAt(F, p.lat, p.lng, zm), dt = (z - z2) / (Calc.canRef(can).vz * mk * Calc.kRho(F, p.lat, p.lng, zm));
@@ -2903,7 +2918,7 @@ function renderAlti() {
   rows.push(['ALPHA', `${v.alpha} hPa`, true]);
   rows.push(['Hauteur de largage', v.max ? `${fmtInt(v.hRel)} m` : '…', true]);
   { const I = isv(); if (v.max && I.alti && I.alti.drift != null) rows.push(['Zone de recherche du point haut', `vecteur et ses marges, prolongés de ${fmtInt(I.alti.drift)} m le long de la dérive sous RSE`]); }
-  rows.push(['Sol de la ZMT (référence des hauteurs, ALPHA)', `${fmtInt(v.elevPtu)} m`]);
+  rows.push(['Sol de la ZMT (0 de l\'Alpha)', `${fmtInt(v.elevPtu)} m`]);
   if (!F) rows.push(['', '<b class="warn">Sans prévision : pressions en atmosphère standard</b>']);
   rows.forEach(([k, val, hi]) => { const tr = document.createElement('tr'); if (hi) tr.className = 'hi'; tr.innerHTML = `<td>${k}</td><td>${val}</td>`; tb.append(tr); });
 }
@@ -3347,9 +3362,11 @@ async function getTileBlob(url) {
    sont prévues, cochées seulement si elles sont affichées. */
 var zxOpen = null; /* zone en cours de réglage ('zpn' | 'zdr') : bandeau #zxBar ouvert */
 const ZX_T = { zpn: ['ZPN', 'zone de perte de niveau'], zdr: ['ZDR', 'zone de descente rapide'] };
-const zxMarks = s => s.trace.slice(1, -1).map(p => p.h); /* points de passage : ni le haut de la trace, ni le PTU */
+const zxMarks = s => s.trace.slice(1, -1).map(p => pha(p)); /* points de passage : ni le haut de la trace, ni le PTU (v0.69.0 : leurs noms, lus à l'Alpha) */
+/* v0.69.0 : ZPN et ZDR repérées par les NOMS des points (lecture de l'Alpha) : zpn.js reçoit la trace avec h = lecture */
+const zxSol = s => Object.assign({}, s, { trace: s.trace.map(p => Object.assign({}, p, { h: pha(p) })), hOpen: pha(s.trace[0]) });
 const zpnSide = (I, s) => { const v = (I.zx || {}).side; return v === 'R' ? 1 : v === 'L' ? -1 : handOf(s, I) === 'gauche' ? -1 : 1; };
-function zxCalc(I, s) { I = I || isv(); s = s || sol; const out = { zpn: null, zdr: null }, z = I.zx; if (!z || !s || !s.ok || typeof ZX === 'undefined') return out;
+function zxCalc(I, s) { I = I || isv(); s = s || sol; const out = { zpn: null, zdr: null }, z = I.zx; if (!z || !s || !s.ok || typeof ZX === 'undefined') return out; s = zxSol(s);
   const side = zpnSide(I, s);
   if (z.zpn) out.zpn = ZX.zpn(s.trace, { h: +z.zpn.h, off: +z.zpn.off, span: +prm.zpnSpan || 500, step: +prm.zpnStep || 100, side });
   if (z.zdr) { const h1 = z.zdr.h1 != null ? +z.zdr.h1 : ZX.zdrStart(zxMarks(s), s.hOpen, Math.max(0, +prm.zdrDrop || 0)), h2 = z.zdr.h2 != null ? +z.zdr.h2 : z.zpn ? +z.zpn.h : +prm.zdrEnd || 1500;
@@ -3398,7 +3415,7 @@ let zxFlip = false, zxSig = ''; /* zxFlip : le côté vient d'être changé dans
 function zxSync() { const bar = $('zxBar'), k = zxOpen, I = isv(), z = k && I.zx && I.zx[k];
   if (!k || !z || !sol || !sol.ok) { if (zxOpen) { zxOpen = null; syncStepBar(); } bar.classList.add('hidden'); return; }
   zxSig = `${sol.trace.length}|${Math.round(sol.trace[0].h)}|${I.id}`;
-  const Z = zxCalc(), r = Z[k], M = zxMarks(sol), top = sol.trace[0].h, step = +prm.zpnStep || 100, o = k === 'zpn' ? 'zdr' : 'zpn', sd = zpnSide(I, sol) * (k === 'zpn' ? 1 : -1);
+  const Z = zxCalc(), r = Z[k], M = zxMarks(sol), top = pha(sol.trace[0]), step = +prm.zpnStep || 100, o = k === 'zpn' ? 'zdr' : 'zpn', sd = zpnSide(I, sol) * (k === 'zpn' ? 1 : -1);
   const fill = (el, L, v) => { el.textContent = ''; const all = L.slice(); if (v != null && !all.some(h => Math.abs(h - v) < 0.5)) all.push(v); all.sort((a, b) => b - a).forEach(h => { const op = document.createElement('option'); op.value = h; op.textContent = fmtInt(h) + (L.some(x => Math.abs(x - h) < 0.5) ? '' : ' (hors trace)'); el.append(op); }); if (v != null) el.value = String(all.find(h => Math.abs(h - v) < 0.5)); };
   $('zxT').textContent = `${ZX_T[k][0]} · ${ZX_T[k][1]}`;
   if (k === 'zpn') { fill($('zxH1'), M.filter(h => h + step <= top + 1e-6), +z.h); $('zxH2L').classList.add('hidden'); }
@@ -3434,7 +3451,7 @@ function gpxItems() {
   const wpt = (p, name, sym, ele) => `  <wpt ${ll(p)}>${ele != null ? `<ele>${Math.round(ele)}</ele>` : ''}<name>${x(name)}</name><sym>${x(sym)}</sym></wpt>\n`;
   const col = (tag, c) => c ? `<extensions><gpxx:${tag}><gpxx:DisplayColor>${c}</gpxx:DisplayColor></gpxx:${tag}></extensions>` : '';
   const trk = (name, pts, color) => `  <trk><name>${x(name)}</name>${col('TrackExtension', color)}<trkseg>\n` + pts.map(p => `    <trkpt ${ll(p)}></trkpt>\n`).join('') + `  </trkseg></trk>\n`;
-  const MI = traceMini(), tn = (p, i) => (i === s.trace.length - 1 ? 'PTU' : String(Math.round(p.h))) + miniTag(MI, i);
+  const MI = traceMini(), tn = (p, i) => (i === s.trace.length - 1 ? 'PTU' : String(Math.round(pha(p)))) + miniTag(MI, i);
   const STAR = 'Waypoint', ZSYM = String(prm.gpxZoneSym || '').trim() || STAR, ouv = s.attachOuv || s.trace[0];
   const A = [], add = (k, g, t, d, sec, xml, hid) => A.push({ k, g, t, d, sec, xml, hid }); /* hid : morceau d'un élément déjà listé (même clé), pas de ligne à lui */
   // Points : ZMT et zones de posé (cible si le symbole est connu), OUV, points de passage et PTU (étoiles), autres points
@@ -3514,7 +3531,7 @@ function roadmapText() {
     `${jumpType(s).replace(/[\u202f\u00a0]/g, ' ')}   Largage FL${s.fl}, cap avion ${hdg(s.acHeading)}   CDO : ${cdo}`,
     `Prise de cap : ${s.turn ? 'à ' + s.turn : 'dans l\'axe'}   CAP PARA : ${hdg(s.cap)}   PTU : ${handOf(s) ? 'main ' + handOf(s) : 'dans l\'axe'}`,
     `Météo : ${wxRec && F ? wxLabel(wxRec) : 'AUCUNE PRÉVISION : calcul sans vent'}   Marge sur le vent : ${prm.margin} %   Marge sur les performances de voile : ${prm.perfMargin} %`, '',
-    'Hauteurs au-dessus du sol de la ZMT (altimètre calé sur ALPHA). Caps magnétiques.',
+    'Hauteurs lues à l\'Alpha calé sur le QFE de la ZMT. Caps magnétiques.',
     'Distances et temps comptés depuis le point OUV (ouverture terminée). Le cap para est le même pour tous, de l\'OUV au PTU.',
     'Tronçon suivant : cap à tenir, distance et temps jusqu\'au point suivant.'];
   /* Le para s'ouvre réellement à sol.attachOuv, à la hauteur sol.hOpen : en automatique c'est (presque) le début de la trace ; vecteur
@@ -3522,7 +3539,7 @@ function roadmapText() {
   let j0 = 0, f0 = 1; const cutS = +s.slide > 1 && s.attachOuv ? +s.slide : 0;
   if (cutS) { let c = 0; for (let i = 1; i <= n; i++) { const L = Calc.dist(T[i - 1], T[i]); if (c + L > cutS + 1) { j0 = i; f0 = (c + L - cutS) / L; break; } c += L; } }
   const R = j0 ? [{ name: 'OUV', h: s.hOpen, p: s.attachOuv }] : [];
-  T.forEach((p, i) => { if (i >= j0) R.push({ name: i === 0 && !j0 ? 'OUV' : i === n ? 'PTU' : String(Math.round(p.h)) + miniTag(MI, i), h: p.h, p }); });
+  T.forEach((p, i) => { if (i >= j0) R.push({ name: i === 0 && !j0 ? 'OUV' : i === n ? 'PTU' : String(Math.round(pha(p))) + miniTag(MI, i), h: p.h, p }); });
   const above = j0 ? s.hOpen - (s.attachH != null ? s.attachH : s.hOpen) : 0;
   if (above > 20) out.push(`Ouverture ${nb(above)} m au-dessus de la trace (trace à ${nb(s.attachH)} m à cet endroit) : rejoindre les hauteurs des points à la descente rapide.`);
   out.push('');
@@ -3658,8 +3675,8 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   if (SH.trace) { const MI = traceMini(), k0 = sol.trace.length - 1, TPc = sol.trace.map(toC), flat = Math.abs(TPc[k0].x - TPc[0].x) > Math.abs(TPc[k0].y - TPc[0].y); let last = null;
     sol.trace.forEach((p, i) => { if (i === k0) return; const mi = MI[i] != null, col = mi ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, c = dot(p, col, mi ? 6 : 4);
       const far = !last || Math.hypot(c.x - last.x, c.y - last.y) >= (flat ? 26 : 20) * u || i === 0, farPtu = Math.hypot(c.x - TPc[k0].x, c.y - TPc[k0].y) >= 30 * u, show = far && (farPtu || i === 0); if (show) last = c;
-      if (i === 0) { if (mi || !(sol.attachOuv && Math.hypot(toC(sol.attachOuv).x - c.x, toC(sol.attachOuv).y - c.y) < 46 * u)) shadowText(fmtInt(p.h) + miniTag(MI, i), c.x - 12 * u, c.y - 16 * u, col, 10, 'right'); } /* début de trace : plus de nom (v0.46.0) */
-      else if (show || mi) shadowText(fmtInt(p.h) + miniTag(MI, i), c.x + 10 * u, c.y, col, 10); }); }
+      if (i === 0) { if (mi || !(sol.attachOuv && Math.hypot(toC(sol.attachOuv).x - c.x, toC(sol.attachOuv).y - c.y) < 46 * u)) shadowText(fmtInt(pha(p)) + miniTag(MI, i), c.x - 12 * u, c.y - 16 * u, col, 10, 'right'); } /* début de trace : plus de nom (v0.46.0) */
+      else if (show || mi) shadowText(fmtInt(pha(p)) + miniTag(MI, i), c.x + 10 * u, c.y, col, 10); }); }
   { const ZC = zxCalc(); /* v0.66.0 : ZDR et ZPN, comme sur la carte */
     ['zdr', 'zpn'].forEach(k => { const r = ZC[k]; if (!r || !r.ok || !SH[k]) return; line(r.line, 'rgba(0,0,0,.55)', 5); line(r.line, C_TRACE, 2.2, [8, 6]);
       const cv = r.line.map(toC); let len = 0; for (let i = 1; i < cv.length; i++) len += Math.hypot(cv[i].x - cv[i - 1].x, cv[i].y - cv[i - 1].y);
@@ -3697,7 +3714,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   /* v0.66.4 (Henri) : EXCEPTION du PDF — ni points d'ouverture roses, ni projections du vert et du rouge, ni points OSO gris et jaunes,
      ni point haut, même affichés à l'écran : ils ne servent qu'au calcul et encombrent. Le PDF garde le vecteur et le point OUV (avec la trace). */
   if (SH.trace) { const OP = ouvPts();
-    if (OP) { OP.forEach((p, i) => { if (i === sol.dropIdx) dot(p, C_TRACE, 4.5); }); if (SH.trace) { const c = toC(sol.attachOuv); shadowText(`OUV ${fmtInt(sol.hOpen)}`, c.x - 12 * u, c.y - 16 * u, C_TRACE, 11, 'right'); } } } /* v0.46.0 : points d'ouverture roses, OUV = para sur la trace */
+    if (OP) { OP.forEach((p, i) => { if (i === sol.dropIdx) dot(p, C_TRACE, 4.5); }); if (SH.trace) { const c = toC(sol.attachOuv); shadowText(`OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}`, c.x - 12 * u, c.y - 16 * u, C_TRACE, 11, 'right'); } } } /* v0.46.0 : points d'ouverture roses, OUV = para sur la trace */
   if (SH.lost) { const Z = lostZone(); if (Z) [[Z.near, `${fmt1(Z.vmax)} m/s`], [Z.far, `voile libérée P${Z.i + 1} · ${fmt1(Z.vmin)} m/s`]].forEach(([q, t]) => { const c = dot(q, '#fff', 4); shadowText(t, c.x - 9 * u, c.y, '#fff', 10, 'right'); }); } /* v0.49.0 : noms à gauche, les hauteurs de la trace sont à droite */
   av = altiVals();
   if (false && SH.oso && av && av.max) { const c = toC(av.max), r = 9 * u; g.save(); g.beginPath(); g.moveTo(c.x, c.y - r); g.lineTo(c.x + r, c.y + r * .8); g.lineTo(c.x - r, c.y + r * .8); g.closePath(); g.fillStyle = '#ffd400'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1.6 * u; g.stroke(); g.restore(); }
@@ -3759,11 +3776,11 @@ function pdfDataPages(doc) {
   const title = t => { doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(clean(t), 15, y); y += 7; doc.setFont('helvetica', 'normal'); doc.setFontSize(10); };
   const row = (k, v, bold) => { if (y > 285) { doc.addPage('a4', 'portrait'); y = 18; } doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.text(clean(k), 15, y); doc.text(clean(v), 110, y); y += 5.6; };
   title(`${current.name} - ${I.name} - saut du ${fmtWhen(current.when).replace(' ', ' à ')}`);
-  row('Largage', `FL${sol.fl} = ${fmtInt(sol.hRel)} m au-dessus du sol de la ZMT`, true);
-  if (sol.flMin4 != null) row(`(FL possible pour ${fmt1(+prm.tRef || 4)} s de chute)`, `(FL${String(sol.flMin4).padStart(3, '0')} · même ouverture terminée, ${fmtInt(Math.round(sol.hOpen))} m)`);
-  { const q = openLowInfo(); if (q) row('(CDO possible sur la trace)', `(${fmtInt(q.hCmd)} m · ouverture terminée ${fmtInt(q.hOpen)} m, soit ${fmtInt(q.gain)} m plus bas)`); }
+  row('Largage', `FL${sol.fl} = ${fmtInt(altiAt(sol.vec && sol.vec.green, sol.hRel))} m à l'Alpha (0 au sol de la ZMT)`, true);
+  if (sol.flMin4 != null) row(`(FL possible pour ${fmt1(+prm.tRef || 4)} s de chute)`, `(FL${String(sol.flMin4).padStart(3, '0')} · même ouverture terminée, ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))} m)`);
+  { const q = openLowInfo(); if (q) row('(CDO possible sur la trace)', `(${fmtInt(q.hCmd)} m · ouverture terminée ${fmtInt(altiAt(sol.attachOuv, q.hOpen))} m, soit ${fmtInt(q.gain)} m plus bas)`); }
   row('Vitesse de largage', `${fmt1(+I.acMs)} m/s badin (${Math.round(I.acMs * KT)} kt) = ${Math.round(sol.tas * KT)} kt vraie`);
-  row(sol.openLowered ? 'Consigne : ouverture à' : 'Temps de chute', sol.openLowered ? `${fmtInt(Math.round(sol.hOpen))} m au-dessus du sol de la ZMT (${fmt1(sol.tFall)} s de chute, ${fmtInt(sol.openDrop)} m d'ouverture compris)` : `${fmt1(sol.tFall)} s, puis ${fmtInt(sol.openDrop)} m de perte de hauteur à l'ouverture (${fmt1(sol.tOpen)} s)`, sol.openLowered);
+  row(sol.openLowered ? 'Consigne : ouverture à' : 'Temps de chute', sol.openLowered ? `${fmtInt(altiAt(sol.attachOuv, sol.hOpen))} m à l'Alpha (${fmt1(sol.tFall)} s de chute, ${fmtInt(sol.openDrop)} m d'ouverture compris)` : `${fmt1(sol.tFall)} s, puis ${fmtInt(sol.openDrop)} m de perte de hauteur à l'ouverture (${fmt1(sol.tOpen)} s)`, sol.openLowered);
   volRows().forEach(([k, v, hi]) => row(k, v, hi));
   row('Point d\'entrée PTU', fmtPos(I.ptu)); row('Hauteur d\'arrivée au PTU', `${fmtInt(I.hPtu)} m au-dessus du sol de la ZMT (${fmtInt(sol.elev0)} m)`);
   row('Ouverture terminée (OUV)', fmtPos(sol.attachOuv || sol.ouv));
@@ -3779,7 +3796,7 @@ function pdfDataPages(doc) {
   y += 3; title(`Équipe (${I.team.length}) - vert + ${fmt1(+I.tGreen)} s, rouge ${fmt1(+I.tRed)} s après le dernier`);
   I.team.forEach((p, i) => { const c = prm.canopies.find(q => q.id === p.canopy) || prm.canopies[0]; row(`${i + 1}. ${p.name || 'Para ' + (i + 1)}${i === sol.dropIdx ? '  (para sur la trace)' : ''}`, `${c.name} (à 1 000 m et 150 kg : Vx ${fmt1(+c.vx)}, Vz ${fmtQ(+(+c.vz).toFixed(2))}, finesse ${fmtQ(+(c.vx / c.vz).toFixed(2))}) - MTE ${fmtInt(+p.mte > 0 ? +p.mte : MTE_DEF)} kg - sortie à ${fmt1(sol.ex.te[i])} s`); });
   y += 3; title('Points de la trace (hauteur au-dessus du sol de la ZMT)');
-  { const MI = traceMini(); sol.trace.forEach((p, i) => row((i === 0 ? `Début de trace  ${fmtInt(p.h)} m` : i === sol.trace.length - 1 ? `PTU  ${fmtInt(p.h)} m` : `${fmtInt(p.h)} m`) + (MI[i] != null ? `  (mini ${fmtInt(MI[i])} m alti)` : ''), fmtPos(p))); }
+  { const MI = traceMini(); sol.trace.forEach((p, i) => row((i === 0 ? `Début de trace  ${fmtInt(pha(p))} m` : i === sol.trace.length - 1 ? `PTU  ${fmtInt(p.h)} m` : `${fmtInt(pha(p))} m`) + (MI[i] != null ? `  (mini ${fmtInt(MI[i])} m alti)` : ''), fmtPos(p))); }
   if (!F) return;
   doc.addPage('a4', 'portrait');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(clean(`Vents à la verticale du PTU - ${fmtWhen(current.when).replace(' ', ' à ')}`), 15, 18);
@@ -4068,11 +4085,11 @@ function stepProblems(kind) {
   const vS = k => sOf(T, T[k]);
   if (kind === 'Szd') return stepProblems('S').concat(stepProblems('zd')); /* v0.57.0 : étape fusionnée */
   if (kind === 'zd') zdPairs().forEach(z => { const a = sOf(T, z.d), b = sOf(T, z.f), deb = a <= b ? z.d : z.f, k = sumVertex(T, deb).k;
-    if (!altBetween(T, vS(k), Math.min(a, b))) out.push({ k, id: z.d.zid, txt: `${pointLabel(deb).replace('-DEB', '')} : pas de zone de posé entre le point d'alerte ${fmtInt(T[k].h)}${M[k] != null ? '-MINI' + M[k] : ''} et le début de la zone` });
+    if (!altBetween(T, vS(k), Math.min(a, b))) out.push({ k, id: z.d.zid, txt: `${pointLabel(deb).replace('-DEB', '')} : pas de zone de posé entre le point d'alerte ${fmtInt(pha(T[k]))}${M[k] != null ? '-MINI' + M[k] : ''} et le début de la zone` });
     /* v0.51.4 (Henri) : une 2e zone de posé APRÈS la zone délicate, à moins de prm.zdAfterKm (1 km) de sa fin, le long de la trace. Pas pour les sommets. */
     const e = Math.max(a, b), dA = Math.max(0, +prm.zdAfterKm || 0) * 1000; if (!altBetween(T, e - 1, e + dA + 1)) out.push({ k, id: z.d.zid, txt: `${pointLabel(deb).replace('-DEB', '')} : pas de zone de posé après la fin de la zone, à moins de ${fmt1(dA / 1000)} km` }); });
   else { const Z = zdSpans(); isv().points.forEach(S => { if (S.auto !== 'S') return; const s = sOf(T, S); if (Z.some(z => s >= z.s0 - 1 && s <= z.s1 + 1)) return; /* sommet dans une zone délicate : contrôlé avec la zone */
-    const k = sumVertex(T, S).k; if (!altBetween(T, vS(k), s)) out.push({ k, id: S.id, txt: `${pointLabel(S)} : pas de zone de posé entre le point d'alerte ${fmtInt(T[k].h)}${M[k] != null ? '-MINI' + M[k] : ''} et le sommet` }); }); }
+    const k = sumVertex(T, S).k; if (!altBetween(T, vS(k), s)) out.push({ k, id: S.id, txt: `${pointLabel(S)} : pas de zone de posé entre le point d'alerte ${fmtInt(pha(T[k]))}${M[k] != null ? '-MINI' + M[k] : ''} et le sommet` }); }); }
   return out;
 }
 /* v0.29.0 (Henri) : sommet / zone délicate sans zone de posé avant elle → elle et son point d'alerte en ORANGE (comme « à revérifier ») */
@@ -4094,7 +4111,7 @@ function cdoRefT() { /* consigne de temps de chute donnée au para quand le FL a
    (ouverture terminée 7 859 → 7 812 m), alors que la route ne bouge pas. Les étapes étaient recalées, pas les sommets S ni les zones
    délicates. Règle : si tous les points de la trace sous l'ouverture sont restés au même endroit (2 m près, mêmes hauteurs), on recale
    aussi les sommets S et zones délicates qui étaient à jour. Sinon (route vraiment changée), l'alerte reste. */
-function traceGrid() { return sol && sol.ok ? sol.trace.slice(1).map(q => ({ h: Math.round(q.h), lat: q.lat, lng: q.lng })) : []; }
+function traceGrid() { return sol && sol.ok ? sol.trace.slice(1).map(q => ({ h: Math.round(pha(q)), lat: q.lat, lng: q.lng })) : []; }
 function sameRoute(g0) { const g1 = traceGrid(), m = new Map(g0.map(q => [q.h, q])); let n = 0;
   const P0 = isv().ptu; for (const q of g1) { const p = m.get(q.h); if (!p) continue; n++; if (Calc.dist(p, q) > 2 + 0.001 * (P0 ? Calc.dist(P0, q) : 0)) return false; } /* tolérance : 2 m + 1 m par km depuis le PTU (précision du cap recalculé, 0,01°) */ return n >= Math.min(2, g1.length); }
 /* v0.51.2 (Henri, 24/11) : « Appliquer » (ouverture à la hauteur de la trace) faisait passer TOUTES les étapes faites en « à revérifier,
@@ -4146,7 +4163,7 @@ function openLowInfo() {
   const key = JSON.stringify([solKey, I.manual, I.fl, sol.cap, sol.hOpen]); if (openLowC.k === key) return openLowC.v;
   let v = null;
   try { const inp = Object.assign(calcInput(I), { keepH: false, along: alongAt(sol.cap) }), r = keepOuvSolve(inp, +I.fl, sol.attachOuv, elev0()), s2 = r.s;
-    if (s2 && s2.ok && !s2.err && s2.hOpen < sol.hOpen - 50) v = { m: r.m, cap: sol.cap, can: sol.wk, hOpen: s2.hOpen, hCmd: Math.ceil(s2.hCmd / 100 - 1e-6) * 100, tFall: s2.tFall, gain: sol.hOpen - s2.hOpen };
+    if (s2 && s2.ok && !s2.err && s2.hOpen < sol.hOpen - 50) v = { m: r.m, cap: sol.cap, can: sol.wk, hOpen: s2.hOpen, hCmd: cdoA(s2), tFall: s2.tFall, gain: sol.hOpen - s2.hOpen };
   } catch (err) { console.error(err); }
   openLowC = { k: key, v }; return v;
 }
@@ -4156,7 +4173,7 @@ function applyOpenLow() {
   else { I.keepH = false; I.along = { cap: q.cap, can: q.can }; I.manual = q.m; I.capManual = null; I.cdoRef = null; solKey = null; manualFit(); }
   I.steps = I.steps || {}; stepsRebase(I, s0, g0); ['vec', 'oso'].forEach(id => { I.steps[id] = { s: 'done', sig: traceSig(), force: 1 }; }); rebaseSum(s0, g0);
   stepFocus = 'vec'; persist(); closeSheet(); changed(); syncSteps(); redraw();
-  toast(sol && sol.ok ? `Ouverture abaissée sur la trace : CDO ${fmtInt(Math.ceil(sol.hCmd / 100 - 1e-6) * 100)} m. Revérifie le vecteur de largage puis les points OSO` : 'Ouverture abaissée');
+  toast(sol && sol.ok ? `Ouverture abaissée sur la trace : CDO ${fmtInt(cdoA(sol))} m. Revérifie le vecteur de largage puis les points OSO` : 'Ouverture abaissée');
 }
 function applyFlMin4() {
   if (!sol || !sol.ok || sol.flMin4 == null) return; const I = isv(), fl = sol.flMin4, g0 = traceGrid(), s0 = traceSig();

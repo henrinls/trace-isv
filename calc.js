@@ -188,16 +188,29 @@
   // tel quel. La marge est la même à tous les caps : les ouvertures possibles forment un cercle, et toute trace part de son bord.
   // (Avant la v0.2.0 : vent multiplié par 0,8 ou 1,2 selon son signe dans l'axe du cap → marge dans l'axe du vent seulement,
   // zone pincée, traces qui sortaient du cercle. Ne pas y revenir.)
+  /* v0.69.0 (Henri, 09/12/2026) : lecture de l'altimètre. L'Alpha du para est calé sur le QFE de la ZMT (0 au sol de la ZMT) ; il lit
+     une PRESSION convertie en atmosphère standard : stdH(p) − stdH(QFE). Sur des dizaines de km, la pression au sol change (≈ 8 m par hPa)
+     et surtout l'air n'est pas à la température standard (air plus froid → l'altimètre affiche PLUS que la hauteur vraie, ≈ 0,4 % de la
+     hauteur par °C). La prévision donne la pression partout et à toute altitude : on calcule ce que l'altimètre affichera vraiment.
+     altInd : lecture d'un altimètre calé sur pRef, à l'altitude vraie z (m mer) au point pt ; altTrue : altitude vraie où il lit H. */
+  const altInd = (F, pt, z, pRef) => stdH(pOfZ(F, pt.lat, pt.lng, z)) - stdH(pRef);
+  const altTrue = (F, pt, H, pRef) => zOfP(F, pt.lat, pt.lng, stdP(stdH(pRef) + H));
+  /* Trace : les tranches s'arrêtent là où l'Alpha affichera une valeur ronde (pas de 500 m de LECTURE, choix d'Henri du 09/12) ;
+     h = hauteur VRAIE au-dessus du sol de la ZMT (calcul, terrain), ha = ce que lira l'Alpha (noms des points). Dernier point : ouverture. */
   function trace(F, ptu, elev0, hPtu, hOpen, can, cap, margin) {
-    const hd = unit(cap), hs = heights(hPtu, hOpen), pts = [{ h: hPtu, lat: ptu.lat, lng: ptu.lng, t: 0 }];
-    let P = { lat: ptu.lat, lng: ptu.lng }, len = 0, time = 0;
-    for (let i = 1; i < hs.length; i++) {
-      const kv = (can.mk || 1) * kRho(F, P.lat, P.lng, elev0 + (hs[i] + hs[i - 1]) / 2); // densité de la tranche, MTE
-      const dt = (hs[i] - hs[i - 1]) / (can.vz * kv), W = windMean(F, P.lat, P.lng, elev0 + hs[i - 1], elev0 + hs[i]);
+    const hd = unit(cap), pRef = pOfZ(F, ptu.lat, ptu.lng, elev0), hi = (Q, h) => altInd(F, Q, elev0 + h, pRef), ht = (Q, H) => altTrue(F, Q, H, pRef) - elev0;
+    const pts = [{ h: hPtu, ha: hi(ptu, hPtu), lat: ptu.lat, lng: ptu.lng, t: 0 }];
+    let P = { lat: ptu.lat, lng: ptu.lng }, len = 0, time = 0, h0 = hPtu, H = Math.floor(pts[0].ha / 500 + 1e-9) * 500 + 500;
+    for (let guard = 0; guard < 400; guard++) {
+      let h1 = ht(P, H), last = false;
+      if (!(h1 < hOpen - 1e-6)) { h1 = hOpen; last = true; } else if (h1 <= h0 + 1e-6) { H += 500; continue; }
+      const kv = (can.mk || 1) * kRho(F, P.lat, P.lng, elev0 + (h1 + h0) / 2); // densité de la tranche, MTE
+      const dt = (h1 - h0) / (can.vz * kv), W = windMean(F, P.lat, P.lng, elev0 + h0, elev0 + h1);
       const va = can.vx * kv - margin * Math.hypot(W.u, W.v);
       const dx = (va * hd.x + W.u) * dt, dy = (va * hd.y + W.v) * dt;
       P = fromLocal(P, { x: -dx, y: -dy }); len += Math.hypot(dx, dy); time += dt;
-      pts.push({ h: hs[i], lat: P.lat, lng: P.lng, t: time });
+      pts.push({ h: h1, ha: last ? hi(P, hOpen) : H, lat: P.lat, lng: P.lng, t: time });
+      if (last) break; h0 = h1; H += 500;
     }
     const d = toLocal(ptu, P);
     return { pts, cap, length: len, direct: Math.hypot(d.x, d.y), time, top: P };
@@ -315,7 +328,7 @@
     for (let i = 1; i < pts.length; i++) {
       const b = toLocal(pts[i - 1], pts[i]), p = toLocal(pts[i - 1], q), L2 = b.x * b.x + b.y * b.y, L = Math.sqrt(L2);
       const f = L2 ? Math.max(0, Math.min(1, (p.x * b.x + p.y * b.y) / L2)) : 0, d = Math.hypot(p.x - f * b.x, p.y - f * b.y);
-      if (!best || d < best.d) best = { d, h: pts[i - 1].h + (pts[i].h - pts[i - 1].h) * f, s: acc + f * L, seg: i, f, pt: fromLocal(pts[i - 1], { x: f * b.x, y: f * b.y }) };
+      if (!best || d < best.d) best = { d, h: pts[i - 1].h + (pts[i].h - pts[i - 1].h) * f, ha: pts[i - 1].ha != null && pts[i].ha != null ? pts[i - 1].ha + (pts[i].ha - pts[i - 1].ha) * f : undefined, s: acc + f * L, seg: i, f, pt: fromLocal(pts[i - 1], { x: f * b.x, y: f * b.y }) };
       acc += L;
     }
     return best;
@@ -325,7 +338,7 @@
     let acc = 0;
     for (let i = 1; i < pts.length; i++) {
       const b = toLocal(pts[i - 1], pts[i]), L = Math.hypot(b.x, b.y);
-      if (s <= acc + L || i === pts.length - 1) { const f = L ? Math.max(0, Math.min(1, (s - acc) / L)) : 0; return Object.assign(fromLocal(pts[i - 1], { x: f * b.x, y: f * b.y }), { h: pts[i - 1].h + (pts[i].h - pts[i - 1].h) * f }); }
+      if (s <= acc + L || i === pts.length - 1) { const f = L ? Math.max(0, Math.min(1, (s - acc) / L)) : 0; return Object.assign(fromLocal(pts[i - 1], { x: f * b.x, y: f * b.y }), { h: pts[i - 1].h + (pts[i].h - pts[i - 1].h) * f }, pts[i - 1].ha != null && pts[i].ha != null ? { ha: pts[i - 1].ha + (pts[i].ha - pts[i - 1].ha) * f } : {}); }
       acc += L;
     }
     return pts[0];
@@ -455,11 +468,12 @@
         /* v0.18.0 (Henri) : c'est la hauteur de COMMANDE d'ouverture (CDO, où le para tire) qui est arrondie à la centaine
            supérieure : CDO = arrondi(hauteur de la trace + perte à l'ouverture) ; ouverture terminée = CDO − perte (≥ la trace) */
         const dOpen = st.f.drop - st.f.dropFF;
-        hCmd = Math.ceil((sol.h + dOpen) / 100 - 1e-6) * 100;
+        /* v0.69.0 : la CDO est lue à l'Alpha : arrondie à la centaine de LECTURE, puis ramenée en hauteur vraie pour le calcul */
+        const pRef = pOfZ(F, ptu.lat, ptu.lng, elev0), HcA = Math.ceil(altInd(F, O, elev0 + sol.h + dOpen, pRef) / 100 - 1e-6) * 100; hCmd = altTrue(F, O, HcA, pRef) - elev0;
         const hNeed = Math.max(hPtu + 100, hCmd - dOpen);
         const prev = st.hOpen;
         st = hNeed >= stPlan.hOpen - 1 ? stPlan : relState(stPlan.fl, tFallFor(stPlan.hRel - hNeed, stPlan.tas, vff, openLoss, vzRef, true, stPlan.kff));
-        if (st !== stPlan) { st.hOpen = hNeed; st.hCmd = hNeed + dOpen; } // hauteurs exactes (le calcul de chute avance par pas d'un mètre environ)
+        if (st !== stPlan) { st.hOpen = hNeed; st.hCmd = hNeed + dOpen; st.hCmdA = hNeed > hPtu + 100 ? HcA : null; /* v0.69.0 : CDO lue à l'Alpha */ } // hauteurs exactes (le calcul de chute avance par pas d'un mètre environ)
         weak = { c: weak.c, cap: sol.cap, tr: trace(F, ptu, elev0, hPtu, st.hOpen, weak.c, sol.cap, margin) };
         if (pass > 0 && Math.abs(st.hOpen - prev) < 1) break;
       }
@@ -472,7 +486,7 @@
     const tr = weak.tr, ptsDown = tr.pts.slice().reverse(); // de l'ouverture terminée vers le PTU
     out.cap = n360(weak.cap); out.capAuto = isv.capManual == null && !isv.manual;
     out.trace = ptsDown; out.direct = tr.direct; out.length = tr.length; out.ouv = ptsDown[0];
-    Object.assign(out, { hCmd: st.hCmd != null ? st.hCmd : st.hOpen + (st.f.drop - st.f.dropFF), fl: st.fl, openLowered: st !== stPlan, hOpenPlan: stPlan.hOpen, tFallPlan: stPlan.tFall, hRel: st.hRel, altRel: st.altRel, hOpen: st.hOpen, tas: st.tas, tFall: st.tFall, drop: st.f.drop, openDrop: st.f.drop - st.f.dropFF, tOpen: st.f.tOpen, elev0, vzRef, margin, perf, fallSt: st.f /* v0.51.0 : état de la chute, pour recalculer la dérive sous RSE à un autre cap avion (passage à plusieurs équipes) */ });
+    Object.assign(out, { hCmdA: st.hCmdA != null ? st.hCmdA : null, hCmd: st.hCmd != null ? st.hCmd : st.hOpen + (st.f.drop - st.f.dropFF), fl: st.fl, openLowered: st !== stPlan, hOpenPlan: stPlan.hOpen, tFallPlan: stPlan.tFall, hRel: st.hRel, altRel: st.altRel, hOpen: st.hOpen, tas: st.tas, tFall: st.tFall, drop: st.f.drop, openDrop: st.f.drop - st.f.dropFF, tOpen: st.f.tOpen, elev0, vzRef, margin, perf, fallSt: st.f /* v0.51.0 : état de la chute, pour recalculer la dérive sous RSE à un autre cap avion (passage à plusieurs équipes) */ });
 
     // Cap de l'avion : perpendiculaire au premier segment de la trace, sens le plus face au vent (ou cap choisi), ⇅ Sens l'inverse
     const dir1 = traceDir(tr.pts), acHeading = keepH && achKeep != null ? achKeep : acHeadingOf(F, isv, st, dir1, ptsDown[0]); /* hauteur gardée : cap avion de la dernière passe (cohérent avec le point d'ouverture) */
@@ -582,7 +596,7 @@
     return n360(isv.reversed ? h + 180 : h);
   }
 
-  const api = { toLocal, fromLocal, unit, bearingOf, dist, n360, stdP, stdH, RHO_REF, MTE_REF, canRef, canOpenRef, rhoAt, kRho, ffK, windAt, rhAt, windMean, zOfP, pOfZ, flToAlt, altToFl, spdDir, inGrid, modelElev,
+  const api = { toLocal, fromLocal, unit, bearingOf, dist, n360, stdP, stdH, altInd, altTrue, RHO_REF, MTE_REF, canRef, canOpenRef, rhoAt, kRho, ffK, windAt, rhAt, windMean, zOfP, pOfZ, flToAlt, altToFl, spdDir, inGrid, modelElev,
     tasOf, groundSpeed, fall, tFallFor, rseDrift, rsePath, heights, trace, bestCap, relaxCircle, zoneJoin, teamZone, zoneR, zoneOut, zonePts, zoneSpan, nearestOn, pointAt, capThrough, exitTimes, defaultDropIdx, solve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
