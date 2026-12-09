@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.17';
+const VERSION = '0.66.18';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -1427,7 +1427,9 @@ function freeRect() {
   let t = m;
   const tops = [...document.querySelectorAll('#top button, #capInfo')].map(rel).filter(q => q.width);
   tops.forEach(q => { if (q.right > l && q.left < r) t = Math.max(t, q.bottom + m); });
-  return { l, t, r, b: H - 22, tops };
+  /* v0.66.18 : fenêtre de la coupe ouverte → la figure se cadre au-dessus d'elle */
+  let b = H - 22; const cb = $('cutBox'); if (cb && !cb.classList.contains('hidden') && cb.offsetHeight) b = Math.min(b, rel(cb).top - m);
+  return { l, t, r, b, tops };
 }
 // Zones libres candidates : A = sous les boutons du haut, toute la largeur ; B = tout en haut, mais à gauche des
 // boutons ronds (en paysage, la figure peut monter jusqu'en haut de l'écran à gauche de N/AXE/⤢/⌖ — photo d'Henri du 20 nov.).
@@ -4220,9 +4222,6 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
      « Passer ». noRt : les zones suivent la trace toutes seules, jamais « à revérifier ». */
   { id: 'zdr', t: 'ZDR (zone de descente rapide)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Ligne où prendre les oreilles à l'écart de la trace : elle la quitte à ${fmtInt(+prm.zdrAng || 30)}° au premier point de passage au moins ${fmtInt(+prm.zdrDrop || 0)} m sous le point OUV, la longe à ${fmtInt(+prm.zdrOff || 200)} m et y revient là où commence la ZPN. « Prévoir » la dessine avec ces valeurs, du côté opposé à la ZPN, et recentre la carte sur son départ ; le bandeau du bas règle le départ, la fin, le côté et l'écart. « Sans ZDR » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zdr'), go: () => (isv().zx && isv().zx.zdr ? zxEdit('zdr', true) : zxPlan('zdr')) },
   { id: 'zpn', t: 'ZPN (zone de perte de niveau)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Circuit d'attente du para arrivé trop haut au point ${fmtInt(+prm.zpnH || 1500)} de la trace : un segment perpendiculaire de ${fmtInt(+prm.zpnOff || 400)} m, puis une ligne parallèle à la trace, en sens inverse, avec un point tous les ${fmtInt(+prm.zpnStep || 100)} m de hauteur, chacun en face du point de même hauteur de la trace. Côté par défaut : celui de la main du PTU ; le changer bascule la ZDR de l'autre côté. « Sans ZPN » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zpn'), go: () => (isv().zx && isv().zx.zpn ? zxEdit('zpn', true) : zxPlan('zpn')) },
-  /* v0.66.17 (Henri, 09/12) : le pas à pas se TERMINE par une relecture de la coupe (en la relisant, il a vu que le point d'alerte devait reculer :
-     arrivé haut, avec le vent en altitude, le para peut ne pas rejoindre la zone de posé placée juste avant la zone délicate) */
-  { id: 'chk', t: 'Vérification sur la coupe', tr: 1, d: 'Relis la coupe de bout en bout : hauteur de passage des sommets, points d\'alerte et leur valeur MINI, zones de posé, zones délicates. Un point d\'alerte trop près de sa zone de posé : recule-le (appui sur le point -MINI). Puis « Fait ».', go: () => { closeSheet(); openCut(); }, goL: 'Coupe' },
 ];
 const stepT = st => (typeof st.t === 'function' ? st.t() : st.t), stepD = st => (typeof st.d === 'function' ? st.d() : st.d);
 const stepHost = st => (st.z ? current : (st.p && passInfo() ? passLead(isv()) : isv())); /* v0.51.0 : étape commune au passage → gardée par la première équipe */
@@ -4250,8 +4249,13 @@ function stepMoved(st, r) {
   if (st.mv === 'vec') { if (!sol || !sol.ok) return false; if (!r.vg) { r.vg = { lat: sol.vec.green.lat, lng: sol.vec.green.lng }; r.vr = { lat: sol.vec.red.lat, lng: sol.vec.red.lng }; return false; }
     const tol = Math.max(1, +prm.routeTol || 50); return Calc.dist(r.vg, sol.vec.green) > tol || Calc.dist(r.vr, sol.vec.red) > tol; }
   return isv().points.some(q => (st.mv === 'S' ? q.auto === 'S' : q.kind === 'zd') && sStale(q)); }
+async function finalReview() { if (!sol || !sol.ok || !sol.trace) return; const p = openCut(); await new Promise(r => setTimeout(r, 60));
+  const pts = sol.trace.map(q => ({ lat: q.lat, lng: q.lng })), z = zmtOf(), I = isv(); if (z) pts.push(z); if (I.ptu) pts.push(I.ptu); fitBox(pts); await p; }
 function stepSet(id, s) { const st = STEPS.find(x => x.id === id), H = st ? stepHost(st) : isv(); H.steps = H.steps || {}; if (s) H.steps[id] = { s, sig: traceSig() }; else delete H.steps[id];
   if (s === 'done' && id === 'vec' && sol && sol.ok) Object.assign(H.steps[id], { vg: { lat: sol.vec.green.lat, lng: sol.vec.green.lng }, vr: { lat: sol.vec.red.lat, lng: sol.vec.red.lng } });
+  /* v0.66.18 (Henri, 09/12) : fin de l'étape 15 (ZPN, prévue ou non) → la coupe s'ouvre toute seule et la carte se cadre sur toute la trace,
+     au-dessus de la fenêtre de la coupe, pour relire l'ensemble (remplace l'étape « Vérification sur la coupe » de la 0.66.17, refusée) */
+  if (s === 'done' && id === 'zpn' && $('sheet').classList.contains('hidden')) setTimeout(finalReview, 250); /* pas depuis la liste des étapes du Briefing (feuille ouverte) */
   if (s === 'done' && (id === 'cut' || id === 'zd')) { const sg = traceSig(); isv().points.forEach(q => { if (id === 'cut' ? q.auto === 'S' : q.kind === 'zd') q.sig = sg; }); syncSumWarn(); } /* Fait = sommets / zones délicates revérifiés */
   /* valider une étape = accepter la trace telle qu'elle est : les étapes faites avant ne se rouvrent pas pour ce qu'on vient de faire (ex. caps arrondis) */
   if (s === 'done') stepRefreshBefore(id);
