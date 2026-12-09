@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.22';
+const VERSION = '0.66.23';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -3872,7 +3872,7 @@ function pdfBriefPage(doc, mapCanvas, mapW, secs0, title0) { /* v0.51.0 : secs0 
     });
     return y;
   };
-  let fs = secs0 ? 9.5 : 7.5; while (fs > 5.5 && draw(fs, true) > 206) fs -= 0.25;
+  let fs = secs0 ? 9.5 : 7.5; while (fs > 5.5 && draw(fs, true) > 201) fs -= 0.25; /* v0.66.23 : 206 coupait la dernière ligne en bas de page (page de 210 mm) */
   draw(fs, false);
   /* v0.66.17 (Henri) : plus de pied de page (il s'écrivait sur la dernière ligne des points de l'ISV) */
   return fs;
