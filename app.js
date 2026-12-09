@@ -10,12 +10,15 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.24';
+const VERSION = '0.67.0';
 const APP_ID = 'isv';
-// Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
+// Fonds de carte Internet : Esri (monde entier), photos aériennes IGN et Plan IGN (France, licence ouverte : hors-ligne et PDF autorisés),
+// OpenTopoMap (monde, carte topo hors de France : pas de téléchargement en masse, donc pas dans le hors-ligne). v0.67.0 : name / credit = mention du PDF
 const BASEMAPS = {
-  esri: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: 'Imagerie © Esri, Maxar, Earthstar Geographics', maxNative: 19 },
-  ign: { url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', attr: 'Photos aériennes © IGN – Géoplateforme', maxNative: 19 }
+  esri: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: 'Imagerie © Esri, Maxar, Earthstar Geographics', maxNative: 19, name: 'Satellite Esri', credit: 'Esri, Maxar, Earthstar Geographics' },
+  ign: { url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', attr: 'Photos aériennes © IGN – Géoplateforme', maxNative: 19, name: 'Photos IGN', credit: '© IGN – Géoplateforme' },
+  planign: { url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', attr: 'Plan IGN © IGN – Géoplateforme', maxNative: 18, name: 'Plan IGN', credit: '© IGN – Géoplateforme' },
+  otm: { url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', attr: 'Carte © OpenTopoMap (CC-BY-SA), données © contributeurs OpenStreetMap, SRTM', maxNative: 17, name: 'OpenTopoMap', cors: false, /* en-têtes CORS pas garantis : affichée sans « crossOrigin » (sinon rien ne s'afficherait) ; le PDF essaie quand même */ credit: '© OpenTopoMap (CC-BY-SA), © contributeurs OpenStreetMap, SRTM' }
 };
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
 const KT = 1.943844; // m/s → nœuds
@@ -33,7 +36,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -367,24 +370,109 @@ function elev0(X) {
 const map = L.map('map', { zoomControl: false, maxZoom: 22, zoomSnap: 0.05, attributionControl: true,
   rotate: true, touchRotate: true, bearing: current.bearing || 0, rotateControl: false, touchPitch: false, pitchDrag: false, shiftKeyRotate: true })
   .setView([current.center.lat, current.center.lng], current.zoom);
-let basemap = (store.get('isv.basemap', 'esri') in BASEMAPS) ? store.get('isv.basemap', 'esri') : 'esri';
-let baseLayer = null, tileFails = 0;
-function setBasemap(k, msg) {
-  basemap = BASEMAPS[k] ? k : 'esri'; store.set('isv.basemap', basemap);
-  if (baseLayer) map.removeLayer(baseLayer);
-  baseLayer = null; if (!ZF.netOk('bg')) { $('map').style.background = '#5b6168'; return; } /* v0.64.0 : pas de fond Internet sans l'accord de la zone (fonds importés et carte géoréférencée seulement) ; version autonome : jamais */
-  const B = BASEMAPS[basemap]; tileFails = 0;
-  baseLayer = L.tileLayer(B.url, { maxNativeZoom: B.maxNative, maxZoom: 22, crossOrigin: 'anonymous', attribution: B.attr }).addTo(map);
-  baseLayer.on('tileerror', () => { if (++tileFails === 12 && basemap === 'ign') toast('Photos IGN indisponibles ici (hors France ou pas de réseau) : repasse sur « Satellite »'); });
-  const phOn = !!($('bmPhoto') && $('bmPhoto').classList.contains('on')); $('bmEsri').classList.toggle('on', !phOn && basemap === 'esri'); $('bmIgn').classList.toggle('on', !phOn && basemap === 'ign');
-  if (msg) toast(basemap === 'ign' ? 'Fond : photos aériennes IGN (France)' : 'Fond : satellite Esri (monde)');
-}
-setBasemap(basemap);
-/* v0.64.0 : le fond Internet suit les droits de la zone ouverte ; les fonds importés de la zone sont posés par-dessus */
-function syncBase() { const want = ZF.netOk('bg'); if (want !== !!baseLayer) setBasemap(basemap); try { ZF.syncLayers(); } catch (e) { console.error(e); } }
-function bgAttr() { const a = []; if (ZF.hasBg()) a.push('fond de carte importé'); if (ZF.netOk('bg')) a.push(BASEMAPS[basemap].attr); return a.join(' + ') || 'sans fond de carte'; }
-$('bmEsri').addEventListener('click', () => { if (typeof Photo !== 'undefined') Photo.hide(); setBasemap('esri', true); }); /* photo calée = 3e choix du fond (21 nov. 2026) */
-$('bmIgn').addEventListener('click', () => { if (typeof Photo !== 'undefined') Photo.hide(); setBasemap('ign', true); }); /* photo calée = 3e choix du fond (21 nov. 2026) */
+/* ===== v0.67.0 (Henri, 09/12/2026) : fonds de carte =====
+   Toutes les sources au même niveau : « Automatique » (les fonds importés superposés, le plus précis dessus, comme avant), les fonds
+   Internet (si la zone l'autorise : satellite Esri, photos IGN, carte topo = Plan IGN en France, OpenTopoMap ailleurs), chaque fond
+   importé seul, et la carte géoréférencée. Un fond touché remplace celui affiché ; « Superposer en transparence » puis un 2e fond :
+   les deux sont mélangés (curseur toujours affiché sur la carte tant que le mélange est actif, 50 % au départ). Choix gardé PAR ZONE
+   (current.bg = { a, b, mix }). Autour d'un fond qui ne couvre pas tout (fichier, Automatique, carte géoréf.) : prm.bgUnder si la zone a
+   Internet, sinon gris. Le PDF reprend le mélange affiché, avec une mention minuscule des sources en bas de la carte (licences). */
+const bgPanes = {}; ['bgU', 'bgA', 'bgB'].forEach((n, i) => { const pn = map.createPane(n, map.getPane('rotatePane') || undefined); pn.style.zIndex = 150 + i * 10; pn.style.pointerEvents = 'none'; bgPanes[n] = pn; });
+$('map').style.background = '#5b6168';
+/* France métropolitaine (contour grossier, ~10 km) + Corse : le Plan IGN ne couvre que la France ; ailleurs, OpenTopoMap */
+const FR_POLY = [[51.09, 2.55], [50.95, 1.6], [50.2, 1.55], [49.7, 0.1], [49.4, -1.3], [49.75, -1.95], [48.65, -1.6], [48.85, -3], [48.6, -4.8], [47.8, -4.4], [47.2, -2.3], [46.2, -1.3], [45, -1.3], [43.4, -1.8], [43, -0.6], [42.7, 0.7], [42.4, 2.2], [42.45, 3.2], [43.1, 3.1], [43.5, 4.6], [43, 6], [43.7, 7.5], [44.15, 7.7], [44.5, 6.9], [45.1, 7.1], [45.9, 7], [46.4, 6.8], [46.2, 6.1], [46.6, 6.1], [47.5, 7], [47.6, 7.6], [48, 7.6], [48.95, 8.2], [49.2, 6.7], [49.5, 5.9], [50.15, 4.8], [50.3, 4.1], [50.8, 3.1]];
+const inFrance = c => { if (!c) return false; if (c.lat > 41.3 && c.lat < 43.1 && c.lng > 8.5 && c.lng < 9.65) return true;
+  let inside = false; for (let i = 0, j = FR_POLY.length - 1; i < FR_POLY.length; j = i++) { const [yi, xi] = FR_POLY[i], [yj, xj] = FR_POLY[j];
+    if ((yi > c.lat) !== (yj > c.lat) && c.lng < (xj - xi) * (c.lat - yi) / (yj - yi) + xi) inside = !inside; } return inside; };
+const topoKey = () => inFrance(current.zmt || current.center) ? 'planign' : 'otm';
+const netSrc = k => k === 'topo' ? topoKey() : k; /* source → clé de BASEMAPS */
+const isNetSrc = k => k === 'esri' || k === 'ign' || k === 'topo';
+const bgPartial = k => k === 'auto' || k === 'photo' || /^f:/.test(k || '');
+const photoReady = () => { const ph = current.photo; return !!(current.id && ph && ph.ll1 && ph.ll2 && ph.w); };
+function bgFileList() { try { return ZF.bgFiles(); } catch (e) { return []; } }
+function bgState() {
+  if (!current.bg || typeof current.bg !== 'object') { /* zone d'avant la v0.67.0 : ce qu'elle affichait */
+    const ph = current.photo, oldNet = store.get('isv.basemap', 'esri');
+    current.bg = { a: bgFileList().length ? 'auto' : (ph && ph.show !== false && ph.ll1 ? 'photo' : (oldNet === 'ign' ? 'ign' : 'esri')), b: null, mix: 0.5, seen: bgFileList().map(f => f.id) }; }
+  const S = current.bg; if (!(S.mix >= 0 && S.mix <= 1)) S.mix = 0.5; if (!Array.isArray(S.seen)) S.seen = bgFileList().map(f => f.id); return S; }
+function bgSources() { const F = bgFileList(), out = [];
+  if (F.length) out.push('auto');
+  if (ZF.netOk('bg')) out.push('esri', 'ign', 'topo');
+  F.forEach(f => out.push('f:' + f.id));
+  if (photoReady()) out.push('photo');
+  return out; }
+function bgLabel(k, short) {
+  if (k === 'auto') return short ? 'Automatique' : 'Automatique (fonds importés, le plus précis dessus)';
+  if (k === 'topo') return short ? BASEMAPS[topoKey()].name : `Carte topo (${BASEMAPS[topoKey()].name})`;
+  if (isNetSrc(k)) return BASEMAPS[k].name;
+  if (k === 'photo') return 'Carte géoréf.';
+  const f = bgFileList().find(x => 'f:' + x.id === k); return f ? (f.name || 'Fond importé') : 'Fond importé'; }
+/* ce qui est réellement affiché : le choix de la zone, ramené à ce qui existe (Internet coupé, fichier retiré…) sans l'effacer */
+function bgPick() { const S = bgState(), L0 = bgSources();
+  let a = L0.includes(S.a) ? S.a : (L0.includes('auto') ? 'auto' : L0.includes('esri') ? 'esri' : L0.includes('photo') ? 'photo' : null);
+  const b = S.b && S.b !== a && L0.includes(S.b) ? S.b : null; return { a, b, mix: S.mix }; }
+function bgUnderKey(P) { if (!P.a || !bgPartial(P.a) || !ZF.netOk('bg')) return null; const u = prm.bgUnder; return isNetSrc(u) ? u : 'esri'; }
+const BGL = { U: [], A: [], B: [], sig: null, zone: null };
+let bgArm = false, tileFails = 0;
+function netLayer(k, pane) { const B = BASEMAPS[netSrc(k)]; tileFails = 0;
+  const l = L.tileLayer(B.url, Object.assign({ subdomains: 'abc', maxNativeZoom: B.maxNative, maxZoom: 22, attribution: B.attr, pane }, B.cors === false ? {} : { crossOrigin: 'anonymous' }));
+  l.on('tileerror', () => { if (++tileFails === 12 && /^(ign|planign)$/.test(netSrc(k))) toast(`${B.name} indisponible ici (hors France ou pas de réseau)`); });
+  return l.addTo(map); }
+function srcLayers(k, pane) { if (!k || k === 'photo') return []; if (isNetSrc(k)) return [netLayer(k, pane)]; return ZF.makeLayers(k === 'auto' ? null : k.slice(2), pane); }
+function applyBg(force) {
+  const S = bgState(), F = bgFileList();
+  /* un fond importé de plus dans la zone : on l'affiche (Automatique), comme avant la v0.67.0 */
+  const fresh = F.filter(f => !S.seen.includes(f.id)); if (fresh.length) { S.seen = F.map(f => f.id); if (S.a !== 'auto') S.a = 'auto'; if (S.b === 'auto') S.b = null; try { store.set('isv.current', current); } catch (e) {} }
+  if (BGL.zone !== current.id) { BGL.zone = current.id; bgArm = false; }
+  const P = bgPick(), U = bgUnderKey(P);
+  const sig = JSON.stringify([current.id, P.a, P.b, U, P.a === 'topo' || P.b === 'topo' || U === 'topo' ? topoKey() : '', ZF.layerSig()]);
+  if (force || sig !== BGL.sig) { BGL.sig = sig;
+    [...BGL.U, ...BGL.A, ...BGL.B].forEach(l => { try { map.removeLayer(l); } catch (e) {} }); ZF.forgetLayers([...BGL.A, ...BGL.B]);
+    BGL.U = U ? [netLayer(U, 'bgU')] : []; BGL.A = srcLayers(P.a, 'bgA'); BGL.B = P.b ? srcLayers(P.b, 'bgB') : []; }
+  bgPanes.bgB.style.opacity = P.b ? String(P.mix) : '1';
+  if (typeof Photo !== 'undefined') Photo.sync();
+  renderBgUi(); placeBottomBoxes(); }
+function bgRole(k) { const P = bgPick(); return P.a === k ? 'bgA' : P.b === k ? 'bgB' : null; }
+function renderBgUi() {
+  const box = $('bgList'); if (!box) return; const P = bgPick(), L0 = bgSources(); box.innerHTML = '';
+  L0.forEach(k => { const bt = document.createElement('button'); bt.dataset.k = k; bt.textContent = bgLabel(k);
+    bt.classList.toggle('on', k === P.a); bt.classList.toggle('on2', k === P.b);
+    if (P.b && (k === P.a || k === P.b)) { const t = document.createElement('span'); t.className = 'bgn'; t.textContent = k === P.a ? '1' : '2'; bt.prepend(t); }
+    bt.addEventListener('click', () => bgTap(k)); box.append(bt); });
+  if (!photoReady()) { const bt = document.createElement('button'); bt.className = 'bgimp'; bt.textContent = '📷 Carte géoréf. : caler une photo ou une carte scannée'; bt.addEventListener('click', () => { $('photoFile').value = ''; $('photoFile').click(); }); box.append(bt); }
+  if (!L0.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Aucun fond de carte : autorise Internet pour le fond de carte (ci-dessus) ou charge un fichier.'; box.prepend(p); }
+  const mb = $('bgMixBtn'); if (mb) { mb.classList.toggle('on', !!P.b || bgArm); mb.disabled = L0.length < 2 && !P.b; mb.textContent = bgArm ? 'Touche maintenant le 2e fond…' : 'Superposer en transparence'; }
+  const bar = $('bgMix'); if (bar) { bar.classList.toggle('hidden', !P.b);
+    if (P.b) { const v = Math.round(P.mix * 100); $('bgMixR').value = v; bgMixLabels(P, v); } } }
+function bgMixLabels(P, v) { $('bgMixA').textContent = `${100 - v} % · ${bgLabel(P.a, true)}`; $('bgMixB').textContent = `${v} % · ${bgLabel(P.b, true)}`; } /* la part d'abord : le nom peut être coupé, pas la part */
+function bgTap(k) { const S = bgState(), P = bgPick();
+  if (bgArm || P.b) { if (k === P.a) { toast('Choisis un autre fond que le premier'); return; }
+    S.a = P.a; if (bgArm) S.mix = 0.5; S.b = k; bgArm = false; persist(); applyBg(); closeSheet(); return; }
+  S.a = k; S.b = null; persist(); applyBg(); }
+function bgChoose(k) { const S = bgState(); S.a = k; S.b = null; bgArm = false; persist(); applyBg(); } /* carte géoréf. tout juste calée */
+$('bgMixBtn').addEventListener('click', () => { const S = bgState(), P = bgPick();
+  if (P.b || bgArm) { S.a = P.a; S.b = null; bgArm = false; persist(); applyBg(); return; }
+  if (bgSources().length < 2) { toast('Il faut au moins deux fonds de carte'); return; }
+  bgArm = true; renderBgUi(); });
+$('bgMixR').addEventListener('input', e => { const S = bgState(); S.mix = Math.max(0, Math.min(1, (+e.target.value) / 100)); bgPanes.bgB.style.opacity = String(S.mix); const P = bgPick(), v = Math.round(S.mix * 100); bgMixLabels(P, v); });
+$('bgMixR').addEventListener('change', () => persist());
+/* mention des sources (PDF) : noms, parts du mélange, crédits des fonds Internet */
+function bgCredit() { const P = bgPick(); if (!P.a) return 'Sans fond de carte';
+  const nm = k => isNetSrc(k) ? `${BASEMAPS[netSrc(k)].name} (${BASEMAPS[netSrc(k)].credit})` : bgLabel(k, true);
+  const v = Math.round(P.mix * 100), U = bgUnderKey(P);
+  return (P.b ? `Fonds : ${nm(P.a)} ${100 - v} % + ${nm(P.b)} ${v} %` : `Fond : ${nm(P.a)}`) + (U ? ` ; autour : ${nm(U)}` : ''); }
+const bgAttr = bgCredit;
+/* v0.64.0 : le fond Internet suit les droits de la zone ouverte ; v0.67.0 : tout passe par applyBg */
+function syncBase() { try { applyBg(); } catch (e) { console.error(e); } }
+/* boîtes du bas (curseur de mélange, fenêtre de mesure) : empilées au-dessus des bandeaux et fenêtres du bas, à droite des boutons de gauche */
+function bottomTops(skip) { const vis = e => e && e !== skip && !e.classList.contains('hidden') && !e.classList.contains('off') && e.offsetHeight && getComputedStyle(e).display !== 'none';
+  return ['stepBar', 'sumWarn', 'cutBox', 'windBox', 'zxBar', 'zvBar', 'archBar'].map(i => document.getElementById(i)).filter(vis).map(e => e.getBoundingClientRect().top); }
+function alignRightOfQuick(b) { const q = [...document.querySelectorAll('#quick button')].map(r => r.getBoundingClientRect()).filter(r => r.height);
+  if (q.length) { const l = Math.round(Math.max(...q.map(r => r.right)) + 8); b.style.left = l + 'px'; b.style.transform = 'none'; b.style.maxWidth = (innerWidth - l - 12) + 'px'; b.style.width = (innerWidth - l - 12) + 'px'; }
+  else { b.style.left = b.style.transform = b.style.maxWidth = b.style.width = ''; } }
+function placeMixBar() { const b = $('bgMix'); if (!b || b.classList.contains('hidden')) return;
+  const tops = bottomTops(b); b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : ''; alignRightOfQuick(b); }
+function placeBottomBoxes() { try { placeMixBar(); } catch (e) {} try { if (typeof placeMeasBox === 'function') placeMeasBox(); } catch (e) {} }
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
 map.on('moveend', () => { current.center = map.getCenter(); current.zoom = map.getZoom(); store.set('isv.current', current); });
@@ -1428,7 +1516,7 @@ function freeRect() {
   const tops = [...document.querySelectorAll('#top button, #capInfo')].map(rel).filter(q => q.width);
   tops.forEach(q => { if (q.right > l && q.left < r) t = Math.max(t, q.bottom + m); });
   /* v0.66.18 : fenêtre de la coupe ouverte → la figure se cadre au-dessus d'elle */
-  let b = H - 22; const cb = $('cutBox'); if (cb && !cb.classList.contains('hidden') && cb.offsetHeight) b = Math.min(b, rel(cb).top - m);
+  let b = H - 22; const cb = $('cutBox'); if (cb && !cb.classList.contains('hidden') && cb.offsetHeight) b = Math.min(b, rel(cb).top - m); const bm = $('bgMix'); if (bm && !bm.classList.contains('hidden') && bm.offsetHeight && cb && !cb.classList.contains('hidden')) b = Math.min(b, rel(bm).top - m); /* v0.67.0 : curseur des fonds posé sur la coupe */
   return { l, t, r, b, tops };
 }
 // Zones libres candidates : A = sous les boutons du haut, toute la largeur ; B = tout en haut, mais à gauche des
@@ -1576,7 +1664,7 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax);
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
@@ -2048,15 +2136,15 @@ function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden
    (et de l'alerte « la trace a bougé » si elle est là) ; sans bandeau, place d'origine (style.css) */
 function placeMeasBox() { const b = $('measureBox'); if (!b || b.classList.contains('hidden')) return;
   const vis = e => e && !e.classList.contains('hidden') && !e.classList.contains('off') && e.offsetHeight;
-  const tops = [$('stepBar'), $('sumWarn')].filter(vis).map(e => e.getBoundingClientRect().top);
+  const tops = [$('stepBar'), $('sumWarn'), $('bgMix')].filter(vis).map(e => e.getBoundingClientRect().top); /* v0.67.0 : au-dessus du curseur de mélange des fonds */
   b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : '';
   /* v0.66.12 (Henri) : alignée sur le bord droit des boutons de gauche, comme le bandeau jaune (elle mordait sur le 📏) */
   const q = [...document.querySelectorAll('#quick button')].map(r => r.getBoundingClientRect()).filter(r => r.height);
   if (q.length) { const l = Math.round(Math.max(...q.map(r => r.right)) + 8); b.style.left = l + 'px'; b.style.transform = 'none'; b.style.maxWidth = (innerWidth - l - 12) + 'px'; }
   else { b.style.left = b.style.transform = b.style.maxWidth = ''; } }
 /* empilée sur le bandeau quelle que soit sa hauteur (Henri : les bandeaux jaunes n'ont pas toujours la même taille) : recalée à chaque changement de taille */
-if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeMeasBox()); ['stepBar', 'sumWarn'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); }
-window.addEventListener('resize', () => placeMeasBox());
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeBottomBoxes()); ['stepBar', 'sumWarn', 'cutBox', 'windBox', 'zxBar', 'zvBar', 'archBar', 'bgMix', 'quick'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); } /* v0.67.0 : + curseur de mélange des fonds, empilé sur les bandeaux et fenêtres du bas */
+window.addEventListener('resize', () => placeBottomBoxes());
 function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
   map.getContainer().classList.remove('measuring');
@@ -3041,7 +3129,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000); $('p_bgUnder').addEventListener('change', e => { prm.bgUnder = isNetSrc(e.target.value) ? e.target.value : 'esri'; saveProfile(); applyBg(); });
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -3288,7 +3376,7 @@ function renderZrt() {
 }
 
 // ---------- Images satellite (cache commun carte / PDF) ----------
-const tileUrl = (z, x, y, src) => BASEMAPS[src || basemap].url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+const tileUrl = (z, x, y, src) => BASEMAPS[netSrc(src || 'esri')].url.replace('{s}', 'abc'[Math.abs(x + y) % 3]).replace('{z}', z).replace('{x}', x).replace('{y}', y); /* v0.67.0 : {s} comme Leaflet (même adresse, même cache) */
 /* ---------- Hors-ligne d'une zone (v0.32.0, demande d'Henri) : tout ce qui est fixe autour de la ZMT, dans un rayon de prm.offKm (200 km) :
    altitudes (tuiles Terrarium z12, celles du point haut et de la coupe), photos satellite et IGN (France) jusqu'au niveau 12 sur tout le
    rayon, plus fines (jusqu'au niveau 17) dans 5 km autour de la ZMT. Pas la météo (prévision, pas fixe). Tout passe par le même cache que
@@ -3302,7 +3390,7 @@ function tilesIn(c, R, z, url) { const out = [], a = tileXY(Calc.fromLocal(c, { 
 function offlinePlan(z) {
   const c = z.zmt || z.center, R = Math.max(1, +prm.offKm || 200) * 1000, inFr = c.lat > 41 && c.lat < 51.6 && c.lng > -5.6 && c.lng < 10;
   const dem = tilesIn(c, R, DEM_Z, DEM_URL), sat = [];
-  for (const b of inFr ? ['esri', 'ign'] : ['esri']) { for (let k = 5; k <= 12; k++) sat.push(...tilesIn(c, R, k, (q, x, y) => tileUrl(q, x, y, b))); for (let k = 13; k <= 17; k++) sat.push(...tilesIn(c, 5000, k, (q, x, y) => tileUrl(q, x, y, b))); }
+  for (const b of inFr ? ['esri', 'ign', 'planign'] : ['esri']) /* v0.67.0 : + Plan IGN ; pas OpenTopoMap (téléchargement en masse interdit) */ { for (let k = 5; k <= 12; k++) sat.push(...tilesIn(c, R, k, (q, x, y) => tileUrl(q, x, y, b))); for (let k = 13; k <= 17; k++) sat.push(...tilesIn(c, 5000, k, (q, x, y) => tileUrl(q, x, y, b))); }
   return { dem, sat: [...new Set(sat)], inFr };
 }
 async function downloadOffline(id) {
@@ -3312,7 +3400,7 @@ async function downloadOffline(id) {
   if (window.ISV_STANDALONE || !z.net || !(z.net.bg || z.net.alt)) { toast('Cette zone n\'a pas le droit d\'aller sur Internet (☰ Zones › Fichiers de la zone)'); return; } /* v0.64.0 */
   if (!z.zmt) { toast('Pose d\'abord la ZMT de cette zone'); return; }
   const P = offlinePlan(z); if (!z.net.alt) P.dem = []; if (!z.net.bg) P.sat = []; /* v0.64.0 : seulement ce que la zone a le droit de prendre sur Internet */ const mo = Math.round((P.dem.length * 110 + P.sat.length * 25) / 1024);
-  if (!(await ask(`Tout télécharger pour « ${z.name} » dans un rayon de ${fmtInt(+prm.offKm || 200)} km autour de la ZMT ?\n• altitudes : ${fmtInt(P.dem.length)} tuiles\n• photos ${P.inFr ? 'satellite et IGN' : 'satellite'} : ${fmtInt(P.sat.length)} images (détail fin à 5 km de la ZMT)\nEnviron ${fmtInt(mo)} Mo, en Wi-Fi de préférence. La météo n'est pas téléchargée (c'est une prévision).`, undefined, null, 'Télécharger'))) return;
+  if (!(await ask(`Tout télécharger pour « ${z.name} » dans un rayon de ${fmtInt(+prm.offKm || 200)} km autour de la ZMT ?\n• altitudes : ${fmtInt(P.dem.length)} tuiles\n• fonds de carte ${P.inFr ? '(satellite, photos IGN, Plan IGN)' : '(satellite)'} : ${fmtInt(P.sat.length)} images (détail fin à 5 km de la ZMT)\nEnviron ${fmtInt(mo)} Mo, en Wi-Fi de préférence. La météo n'est pas téléchargée (c'est une prévision).`, undefined, null, 'Télécharger'))) return;
   const list = P.dem.concat(P.sat), total = list.length; let done = 0, fail = 0; dlProgress[id] = `0/${fmtInt(total)}`; renderZones();
   const c = await caches.open(TILE_CACHE);
   const worker = async () => { while (list.length) { const u = list.shift();
@@ -3628,26 +3716,24 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   const corners = [[0, 0], [W, 0], [0, H], [W, H]].map(([X, Y]) => unrot({ x: (X - W / 2) / s + cxr, y: (Y - mapCY) / s + cyr }));
   const wx0 = Math.min(...corners.map(p => p.x)) / f, wx1 = Math.max(...corners.map(p => p.x)) / f;
   const wy0 = Math.min(...corners.map(p => p.y)) / f, wy1 = Math.max(...corners.map(p => p.y)) / f;
-  const jobs = [];
+  /* v0.67.0 : le fond tel qu'il est affiché — fond Internet autour (si besoin), 1er fond, puis 2e fond mélangé (dessiné à part puis posé
+     avec la part du curseur, pour que deux fichiers importés qui se recouvrent ne se mélangent pas entre eux) */
   let fails = 0;
-  if (ZF.netOk('bg')) for (let tx = Math.floor(wx0 / 256); tx <= Math.floor(wx1 / 256); tx++) /* v0.64.0 : fond Internet seulement si la zone l'autorise */
-    for (let ty = Math.floor(wy0 / 256); ty <= Math.floor(wy1 / 256); ty++) jobs.push({ tx, ty });
-  g.save();
-  g.translate(W / 2, mapCY); g.scale(s, s); g.translate(-cxr, -cyr); g.rotate(-th); g.translate(-c0.x, -c0.y);
-  const run = async () => {
-    while (jobs.length) {
-      const { tx, ty } = jobs.shift();
-      try {
-        const img = await createImageBitmap(await getTileBlob(tileUrl(z, tx, ty)));
-        const size = 256 * f;
-        g.drawImage(img, tx * size, ty * size, size + 0.5 * f, size + 0.5 * f);
-      } catch (e) { fails++; }
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, run));
-  try { await ZF.drawPdf(g, Z0, z, wx0 * f, wx1 * f, wy0 * f, wy1 * f); } catch (e) { console.error(e); } /* v0.64.0 : fonds de carte importés */
-  g.restore();
-  if ((typeof Photo !== 'undefined')) { try { await Photo.drawPdf(g, toC); } catch (e) {} }
+  const BP = bgPick(), BU = bgUnderKey(BP);
+  const tf = ctx => { ctx.translate(W / 2, mapCY); ctx.scale(s, s); ctx.translate(-cxr, -cyr); ctx.rotate(-th); ctx.translate(-c0.x, -c0.y); };
+  const paintNet = async (ctx, k) => { const B = BASEMAPS[netSrc(k)], zl = Math.min(z, B.maxNative || 19), fz = Math.pow(2, Z0 - zl), size = 256 * fz, jobs = [];
+    for (let tx = Math.floor(wx0 * f / size); tx <= Math.floor(wx1 * f / size); tx++) for (let ty = Math.floor(wy0 * f / size); ty <= Math.floor(wy1 * f / size); ty++) jobs.push({ tx, ty });
+    const run = async () => { while (jobs.length) { const { tx, ty } = jobs.shift();
+      try { const img = await createImageBitmap(await getTileBlob(tileUrl(zl, tx, ty, k))); ctx.drawImage(img, tx * size, ty * size, size + 0.5 * fz, size + 0.5 * fz); } catch (e) { fails++; } } };
+    await Promise.all(Array.from({ length: 6 }, run)); };
+  const paint = async (ctx, k) => { if (!k) return;
+    if (k === 'photo') { if (typeof Photo !== 'undefined') { try { await Photo.drawPdf(ctx, toC); } catch (e) {} } return; }
+    ctx.save(); tf(ctx);
+    try { if (isNetSrc(k)) { if (ZF.netOk('bg')) await paintNet(ctx, k); } else await ZF.drawPdf(ctx, Z0, z, wx0 * f, wx1 * f, wy0 * f, wy1 * f, k === 'auto' ? null : k.slice(2)); } catch (e) { console.error(e); }
+    ctx.restore(); };
+  await paint(g, BU); await paint(g, BP.a);
+  if (BP.b) { const off = document.createElement('canvas'); off.width = W; off.height = H; await paint(off.getContext('2d'), BP.b);
+    g.save(); g.globalAlpha = BP.mix; g.drawImage(off, 0, 0); g.restore(); off.width = off.height = 0; }
 
   // ---- Tracé ----
   const u = opts && opts.u ? opts.u : W / 1000; /* opts.u : garder la taille des écritures de la carte pleine page */
@@ -3844,6 +3930,10 @@ function briefSections() {
 function pdfBriefPage(doc, mapCanvas, mapW, secs0, title0) { /* v0.51.0 : secs0 / title0 = sections et titre fournis (PDF du passage, pour l'équipage) */
   const I = isv(), clean = t => String(t).replace(/[   ]/g, ' ').replace(/−/g, '-').replace(/[⚠️]/g, '').replace(/→/g, '->').replace(/≈/g, '~').replace(/\s+/g, ' ').trim();
   doc.addImage(mapCanvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, mapW, 210);
+  /* v0.67.0 (Henri) : mention des sources du fond, toute petite, en bas à droite de la carte (licences) ; rien dans les consignes */
+  try { const t = clean(bgCredit()).replace(/[–—]/g, '-'); doc.setFont('helvetica', 'normal'); doc.setFontSize(3.6); const tw = doc.getTextWidth(t) + 1.6, tw2 = Math.min(tw, mapW - 2);
+    try { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.55 })); doc.setFillColor(0, 0, 0); doc.rect(mapW - tw2 - 0.5, 210 - 2.1, tw2, 1.9, 'F'); doc.restoreGraphicsState(); } catch (e) {}
+    doc.setTextColor(235); doc.text(doc.splitTextToSize(t, mapW - 3)[0], mapW - 1.3, 210 - 0.75, { align: 'right' }); doc.setTextColor(0); } catch (e) { console.error(e); }
   const secs = secs0 || briefSections(), x0 = mapW + 3, W = 297 - x0 - 3, kW = W * 0.40, vW = W - kW - 2;
   const draw = (fs, dry) => { /* fs = taille du texte (pt) ; dry = mesurer seulement */
     const lh = fs * 0.36 + 0.35; let y = 6;
