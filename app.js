@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.21';
+const VERSION = '0.66.22';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2502,13 +2502,19 @@ function renderBrief() {
   if (s.keepH && s.frac != null && s.frac < 0.995) row('Voile plus performante que la trace', 'utiliser la descente rapide'); /* v0.40.1 (Henri) : pas de pourcentage ; v0.42.0 : affichée dès que le para s'ouvre au-dessus de la trace en hauteur gardée (sol.frac = part de la descente qu'il lui reste sur la trace) */
   row('Marge sur le vent', `${prm.margin} %`); row('Marge sur les performances de voile', `${prm.perfMargin} %`);
   end();
-  if (I.points.length) {
+  /* v0.66.22 (Henri) : les points d'alerte (-MINI) dans les Points de l'ISV, à leur place le long de la trace, avec leur consigne au lieu des
+     coordonnées (« Point 7 500 : à franchir à 6 963 m minimum à l'altimètre ») et le bouton « Voir sur la carte » */
+  const MIb = sol && sol.ok && sol.trace.length > 1 ? traceMini() : [], alerts = [];
+  if (sol && sol.ok) MIb.forEach((v, i) => { if (v != null) alerts.push({ i, o: ordOn(sol.trace, sol.trace[i]) }); });
+  if (I.points.length || alerts.length) {
     sec('Points de l\'ISV');
-    (sol && sol.ok && sol.trace.length > 1 ? I.points.slice().sort((p, q) => trOrd(p) - trOrd(q)) : I.points).forEach(pt => out.push(`<tr><td>${esc(pointLabel(pt) || (pt.kind === 'alt' ? 'Zone de posé alternative' : 'Point'))}</td><td>${fmtPos(pt)} <button class="seept" data-id="${pt.id}">🗺 Voir sur la carte</button></td></tr>`)); /* v0.39.3 (Henri) : coordonnées remises (Briefing et PDF) */
+    const rowsP = (sol && sol.ok && sol.trace.length > 1 ? I.points.slice().sort((p, q) => trOrd(p) - trOrd(q)) : I.points).map(pt => ({ pt, o: trOrd(pt) }));
+    alerts.forEach(a => { let k = rowsP.findIndex(r => r.o > a.o); if (k < 0) k = rowsP.length; rowsP.splice(k, 0, { al: a.i, o: a.o }); });
+    rowsP.forEach(r => { if (r.al != null) { const v = sol.trace[r.al]; out.push(`<tr><td>${fmtInt(v.h)}-MINI${MIb[r.al]}</td><td>Point ${fmtInt(v.h)} : à franchir à ${fmtInt(MIb[r.al])} m minimum à l'altimètre <button class="seept seealert" data-i="${r.al}">🗺 Voir sur la carte</button></td></tr>`); return; } const pt = r.pt; out.push(`<tr><td>${esc(pointLabel(pt) || (pt.kind === 'alt' ? 'Zone de posé alternative' : 'Point'))}</td><td>${fmtPos(pt)} <button class="seept" data-id="${pt.id}">🗺 Voir sur la carte</button></td></tr>`); }); /* v0.39.3 (Henri) : coordonnées remises (Briefing et PDF) */
     end();
   }
   box.innerHTML = out.join(''); box.querySelectorAll('.applyFl').forEach(b => b.onclick = b.classList.contains('applyOpen') ? applyOpenLow : applyFlMin4);
-  box.querySelectorAll('.seept').forEach(b => b.onclick = () => { if (b.classList.contains('seeptu')) return seePtu(); if (b.dataset.k) return seeZx(b.dataset.k); const pt = isv().points.find(x => x.id === b.dataset.id); if (pt) seePoint(pt); });
+  box.querySelectorAll('.seept').forEach(b => b.onclick = () => { if (b.classList.contains('seeptu')) return seePtu(); if (b.classList.contains('seealert')) return seeAlert(+b.dataset.i); if (b.dataset.k) return seeZx(b.dataset.k); const pt = isv().points.find(x => x.id === b.dataset.id); if (pt) seePoint(pt); });
 }
 /* « Voir sur la carte » (v0.13.1, Henri) : le point n'est pas forcément centré, il doit juste être à l'écran avec :
    - s'il est près des points gris / jaunes (dans le cercle centré sur les points gris et passant par le point de largage) :
@@ -2524,6 +2530,9 @@ function nearDrop(pt) {
    choix d'Henri) — toute la ZDR tient sur ~10 km et ses 200 m d'écart n'y feraient que quelques pixels ; on cadre le départ et ~1,5 km de la
    zone, assez pour voir l'écart à 30° et de quel côté de la trace elle part. */
 /* v0.66.8 (Henri) : bouton de la ligne PTU du Briefing — carte centrée sur la ZMT, PTU et ZMT visibles tous les deux */
+/* v0.66.22 : point d'alerte → le point de la trace et ce qu'il protège (sommets, ou début et fin de la zone délicate) */
+function seeAlert(i) { if (!sol || !sol.ok || !sol.trace[i]) return; const M = traceMini(), pts = [sol.trace[i]].concat((M.src[i] || []).filter(q => q && q.lat != null)); zdPairs().forEach(z => { if (pts.includes(z.d)) pts.push(z.f); });
+  if (pts.length < 2 && sol.trace[i + 1]) pts.push(sol.trace[i + 1]); closeSheet(); map.invalidateSize({ animate: false }); fitBox(pts); }
 function seePtu() { const z = zmtOf(), p = isv().ptu; if (!z) return; const q = p ? { lat: 2 * z.lat - p.lat, lng: 2 * z.lng - p.lng } : z;
   closeSheet(); map.invalidateSize({ animate: false }); fitBox(p ? [z, p, q] : [z]); }
 function seeZx(k) {
