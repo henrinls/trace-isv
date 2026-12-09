@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.16';
+const VERSION = '0.66.17';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -3839,9 +3839,9 @@ function pdfBriefPage(doc, mapCanvas, mapW, secs0, title0) { /* v0.51.0 : secs0 
     });
     return y;
   };
-  let fs = secs0 ? 9.5 : 7.5; while (fs > 5.5 && draw(fs, true) > 204) fs -= 0.25;
+  let fs = secs0 ? 9.5 : 7.5; while (fs > 5.5 && draw(fs, true) > 206) fs -= 0.25;
   draw(fs, false);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(120); doc.text(clean(`trace-isv v${VERSION} - ${bgAttr()} - vents ${wxRec ? wxName(wxRec) : '-'}${wxVia(wxRec)}`), 294, 207.5, { align: 'right' });
+  /* v0.66.17 (Henri) : plus de pied de page (il s'écrivait sur la dernière ligne des points de l'ISV) */
   return fs;
 }
 $('btnPdf').addEventListener('click', async () => {
@@ -4220,6 +4220,9 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
      « Passer ». noRt : les zones suivent la trace toutes seules, jamais « à revérifier ». */
   { id: 'zdr', t: 'ZDR (zone de descente rapide)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Ligne où prendre les oreilles à l'écart de la trace : elle la quitte à ${fmtInt(+prm.zdrAng || 30)}° au premier point de passage au moins ${fmtInt(+prm.zdrDrop || 0)} m sous le point OUV, la longe à ${fmtInt(+prm.zdrOff || 200)} m et y revient là où commence la ZPN. « Prévoir » la dessine avec ces valeurs, du côté opposé à la ZPN, et recentre la carte sur son départ ; le bandeau du bas règle le départ, la fin, le côté et l'écart. « Sans ZDR » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zdr'), go: () => (isv().zx && isv().zx.zdr ? zxEdit('zdr', true) : zxPlan('zdr')) },
   { id: 'zpn', t: 'ZPN (zone de perte de niveau)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Circuit d'attente du para arrivé trop haut au point ${fmtInt(+prm.zpnH || 1500)} de la trace : un segment perpendiculaire de ${fmtInt(+prm.zpnOff || 400)} m, puis une ligne parallèle à la trace, en sens inverse, avec un point tous les ${fmtInt(+prm.zpnStep || 100)} m de hauteur, chacun en face du point de même hauteur de la trace. Côté par défaut : celui de la main du PTU ; le changer bascule la ZDR de l'autre côté. « Sans ZPN » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zpn'), go: () => (isv().zx && isv().zx.zpn ? zxEdit('zpn', true) : zxPlan('zpn')) },
+  /* v0.66.17 (Henri, 09/12) : le pas à pas se TERMINE par une relecture de la coupe (en la relisant, il a vu que le point d'alerte devait reculer :
+     arrivé haut, avec le vent en altitude, le para peut ne pas rejoindre la zone de posé placée juste avant la zone délicate) */
+  { id: 'chk', t: 'Vérification sur la coupe', tr: 1, d: 'Relis la coupe de bout en bout : hauteur de passage des sommets, points d\'alerte et leur valeur MINI, zones de posé, zones délicates. Un point d\'alerte trop près de sa zone de posé : recule-le (appui sur le point -MINI). Puis « Fait ».', go: () => { closeSheet(); openCut(); }, goL: 'Coupe' },
 ];
 const stepT = st => (typeof st.t === 'function' ? st.t() : st.t), stepD = st => (typeof st.d === 'function' ? st.d() : st.d);
 const stepHost = st => (st.z ? current : (st.p && passInfo() ? passLead(isv()) : isv())); /* v0.51.0 : étape commune au passage → gardée par la première équipe */
