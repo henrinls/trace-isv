@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.67.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.68.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.67.0">
+<link rel="stylesheet" href="style.css?v=0.68.0">
 </head>
 <body>
 <div id="map"></div>
@@ -126,13 +126,12 @@
     <div id="bgList" class="bglist"></div>
     <div class="row"><button id="bgMixBtn" class="wide">Superposer en transparence</button></div>
     <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun (il reste affiché tant que les deux sont superposés ; retouche le bouton pour revenir au 1er fond). Automatique : tous les fonds importés de la zone, le plus précis dessus. Satellite, photos IGN et carte topo viennent d'Internet : proposés seulement si la zone l'autorise (case « Internet » du fond de carte, ci-dessus) ; carte topo = Plan IGN en France, OpenTopoMap ailleurs (pas téléchargeable pour le hors-ligne). Autour d'un fond qui ne couvre pas tout : le fond Internet choisi dans Param si la zone l'autorise, sinon gris. Le choix est gardé pour chaque zone ; le PDF reprend ce qui est affiché.</p>
-    <p class="hint warnline" id="photoWarn">⚠️ Carte géoréférencée à partir d'une photo : uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol). Une photo oblique ne peut pas se caler sur la carte.</p>
+    <h3>Photos géoréférencées</h3>
+    <div id="bgPhotos" class="bgphotos"></div>
+    <div class="row"><button id="bgGeoref" class="wide">📷 Géoréférencer une photo</button></div>
     <input type="file" id="photoFile" accept="image/*" class="hidden">
-    <div id="photoCtl" class="hidden">
-      <div class="row grid2"><button id="photoRecal" class="wide">🎯 Recaler</button><button id="btnPhoto" class="wide">📷 Remplacer la photo</button></div>
-      <div class="row"><button id="photoDel" class="wide danger">🗑 Supprimer la photo</button></div>
-    </div>
-    <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. La photo reste sur ce téléphone (pas dans l'export).</p>
+    <p class="hint warnline" id="photoWarn">⚠️ Uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol) ou une carte scannée. Une photo oblique ne peut pas se caler sur la carte.</p>
+    <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. La photo est ensuite posée en transparence sur la carte de ton choix pour vérifier le calage ; « Valider », puis donne-lui un nom : elle devient un fond de carte comme les autres (seule ou superposée). Autant de photos que tu veux par zone ; elles restent sur ce téléphone (pas dans l'export). ✎ renommer, 🎯 recaler, 🗑 supprimer.</p>
 
     <h3>ZRT et zones de danger (couches importées)</h3>
     <ul id="zrtList"></ul>
@@ -491,29 +490,29 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.67.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.67.0"></script>
-<script src="vendor/mgrs.min.js?v=0.67.0"></script>
-<script src="geo.js?v=0.67.0"></script>
-<script src="undo.js?v=0.67.0"></script>
-<script src="clubs.js?v=0.67.0"></script>
-<script src="wmm.js?v=0.67.0"></script>
-<script src="calc.js?v=0.67.0"></script>
-<script src="canopy.js?v=0.67.0"></script>
-<script src="pass.js?v=0.67.0"></script>
-<script src="zpn.js?v=0.67.0"></script>
-<script src="terrain.js?v=0.67.0"></script>
-<script src="grib.js?v=0.67.0"></script>
-<script src="tiles.js?v=0.67.0"></script>
-<script src="supaip.js?v=0.67.0"></script>
-<script src="zfiles.js?v=0.67.0"></script>
-<script src="windpick.js?v=0.67.0"></script>
-<script src="pdfview.js?v=0.67.0"></script>
-<script src="lpmove.js?v=0.67.0"></script>
-<script src="app.js?v=0.67.0"></script>
-<script src="mypos.js?v=0.67.0"></script>
-<script src="photo.js?v=0.67.0"></script>
-<script src="offline.js?v=0.67.0"></script>
-<script src="zfiles-ui.js?v=0.67.0"></script>
+<script src="vendor/leaflet.js?v=0.68.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.68.0"></script>
+<script src="vendor/mgrs.min.js?v=0.68.0"></script>
+<script src="geo.js?v=0.68.0"></script>
+<script src="undo.js?v=0.68.0"></script>
+<script src="clubs.js?v=0.68.0"></script>
+<script src="wmm.js?v=0.68.0"></script>
+<script src="calc.js?v=0.68.0"></script>
+<script src="canopy.js?v=0.68.0"></script>
+<script src="pass.js?v=0.68.0"></script>
+<script src="zpn.js?v=0.68.0"></script>
+<script src="terrain.js?v=0.68.0"></script>
+<script src="grib.js?v=0.68.0"></script>
+<script src="tiles.js?v=0.68.0"></script>
+<script src="supaip.js?v=0.68.0"></script>
+<script src="zfiles.js?v=0.68.0"></script>
+<script src="windpick.js?v=0.68.0"></script>
+<script src="pdfview.js?v=0.68.0"></script>
+<script src="lpmove.js?v=0.68.0"></script>
+<script src="fonds.js?v=0.68.0"></script>
+<script src="app.js?v=0.68.0"></script>
+<script src="mypos.js?v=0.68.0"></script>
+<script src="offline.js?v=0.68.0"></script>
+<script src="zfiles-ui.js?v=0.68.0"></script>
 </body>
 </html>
