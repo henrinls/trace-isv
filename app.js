@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.12';
+const VERSION = '0.66.13';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2650,8 +2650,15 @@ function drawCut() {
   const G = cutGeom(), { X, Y, W, H, pad } = G;
   g.font = '10px -apple-system,system-ui,sans-serif'; g.fillStyle = '#999'; g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
   const sy = niceStep(G.hi - G.lo, 4); for (let v = Math.ceil(G.lo / sy) * sy; v <= G.hi; v += sy) { const y = Y(v); g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke(); g.textAlign = 'right'; g.fillText(fmtInt(Math.round(v) || 0) + ' m', pad.l - 4, y + 3); }
-  const spanKm = (c.v1 - c.v0) / 1000, sx = niceStep(spanKm, 5), dec = sx < 0.1 ? 2 : sx < 1 ? 1 : 0; g.textAlign = 'center';
-  for (let v = Math.ceil(c.v0 / 1000 / sx) * sx; v <= c.v1 / 1000 + 1e-9; v += sx) g.fillText(v.toFixed(dec).replace('.', ',') + ' km', X(v * 1000), H - 6);
+  /* v0.66.13 (Henri, coupe de 70 m sur iPhone : « 0,07 km » coupé à droite, étiquettes collées) : le pas grandit (1, 2, 5…) jusqu'à ce que les étiquettes tiennent
+     côte à côte ; une étiquette qui déborderait d'un bord est calée sur ce bord */
+  const spanKm = (c.v1 - c.v0) / 1000, lab = (v, d) => v.toFixed(d).replace('.', ',') + ' km', decOf = x => x < 0.1 ? 2 : x < 1 ? 1 : 0, nextNice = x => { const e = Math.pow(10, Math.floor(Math.log10(x) + 1e-9)), m = Math.round(x / e); return (m < 2 ? 2 : m < 5 ? 5 : 10) * e; };
+  let sx = niceStep(spanKm, 5);
+  for (let k = 0; k < 8; k++) { const n = Math.floor(spanKm / sx + 1e-9) + 1, w = g.measureText(lab(c.v1 / 1000, decOf(sx))).width + 12; if (n * w <= W - pad.l - pad.r + w / 2) break; sx = nextNice(sx); }
+  const dec = decOf(sx);
+  for (let v = Math.ceil(c.v0 / 1000 / sx) * sx; v <= c.v1 / 1000 + 1e-9; v += sx) { const t = lab(v, dec), x = X(v * 1000), hw = g.measureText(t).width / 2;
+    g.textAlign = x + hw > W - 2 ? 'right' : x - hw < 2 ? 'left' : 'center'; g.fillText(t, g.textAlign === 'right' ? W - 2 : g.textAlign === 'left' ? 2 : x, H - 6); }
+  g.textAlign = 'center';
   g.save(); g.beginPath(); g.rect(pad.l, 0, W - pad.l - pad.r, H - pad.b + 2); g.clip();
   /* terrain */
   g.beginPath(); g.moveTo(X(c.pts[0].d), Y(G.lo)); c.pts.forEach(q => g.lineTo(X(q.d), Y(q.z - c.e0))); g.lineTo(X(c.pts[c.pts.length - 1].d), Y(G.lo)); g.closePath();
