@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.11';
+const VERSION = '0.66.12';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2047,7 +2047,11 @@ function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden
 function placeMeasBox() { const b = $('measureBox'); if (!b || b.classList.contains('hidden')) return;
   const vis = e => e && !e.classList.contains('hidden') && !e.classList.contains('off') && e.offsetHeight;
   const tops = [$('stepBar'), $('sumWarn')].filter(vis).map(e => e.getBoundingClientRect().top);
-  b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : ''; }
+  b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : '';
+  /* v0.66.12 (Henri) : alignée sur le bord droit des boutons de gauche, comme le bandeau jaune (elle mordait sur le 📏) */
+  const q = [...document.querySelectorAll('#quick button')].map(r => r.getBoundingClientRect()).filter(r => r.height);
+  if (q.length) { const l = Math.round(Math.max(...q.map(r => r.right)) + 8); b.style.left = l + 'px'; b.style.transform = 'none'; b.style.maxWidth = (innerWidth - l - 12) + 'px'; }
+  else { b.style.left = b.style.transform = b.style.maxWidth = ''; } }
 /* empilée sur le bandeau quelle que soit sa hauteur (Henri : les bandeaux jaunes n'ont pas toujours la même taille) : recalée à chaque changement de taille */
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeMeasBox()); ['stepBar', 'sumWarn'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); }
 window.addEventListener('resize', () => placeMeasBox());
