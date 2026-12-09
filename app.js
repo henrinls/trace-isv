@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.19';
+const VERSION = '0.66.20';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2545,11 +2545,15 @@ function seePoint(pt) {
   closeSheet(); map.invalidateSize({ animate: false }); fitBox(pts);
 }
 function fitBox(pts) {
-  const R0 = freeRects()[0], R = { l: R0.l, r: R0.r - 50, t: R0.t, b: R0.b }, pad = 50; /* 50 px de plus à droite : les noms des points sont écrits à droite */
+  /* v0.66.20 (Henri, capture iPhone : coupe ouverte → carte dézoomée sur toute l'Europe) : la zone libre au-dessus de la coupe ne fait
+     qu'une centaine de pixels de haut ; les marges fixes de 50 px la rendaient négative et le zoom partait au minimum. Marges
+     proportionnelles à la zone (au plus 50 px) et jamais moins de 20 px utiles. */
+  const R0 = freeRects()[0], W0 = R0.r - R0.l, H0 = R0.b - R0.t, lab = Math.min(50, W0 * 0.12), R = { l: R0.l, r: R0.r - lab, t: R0.t, b: R0.b }; /* lab : les noms des points sont écrits à droite */
+  const px = Math.min(50, (R.r - R.l) * 0.1), py = Math.min(50, H0 * 0.12);
   for (let k = 0; k < 3; k++) {
     const P = pts.map(q => map.latLngToContainerPoint(LL(q)));
     const x0 = Math.min(...P.map(q => q.x)), x1 = Math.max(...P.map(q => q.x)), y0 = Math.min(...P.map(q => q.y)), y1 = Math.max(...P.map(q => q.y));
-    const kk = Math.min((R.r - R.l - 2 * pad) / Math.max(1, x1 - x0), (R.b - R.t - 2 * pad) / Math.max(1, y1 - y0));
+    const kk = Math.min(Math.max(20, R.r - R.l - 2 * px) / Math.max(1, x1 - x0), Math.max(20, R.b - R.t - 2 * py) / Math.max(1, y1 - y0));
     const z = Math.min(17, Math.floor((map.getZoom() + Math.log2(kk)) * 20) / 20);
     map.setView(map.containerPointToLatLng([(x0 + x1) / 2, (y0 + y1) / 2]), z, { animate: false });
   }
