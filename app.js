@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.20';
+const VERSION = '0.66.21';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2738,6 +2738,15 @@ function cutHitS(clientX, clientY) {
   isv().points.forEach(S => { if (S.auto !== 'S') return; const d = cutDOf(S), h = Calc.nearestOn(sol.trace, S).h, dd = Math.hypot(G.X(d) - x, G.Y(h) - y); if (dd < bd) { bd = dd; best = { S, d }; } });
   return best;
 }
+/* v0.66.21 (Henri) : toucher un point d'alerte (-MINI) sur la coupe = même fenêtre que sur la carte (Reculer / Avancer d'un point).
+   Point ou son nom (au-dessus) ; seulement un appui bref sans glisser, sinon c'est le curseur. */
+function cutHitMini(clientX, clientY) {
+  const c = cutData; if (!c || c.mode !== 'trace' || !sol || !sol.ok || !c.line) return null;
+  const r = $('cutCv').getBoundingClientRect(), G = cutGeom(), x = clientX - r.left, y = clientY - r.top, MI = traceMini(); let best = null, bd = 26, dv = 0;
+  c.line.forEach((v, i) => { if (i) dv += c.seg[i - 1]; if (MI[i] == null || dv < c.v0 - 1 || dv > c.v1 + 1) return; const X = G.X(dv), Y = G.Y(v.h);
+    const dd = Math.abs(x - X) < 70 && y > Y - 24 && y < Y + 4 ? Math.min(Math.hypot(X - x, Y - y), 12) : Math.hypot(X - x, Y - y); if (dd < bd) { bd = dd; best = i; } });
+  return best;
+}
 function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $('cutCv').getBoundingClientRect(), G = cutGeom(), d = G.D(clientX - r.left);
   let bi = 0; c.pts.forEach((q, i) => { if (Math.abs(q.d - d) < Math.abs(c.pts[bi].d - d)) bi = i; }); return bi; }
 (function () {
@@ -2759,7 +2768,7 @@ function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $
     if (!cutData) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
     if (ptr.size === 2) { const [p1, p2] = [...ptr.values()]; pinchStart(p1.x, p2.x); return; }
     const hit = cutHitS(e.clientX, e.clientY); if (hit) { cutData.dragS = hit; down = null; cutData.lock = false; cutData.cur = cutNear(hit.d); drawCut(); cutText(cutData.cur); return; }
-    down = { x: e.clientX, y: e.clientY, t: Date.now() }; cutData.lock = false; const i = cutIndex(e.clientX); if (i != null) { cutData.cur = i; drawCut(); cutText(i); }
+    const mi = cutHitMini(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, t: Date.now(), mi }; cutData.lock = false; const i = cutIndex(e.clientX); if (i != null) { cutData.cur = i; drawCut(); cutText(i); }
   });
   cv.addEventListener('pointermove', e => {
     if (!cutData) return; if (ptr.has(e.pointerId)) ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2774,6 +2783,7 @@ function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $
       cutData.lock = true; drawCut(); cutText(cutData.cur); return; }
     if (pinch) { if (ptr.size < 2) pinch = null; down = null; return; }
     const d0 = down; down = null; if (!d0 || !cutData) return;
+    if (d0.mi != null && Math.hypot(e.clientX - d0.x, e.clientY - d0.y) < 10 && Date.now() - d0.t < 700) { cutData.lock = true; drawCut(); miniBack(d0.mi).then(() => { if (cutData) drawCut(); }); return; }
     cutData.lock = true; drawCut(); /* doigt levé (ou clic) : le curseur reste là, avec la punaise pour aller sur la carte */
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
