@@ -448,3 +448,17 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #zxBar .seg{display:flex;min-width:0}#zxBar .seg button{flex:1;min-width:0;padding:5px 2px;font-size:13px;min-height:34px;background:#111;color:#ccc;border:1px solid #444}#zxBar .seg button:first-child{border-radius:7px 0 0 7px}#zxBar .seg button:last-child{border-radius:0 7px 7px 0;border-left:0}#zxBar .seg button.on{background:#ffd400;color:#111;border-color:#ffd400;font-weight:700}
 #zxBar .zb{display:flex;justify-content:space-between;gap:8px;margin-top:8px}#zxBar .zb button{padding:5px 12px;font-size:13px;font-weight:700;border-radius:7px}#zxBar .zb .ok{background:#1f7a2e;color:#fff;border-color:#1f7a2e}
 .zxrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.zxrow button{flex:none;padding:4px 12px;font-size:13px}.zxrow button.hidden{display:none}.zxst{margin:0 0 6px 32px;font-size:12px;color:#aaa;min-height:0}.zxst:empty{display:none}.zxst.warn{color:#ff9a3c}
+/* v0.67.0 : fonds de carte (liste, 2e fond, curseur de mélange sur la carte) */
+.bglist{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.bglist button{text-align:left;padding:9px 10px;font-size:14px;display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis}
+.bglist button.on{background:#1f6fb2;border-color:#1f6fb2;color:#fff}
+.bglist button.on2{background:#2c2c2c;border-color:#ffd400;color:#fff;box-shadow:inset 0 0 0 1px #ffd400}
+.bglist button.bgimp{color:#aaa;font-size:13px}
+.bglist .bgn{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#111;font-weight:800;font-size:12px}
+.bglist button.on2 .bgn{background:#ffd400}
+#bgMixBtn.on{background:#ffd400;border-color:#ffd400;color:#111;font-weight:700}
+#bgMix{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;column-gap:8px;row-gap:2px;align-items:center;background:rgba(10,10,10,.88);border:2px solid #ffd400;color:#fff;padding:4px 10px 2px;border-radius:12px;z-index:990;font-size:12px;font-weight:700;box-sizing:border-box;width:min(92vw,420px)}
+#bgMix.hidden{display:none}
+#bgMix span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bgMix #bgMixA{grid-row:1;grid-column:1}#bgMix #bgMixB{grid-row:1;grid-column:2;text-align:right;color:#ffd400}
+#bgMix input{grid-row:2;grid-column:1 / span 2;width:100%;margin:0;height:26px;accent-color:#ffd400}

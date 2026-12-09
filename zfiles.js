@@ -24,7 +24,7 @@
   const once = {}; /* autorisation ponctuelle (recherche de lieu demandée par un bouton, hors-ligne d'une autre zone) */
   function netOk(cat) { if (root.ISV_STANDALONE) return false; if (once[cat]) return true; return !!(current.net && current.net[cat]); }
   function netCat(url) { const h = url.hostname, p = url.pathname;
-    if (h === 'server.arcgisonline.com' || h === 'data.geopf.fr') return 'bg'; if (h === 's3.amazonaws.com') return 'alt';
+    if (h === 'server.arcgisonline.com' || h === 'data.geopf.fr' || /(^|\.)tile\.opentopomap\.org$/.test(h)) return 'bg'; /* v0.67.0 : + OpenTopoMap */ if (h === 's3.amazonaws.com') return 'alt';
     if (h === 'api.open-meteo.com') return /\/elevation/.test(p) ? 'alt' : 'wx'; if (h === 'overpass-api.de') return 'pw'; if (h === 'nominatim.openstreetmap.org') return 'search'; return 'autre'; }
   async function withNet(cats, fn) { cats.forEach(c => { once[c] = (once[c] || 0) + 1; }); try { return await fn(); } finally { cats.forEach(c => { once[c]--; }); } }
 
@@ -88,14 +88,19 @@
     DB.get('tiles', tileKey(this.options.fid, c.z, c.x, c.y)).then(buf => { if (!buf) return done(null, img); const url = URL.createObjectURL(new Blob([buf], { type: new Uint8Array(buf, 0, 1)[0] === 0x89 ? 'image/png' : 'image/jpeg' }));
       img.onload = () => { URL.revokeObjectURL(url); done(null, img); }; img.onerror = () => { URL.revokeObjectURL(url); done(null, img); }; img.src = url; }).catch(() => done(null, img)); return img; } });
   const bgFiles = () => files().filter(f => f.type === 'bg' && f.zMax != null && (f.state === 'ok' || f.state === 'part')).sort((a, b) => b.res - a.res); /* du moins précis au plus précis : le plus précis dessiné dessus */
-  function syncLayers() { const W = bgFiles(), sig = (current.id || 'tmp') + '|' + W.map(f => f.id + ':' + f.zMin + '-' + f.zMax + ':' + f.state).join(','); if (MEM.laySig === sig) return; MEM.laySig = sig;
-    MEM.layers.forEach(l => map.removeLayer(l)); MEM.layers.clear();
-    W.forEach((f, k) => { const b = f.bounds, l = new IdbLayer({ fid: f.id, minNativeZoom: f.zMin, maxNativeZoom: f.zMax, minZoom: Math.max(0, f.zMin - 5), maxZoom: 22, bounds: L.latLngBounds([b.s, b.w], [b.n, b.e]), zIndex: 5 + k, keepBuffer: 1 }); l.addTo(map); MEM.layers.set(f.id, l); }); }
-  const refreshLayer = id => { const l = MEM.layers.get(id); if (l) l.redraw(); };
+  /* v0.67.0 : les couches des fonds importés sont créées par le choix du fond (app.js, applyBg) : toutes (Automatique, le plus précis
+     dessus) ou une seule, dans le plan voulu (1er ou 2e fond) ; MEM.layers garde, par fichier, ses couches affichées (pour les redessiner) */
+  const layerSig = () => (current.id || 'tmp') + '|' + bgFiles().map(f => f.id + ':' + f.zMin + '-' + f.zMax + ':' + f.state).join(',');
+  function makeLayers(id, pane) { const W = bgFiles().filter(f => !id || f.id === id);
+    return W.map((f, k) => { const b = f.bounds, l = new IdbLayer({ fid: f.id, minNativeZoom: f.zMin, maxNativeZoom: f.zMax, minZoom: Math.max(0, f.zMin - 5), maxZoom: 22, bounds: L.latLngBounds([b.s, b.w], [b.n, b.e]), zIndex: 5 + k, keepBuffer: 1, pane });
+      l.addTo(map); if (!MEM.layers.has(f.id)) MEM.layers.set(f.id, new Set()); MEM.layers.get(f.id).add(l); return l; }); }
+  function forgetLayers(arr) { MEM.layers.forEach((set, id) => { arr.forEach(l => set.delete(l)); if (!set.size) MEM.layers.delete(id); }); }
+  function syncLayers() { if (MEM.laySig === layerSig()) return; MEM.laySig = layerSig(); if (typeof applyBg === 'function') applyBg(true); }
+  const refreshLayer = id => { const set = MEM.layers.get(id); if (set) set.forEach(l => l.redraw()); };
   const hasBg = () => bgFiles().some(f => f.state === 'ok');
   /* PDF : tuiles importées dessinées par-dessus le fond, dans le repère « pixels monde au zoom Z0 » du canevas g */
-  async function drawPdf(g, Z0, z, X0, X1, Y0, Y1) { /* X0…Y1 : étendue de la page en pixels monde au zoom Z0 */
-    for (const f of bgFiles()) { if (f.state !== 'ok') continue; const zl = Math.max(f.zMin, Math.min(f.zMax, z)), fl = 2 ** (Z0 - zl), sz = 256 * fl, B = f.bounds, n = 2 ** zl;
+  async function drawPdf(g, Z0, z, X0, X1, Y0, Y1, only) { /* X0…Y1 : étendue de la page en pixels monde au zoom Z0 ; only (v0.67.0) : un seul fichier */
+    for (const f of bgFiles()) { if (f.state !== 'ok' || (only && f.id !== only)) continue; const zl = Math.max(f.zMin, Math.min(f.zMax, z)), fl = 2 ** (Z0 - zl), sz = 256 * fl, B = f.bounds, n = 2 ** zl;
       const bx0 = Math.floor(Tiler.lngX(B.w, zl)), bx1 = Math.floor(Tiler.lngX(B.e, zl)), by0 = Math.floor(Tiler.latY(B.n, zl)), by1 = Math.floor(Tiler.latY(B.s, zl));
       const tx0 = Math.max(bx0, Math.floor(X0 / sz)), tx1 = Math.min(bx1, Math.floor(X1 / sz)), ty0 = Math.max(by0, Math.floor(Y0 / sz)), ty1 = Math.min(by1, Math.floor(Y1 / sz)); if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 4000) continue;
       for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { if (tx < 0 || ty < 0 || tx >= n || ty >= n) continue; try { const buf = await DB.get('tiles', tileKey(f.id, zl, tx, ty)); if (!buf) continue; const img = await createImageBitmap(new Blob([buf])); g.drawImage(img, tx * sz, ty * sz, sz + 0.5 * fl, sz + 0.5 * fl); if (img.close) img.close(); } catch (e) {} } } }
@@ -113,6 +118,6 @@
   const usedElse = (id, z) => { try { return zones.some(q => q.id !== z.id && (q.files || []).some(f => f.id === id)); } catch (e) { return false; } };
   async function dropZone(z) { for (const f of (z.files || [])) if (!usedElse(f.id, z)) await dropData(f); for (const r of (z.zrt || [])) await dropLayerData(r); }
 
-  root.ZF = { DB, sinkFor, tileKey, netOk, netCat, withNet, NET_ALL, NET_NONE, MEM, files, ofType, load, dataChanged, elev, elevSync, hasAlt, hasWx, hasBg, wxRec, wxField, wxHours, wxInterp, wxCovers, wxCoverWarn, gribs, syncLayers, refreshLayer, bgFiles, drawPdf,
+  root.ZF = { DB, sinkFor, tileKey, netOk, netCat, withNet, NET_ALL, NET_NONE, MEM, files, ofType, load, dataChanged, elev, elevSync, hasAlt, hasWx, hasBg, wxRec, wxField, wxHours, wxInterp, wxCovers, wxCoverWarn, gribs, syncLayers, refreshLayer, bgFiles, drawPdf, makeLayers, forgetLayers, layerSig,
     supWarn, supPeriod, frDate, removeFile, dropZone, dropLayerData, dropData, verifying: false, ui: null, render() { if (this.ui) this.ui.render(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

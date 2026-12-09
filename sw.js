@@ -1,5 +1,5 @@
 // Service worker : appli disponible hors-ligne + images satellite en cache.
-const APP_CACHE = 'isv-app-v0.66.24';
+const APP_CACHE = 'isv-app-v0.67.0';
 const TILE_CACHE = 'isv-tiles-v1';
 const APP_FILES = ['./', 'index.html', 'style.css', 'geo.js', 'undo.js', 'clubs.js', 'wmm.js', 'calc.js', 'canopy.js', 'pass.js', 'zpn.js', 'lpmove.js', 'app.js', 'mypos.js', 'photo.js', 'offline.js', 'terrain.js', 'grib.js', 'tiles.js', 'supaip.js', 'zfiles.js', 'zfiles-ui.js', 'windpick.js', 'pdfview.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet-rotate.js', 'vendor/leaflet.css', 'vendor/mgrs.min.js', 'vendor/jspdf.umd.min.js',
@@ -20,7 +20,7 @@ const offFlag = async () => { if (OFFLINE === null) { const r = await caches.mat
 self.addEventListener('message', e => { if (e.data && 'offline' in e.data) { OFFLINE = !!e.data.offline; caches.open('isv-flags').then(c => c.put('/__isv_offline__', new Response(OFFLINE ? '1' : '0'))); } });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (url.hostname === 'server.arcgisonline.com' || url.hostname === 'data.geopf.fr' || (url.hostname === 's3.amazonaws.com' && url.pathname.startsWith('/elevation-tiles-prod/'))) {
+  if (url.hostname === 'server.arcgisonline.com' || url.hostname === 'data.geopf.fr' || /(^|\.)tile\.opentopomap\.org$/.test(url.hostname) || (url.hostname === 's3.amazonaws.com' && url.pathname.startsWith('/elevation-tiles-prod/'))) {
     // (v0.5.7 : tuiles d'altitude du point haut gardées aussi, pour pouvoir recalculer sans réseau)
     // Images satellite : cache d'abord, sinon réseau (et mise en cache)
     e.respondWith(caches.open(TILE_CACHE).then(async c => {

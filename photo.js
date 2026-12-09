@@ -14,9 +14,8 @@ const Photo = (() => {
   const putBlob = (id, b) => tx('readwrite', s => s.put(b, id));
   const delBlob = id => tx('readwrite', s => s.delete(id));
 
-  // Pane dans le plan qui tourne avec la carte, entre les photos satellite et le tracé
-  const pane = map.createPane('photoPane', map.getPane('rotatePane') || undefined);
-  pane.style.zIndex = 300; pane.style.pointerEvents = 'none';
+  /* v0.67.0 : la carte géoréférencée est un fond de carte comme les autres : posée dans le plan du 1er ou du 2e fond (app.js, bgRole) */
+  const paneFor = () => { const r = typeof bgRole === 'function' ? bgRole('photo') : null; return r ? map.getPane(r) : null; };
 
   // Calage : (u, v) pixels de la photo → lat/lng, à partir de 2 points (similitude : échelle + rotation)
   function project(ph) {
@@ -34,16 +33,16 @@ const Photo = (() => {
     const [a, b, c] = corners(ph).map(ll => map.latLngToLayerPoint([ll.lat, ll.lng]));
     img.style.width = ph.w + 'px'; img.style.height = ph.h + 'px';
     img.style.transform = `matrix(${(b.x - a.x) / ph.w},${(b.y - a.y) / ph.w},${(c.x - a.x) / ph.h},${(c.y - a.y) / ph.h},${a.x},${a.y})`;
-    img.style.opacity = ph.opacity == null ? 0.85 : ph.opacity;
+    img.style.opacity = '1'; /* v0.67.0 : la transparence est celle du mélange des fonds */
   }
   map.on('zoomstart', () => { if (img) img.style.visibility = 'hidden'; });
   map.on('zoomend viewreset rotate moveend resize', () => { if (img) { position(); img.style.visibility = ''; } });
 
   // Appelé à chaque dessin : affiche la photo de la zone ouverte
   async function sync() {
-    const ph = current.photo, want = current.id && ready(ph) && ph.show !== false ? current.id : null;
+    const ph = current.photo, pn = paneFor(), want = current.id && ready(ph) && pn ? current.id : null;
     const key = want && (want + ':' + (ph.ver || 0));
-    if (key === shownKey) { position(); syncUi(); return; }
+    if (key === shownKey) { if (img && pn && img.parentNode !== pn) pn.appendChild(img); position(); syncUi(); return; }
     shownKey = key; shownId = want;
     if (img) { URL.revokeObjectURL(img.src); img.remove(); img = null; }
     bitmap = null; syncUi();
@@ -51,16 +50,13 @@ const Photo = (() => {
     const blob = await getBlob(want).catch(() => null);
     if (!blob || shownKey !== key) return;
     img = document.createElement('img'); img.className = 'photoLayer'; img.src = URL.createObjectURL(blob);
-    pane.appendChild(img); position();
+    (paneFor() || map.getPane('bgA')).appendChild(img); position();
   }
   function syncUi() {
     const ph = current.photo, has = !!(current.id && ready(ph));
     $('photoCtl').classList.toggle('hidden', !has);
     $('btnPhoto').textContent = has ? '📷 Remplacer la photo' : '📷 Importer une photo';
-    /* 21 nov. 2026 : la photo calée est le 3e choix du fond de carte (Satellite / IGN / Photo calée), à la place du bouton « Photo affichée » */
-    const on = has && ph.show !== false; if ($('photoWarn')) $('photoWarn').classList.toggle('hidden', has);
-    if ($('bmPhoto')) { $('bmPhoto').classList.toggle('on', on); try { $('bmEsri').classList.toggle('on', !on && basemap === 'esri'); $('bmIgn').classList.toggle('on', !on && basemap === 'ign'); } catch (e) {} }
-    if (has) { $('photoOpacity').value = Math.round((ph.opacity == null ? 0.85 : ph.opacity) * 100); }
+    if ($('photoWarn')) $('photoWarn').classList.toggle('hidden', has); /* v0.67.0 : choisie dans la liste des fonds de carte, transparence = mélange des fonds */
   }
 
   // ---- Import + calage en 4 appuis : photo P1 → carte P1 → photo P2 → carte P2 ----
@@ -112,9 +108,9 @@ const Photo = (() => {
     const old = current.photo || {};
     current.photo = { w: cal.w, h: cal.h, u1: P.i1.u, v1: P.i1.v, ll1: P.m1, u2: P.i2.u, v2: P.i2.v, ll2: P.m2,
       opacity: old.opacity == null ? 0.85 : old.opacity, show: true, ver: (old.ver || 0) + 1 };
-    cancelCal(true); persist(); redraw();
+    cancelCal(true); persist(); if (typeof bgChoose === 'function') bgChoose('photo'); redraw();
     const c = corners(current.photo); map.fitBounds(L.latLngBounds(c.map(ll => [ll.lat, ll.lng])), { padding: [20, 20] });
-    toast('Carte calée. Vérifie la superposition (transparence dans l\'onglet Zones) ; sinon « Recaler ».');
+    toast('Carte calée. Pour la comparer à un autre fond : ☰ Zones › Fond de carte › « Superposer en transparence » ; sinon « Recaler ».');
   }
   function cancelCal(keep) {
     $('calBox').classList.add('hidden'); setBanner(null);
@@ -130,17 +126,17 @@ const Photo = (() => {
   async function removePhoto() {
     if (!current.id || !current.photo) return;
     if (!(await ask('Supprimer la photo aérienne de cette zone ?'))) return;
-    await delBlob(current.id).catch(() => {}); current.photo = null; persist(); redraw(); sync();
+    await delBlob(current.id).catch(() => {}); current.photo = null; persist(); redraw(); if (typeof applyBg === 'function') applyBg(); else sync();
   }
   async function clearAll() { try { const d = await idb(); d.close(); } catch (e) {} db = null; try { indexedDB.deleteDatabase(DB); } catch (e) {} }
 
-  // ---- PDF : la photo est dessinée sous le tracé, avec sa transparence ----
+  // ---- PDF : la photo est dessinée sous le tracé (v0.67.0 : opaque ; le mélange des fonds règle sa transparence) ----
   async function drawPdf(g, toC) {
-    const ph = current.photo; if (!current.id || !ready(ph) || ph.show === false) return;
+    const ph = current.photo; if (!current.id || !ready(ph)) return;
     const blob = await getBlob(current.id).catch(() => null); if (!blob) return;
     const bm = await createImageBitmap(blob);
     const [a, b, c] = corners(ph).map(toC);
-    g.save(); g.globalAlpha = ph.opacity == null ? 0.85 : ph.opacity;
+    g.save();
     g.transform((b.x - a.x) / ph.w, (b.y - a.y) / ph.w, (c.x - a.x) / ph.h, (c.y - a.y) / ph.h, a.x, a.y);
     g.drawImage(bm, 0, 0); g.restore();
   }
@@ -148,13 +144,7 @@ const Photo = (() => {
   // ---- Boutons de l'onglet Zones ----
   $('btnPhoto').addEventListener('click', () => { $('photoFile').value = ''; $('photoFile').click(); });
   $('photoFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) importFile(f); });
-  if ($('bmPhoto')) $('bmPhoto').addEventListener('click', () => {
-    const ph = current.photo;
-    if (current.id && ready(ph)) { if (ph.show === false) { ph.show = true; persist(); } sync(); toast('Fond : carte géoréférencée'); }
-    else { $('photoFile').value = ''; $('photoFile').click(); }
-  });
-  function hide() { const ph = current.photo; if (ph && ph.show !== false) { ph.show = false; persist(); } sync(); }
-  $('photoOpacity').addEventListener('input', e => { if (!current.photo) return; current.photo.opacity = (+e.target.value) / 100; position(); persist(); });
+  function hide() { sync(); } /* v0.67.0 : plus de « photo affichée / masquée » : c'est le choix du fond de carte */
   $('photoRecal').addEventListener('click', recal);
   $('photoDel').addEventListener('click', removePhoto);
   $('calImg').addEventListener('click', onImgTap);

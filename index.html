@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.66.24">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.67.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.66.24">
+<link rel="stylesheet" href="style.css?v=0.67.0">
 </head>
 <body>
 <div id="map"></div>
@@ -91,6 +91,7 @@
 </div>
 
 <div id="measureBox" class="hidden"></div>
+<div id="bgMix" class="hidden"><span id="bgMixA"></span><input type="range" id="bgMixR" min="0" max="100" step="1" aria-label="Part du 2e fond"><span id="bgMixB"></span></div>
 
 <section id="sheet" class="hidden">
   <div class="grab" id="grab"><span></span></div>
@@ -122,17 +123,13 @@
     <p class="hint">Sélectionne d'un coup tous les fichiers de la zone dans l'app Fichiers : l'appli les trie d'après leur contenu. Fond de carte : GeoTIFF (découpé sur le téléphone, écran gardé allumé en noir) ou MBTiles (prêt à l'emploi). Altitudes : .dem (USGS) ou DTED. Météo : GRIB2. ZRT : KML, KMZ, GPX, GeoJSON, ou le PDF d'un SUP AIP (zones à vérifier sur la carte avant d'être gardées). Les .zip sont ouverts. Plusieurs fichiers d'un même type se superposent : là où ils se recouvrent, le plus précis l'emporte (à précision égale pour la météo, le run le plus récent). Tu peux en recharger d'autres à tout moment. Sans case « Internet » cochée, l'appli ne va rien chercher sur Internet pour cette zone ; cochée, Internet ne fait que compléter ce que les fichiers ne couvrent pas.</p>
 
     <h3>Fond de carte</h3>
-    <div class="row seg segbm">
-      <button id="bmEsri">🛰 Satellite</button>
-      <button id="bmIgn">✈︎ IGN France</button>
-      <button id="bmPhoto">🗺 Carte géoréf.</button>
-    </div>
-    <p class="hint">Satellite et IGN viennent d'Internet : proposés seulement si la zone l'autorise (case « Internet » du fond de carte, ci-dessus). IGN : photos aériennes officielles, souvent plus nettes et plus récentes, mais seulement en France. Les fonds chargés par fichier (GeoTIFF, MBTiles) s'affichent toujours, par-dessus. Carte géoréférencée : une simple image (photo, carte scannée) calée à la main sur la carte. Le hors-ligne et le PDF utilisent ce qui est affiché.</p>
+    <div id="bgList" class="bglist"></div>
+    <div class="row"><button id="bgMixBtn" class="wide">Superposer en transparence</button></div>
+    <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun (il reste affiché tant que les deux sont superposés ; retouche le bouton pour revenir au 1er fond). Automatique : tous les fonds importés de la zone, le plus précis dessus. Satellite, photos IGN et carte topo viennent d'Internet : proposés seulement si la zone l'autorise (case « Internet » du fond de carte, ci-dessus) ; carte topo = Plan IGN en France, OpenTopoMap ailleurs (pas téléchargeable pour le hors-ligne). Autour d'un fond qui ne couvre pas tout : le fond Internet choisi dans Param si la zone l'autorise, sinon gris. Le choix est gardé pour chaque zone ; le PDF reprend ce qui est affiché.</p>
     <p class="hint warnline" id="photoWarn">⚠️ Carte géoréférencée à partir d'une photo : uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol). Une photo oblique ne peut pas se caler sur la carte.</p>
     <input type="file" id="photoFile" accept="image/*" class="hidden">
     <div id="photoCtl" class="hidden">
       <div class="row grid2"><button id="photoRecal" class="wide">🎯 Recaler</button><button id="btnPhoto" class="wide">📷 Remplacer la photo</button></div>
-      <div class="row"><label>Transparence de la photo</label><input type="range" id="photoOpacity" min="10" max="100" step="5"></div>
       <div class="row"><button id="photoDel" class="wide danger">🗑 Supprimer la photo</button></div>
     </div>
     <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. La photo reste sur ce téléphone (pas dans l'export).</p>
@@ -303,6 +300,7 @@
       <div><label>Hors-ligne d'une zone : rayon autour de la ZMT (km)</label><input id="p_offKm" inputmode="numeric"></div><div></div>
     </div>
     <div class="grid2">
+      <div><label>Fond Internet autour d'un fond qui ne couvre pas tout</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select></div>
       <div><label>Fond de carte importé : qualité des images (%)</label><input id="p_tileQ" inputmode="numeric"></div>
       <div><label>Fond de carte importé : nombre maximal d'images</label><input id="p_tileMax" inputmode="numeric"></div>
       <div><label>Affichage : couches ZRT au-delà desquelles un seul bouton les regroupe</label><input id="p_zrtBtnMax" inputmode="numeric"></div>
@@ -493,29 +491,29 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.66.24"></script>
-<script src="vendor/leaflet-rotate.js?v=0.66.24"></script>
-<script src="vendor/mgrs.min.js?v=0.66.24"></script>
-<script src="geo.js?v=0.66.24"></script>
-<script src="undo.js?v=0.66.24"></script>
-<script src="clubs.js?v=0.66.24"></script>
-<script src="wmm.js?v=0.66.24"></script>
-<script src="calc.js?v=0.66.24"></script>
-<script src="canopy.js?v=0.66.24"></script>
-<script src="pass.js?v=0.66.24"></script>
-<script src="zpn.js?v=0.66.24"></script>
-<script src="terrain.js?v=0.66.24"></script>
-<script src="grib.js?v=0.66.24"></script>
-<script src="tiles.js?v=0.66.24"></script>
-<script src="supaip.js?v=0.66.24"></script>
-<script src="zfiles.js?v=0.66.24"></script>
-<script src="windpick.js?v=0.66.24"></script>
-<script src="pdfview.js?v=0.66.24"></script>
-<script src="lpmove.js?v=0.66.24"></script>
-<script src="app.js?v=0.66.24"></script>
-<script src="mypos.js?v=0.66.24"></script>
-<script src="photo.js?v=0.66.24"></script>
-<script src="offline.js?v=0.66.24"></script>
-<script src="zfiles-ui.js?v=0.66.24"></script>
+<script src="vendor/leaflet.js?v=0.67.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.67.0"></script>
+<script src="vendor/mgrs.min.js?v=0.67.0"></script>
+<script src="geo.js?v=0.67.0"></script>
+<script src="undo.js?v=0.67.0"></script>
+<script src="clubs.js?v=0.67.0"></script>
+<script src="wmm.js?v=0.67.0"></script>
+<script src="calc.js?v=0.67.0"></script>
+<script src="canopy.js?v=0.67.0"></script>
+<script src="pass.js?v=0.67.0"></script>
+<script src="zpn.js?v=0.67.0"></script>
+<script src="terrain.js?v=0.67.0"></script>
+<script src="grib.js?v=0.67.0"></script>
+<script src="tiles.js?v=0.67.0"></script>
+<script src="supaip.js?v=0.67.0"></script>
+<script src="zfiles.js?v=0.67.0"></script>
+<script src="windpick.js?v=0.67.0"></script>
+<script src="pdfview.js?v=0.67.0"></script>
+<script src="lpmove.js?v=0.67.0"></script>
+<script src="app.js?v=0.67.0"></script>
+<script src="mypos.js?v=0.67.0"></script>
+<script src="photo.js?v=0.67.0"></script>
+<script src="offline.js?v=0.67.0"></script>
+<script src="zfiles-ui.js?v=0.67.0"></script>
 </body>
 </html>

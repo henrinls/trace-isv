@@ -148,7 +148,7 @@
 
   // ---------- Remplissage (appelé par fillInputs) et premier lancement de la version autonome ----------
   window.offlineFill = () => { pwData(); pwFill(); archSync(); insSync();
-    $('saRow').classList.toggle('hidden', SA); { const nb = !ZF.netOk('bg'); $('bmEsri').classList.toggle('hidden', nb); $('bmIgn').classList.toggle('hidden', nb); } $('saHint').classList.toggle('hidden', SA);
+    $('saRow').classList.toggle('hidden', SA); /* v0.67.0 : les fonds Internet sont simplement absents de la liste des fonds (app.js, bgSources) */ $('saHint').classList.toggle('hidden', SA);
     $('saNote').innerHTML = SA ? `<b>Version autonome v${esc(window.ISV_STANDALONE.v || VERSION)}</b> (fichier HTML créé le ${esc(String(window.ISV_STANDALONE.built || '').slice(0, 10))}) : jamais d'Internet ; tout se fait par fichiers importés.` : ''; };
   async function firstRun() { if (!SA || store.get('isv.saWelcome', false)) return;
     const txt = ARCH.api ? 'Version autonome de trace-isv : elle ne va jamais sur Internet. Choisis le dossier où ranger automatiquement les préparations (un fichier par ISV, réimportable).' : '⚠️ Ce navigateur ne sait pas ranger les sauvegardes dans un dossier : ouvre ce fichier avec Edge. Sinon, les sauvegardes passeront par Téléchargements (bouton « Archiver maintenant », onglet Zones).';
