@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.66.18';
+const VERSION = '0.66.19';
 const APP_ID = 'isv';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -2739,19 +2739,27 @@ function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $
 (function () {
   const cv = $('cutCv'), ptr = new Map(); let down = null, pinch = null;
   const dAt = clientX => { const r = cv.getBoundingClientRect(); return cutGeom().D(clientX - r.left); };
+  /* v0.66.19 (Henri) : deux doigts = zoomer (écarter / pincer) ET se déplacer (glisser) ; un doigt = curseur avec la punaise.
+     Écart mesuré en horizontal mais jamais sous 40 px (doigts l'un au-dessus de l'autre : avant, le zoom s'emballait).
+     Doublé par les événements touch (Safari iPhone : si les pointer events d'un 2e doigt n'arrivent pas, ou sont annulés) et
+     gesturestart bloqué (sinon Safari zoome la page). Les deux chemins partent du même état de départ : sans effet s'ils jouent tous les deux. */
+  const pinchStart = (x1, x2) => { if (!cutData) return; pinch = { dist: Math.max(40, Math.abs(x1 - x2)), mid: (x1 + x2) / 2, v0: cutData.v0, v1: cutData.v1 }; down = null; cutData.dragS = null; };
+  const pinchMove = (x1, x2) => { if (!pinch || !cutData) return; const dist = Math.max(40, Math.abs(x1 - x2)), mid = (x1 + x2) / 2, r = cv.getBoundingClientRect(), G = cutGeom(), w = G.W - G.pad.l - G.pad.r;
+    const span = (pinch.v1 - pinch.v0) * pinch.dist / dist, fr = (pinch.mid - r.left - G.pad.l) / w, dMid = pinch.v0 + fr * (pinch.v1 - pinch.v0);
+    const fr2 = (mid - r.left - G.pad.l) / w, a = dMid - fr2 * span; cutView(a, a + span); };
+  cv.addEventListener('touchstart', e => { if (e.touches.length === 2) { e.preventDefault(); if (!pinch) pinchStart(e.touches[0].clientX, e.touches[1].clientX); } }, { passive: false });
+  cv.addEventListener('touchmove', e => { if (e.touches.length >= 2) { e.preventDefault(); if (!pinch) pinchStart(e.touches[0].clientX, e.touches[1].clientX); else pinchMove(e.touches[0].clientX, e.touches[1].clientX); } else if (pinch) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('touchend', e => { if (e.touches.length < 2 && pinch) { pinch = null; down = null; ptr.clear(); } });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => cv.addEventListener(t, e => e.preventDefault()));
   cv.addEventListener('pointerdown', e => {
     if (!cutData) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-    if (ptr.size === 2) { const [p1, p2] = [...ptr.values()]; pinch = { dist: Math.abs(p1.x - p2.x) || 1, mid: (p1.x + p2.x) / 2, v0: cutData.v0, v1: cutData.v1 }; down = null; return; }
+    if (ptr.size === 2) { const [p1, p2] = [...ptr.values()]; pinchStart(p1.x, p2.x); return; }
     const hit = cutHitS(e.clientX, e.clientY); if (hit) { cutData.dragS = hit; down = null; cutData.lock = false; cutData.cur = cutNear(hit.d); drawCut(); cutText(cutData.cur); return; }
     down = { x: e.clientX, y: e.clientY, t: Date.now() }; cutData.lock = false; const i = cutIndex(e.clientX); if (i != null) { cutData.cur = i; drawCut(); cutText(i); }
   });
   cv.addEventListener('pointermove', e => {
     if (!cutData) return; if (ptr.has(e.pointerId)) ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch && ptr.size >= 2) { /* pincer : écarter = zoomer, autour du milieu des deux doigts ; glisser à deux doigts = se déplacer */
-      const [p1, p2] = [...ptr.values()], dist = Math.abs(p1.x - p2.x) || 1, mid = (p1.x + p2.x) / 2, r = cv.getBoundingClientRect(), G = cutGeom(), w = G.W - G.pad.l - G.pad.r;
-      const span = (pinch.v1 - pinch.v0) * pinch.dist / dist, fr = (pinch.mid - r.left - G.pad.l) / w, dMid = pinch.v0 + fr * (pinch.v1 - pinch.v0);
-      const fr2 = (mid - r.left - G.pad.l) / w, a = dMid - fr2 * span; cutView(a, a + span); return;
-    }
+    if (pinch && ptr.size >= 2) { const [p1, p2] = [...ptr.values()]; pinchMove(p1.x, p2.x); return; }
     if (cutData.dragS) { const d = Math.max(0, Math.min(cutData.tot, dAt(e.clientX))); cutData.dragS.d = d; cutData.cur = cutNear(d); drawCut(); cutText(cutData.cur); return; }
     if (!down && (e.pointerType !== 'mouse' || cutData.lock)) return; const i = cutIndex(e.clientX); if (i != null && i !== cutData.cur) { cutData.cur = i; drawCut(); cutText(i); }
   });
