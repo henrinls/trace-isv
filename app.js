@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.69.0';
+const VERSION = '0.70.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1420,7 +1420,7 @@ function freeRect() {
   const tops = [...document.querySelectorAll('#top button, #capInfo')].map(rel).filter(q => q.width);
   tops.forEach(q => { if (q.right > l && q.left < r) t = Math.max(t, q.bottom + m); });
   /* v0.66.18 : fenêtre de la coupe ouverte → la figure se cadre au-dessus d'elle */
-  let b = H - 22; const cb = $('cutBox'); if (cb && !cb.classList.contains('hidden') && cb.offsetHeight) b = Math.min(b, rel(cb).top - m); const bm = $('bgMix'); if (bm && !bm.classList.contains('hidden') && bm.offsetHeight && cb && !cb.classList.contains('hidden')) b = Math.min(b, rel(bm).top - m); /* v0.67.0 : curseur des fonds posé sur la coupe */
+  let b = H - 22; const cb = $('cutBox'); if (cb && !cb.classList.contains('hidden') && cb.offsetHeight) b = Math.min(b, rel(cb).top - m);
   return { l, t, r, b, tops };
 }
 // Zones libres candidates : A = sous les boutons du haut, toute la largeur ; B = tout en haut, mais à gauche des
@@ -2040,7 +2040,7 @@ function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden
    (et de l'alerte « la trace a bougé » si elle est là) ; sans bandeau, place d'origine (style.css) */
 function placeMeasBox() { const b = $('measureBox'); if (!b || b.classList.contains('hidden')) return;
   const vis = e => e && !e.classList.contains('hidden') && !e.classList.contains('off') && e.offsetHeight;
-  const tops = [$('stepBar'), $('sumWarn'), $('bgMix')].filter(vis).map(e => e.getBoundingClientRect().top); /* v0.67.0 : au-dessus du curseur de mélange des fonds */
+  const tops = [$('stepBar'), $('sumWarn')].filter(vis).map(e => e.getBoundingClientRect().top); /* v0.70.0 : le curseur des fonds est vertical à droite, au-dessus du zoom : la fenêtre ne s'empile plus sur lui (c'est lui qui monte au-dessus d'elle) */
   b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : '';
   /* v0.66.12 (Henri) : alignée sur le bord droit des boutons de gauche, comme le bandeau jaune (elle mordait sur le 📏) */
   const q = [...document.querySelectorAll('#quick button')].map(r => r.getBoundingClientRect()).filter(r => r.height);
