@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.73.2';
+const VERSION = '0.74.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1107,9 +1107,9 @@ function ptSuffix(pt) {
      v0.21.0 : plus de point P séparé, c'est le point précédent de la trace qui prend « -MINIxxxx » (traceMini) */
   if (pt.kind === 'zd') return pt.role === 'deb' ? 'DEB' : 'FIN'; /* v0.27.0 : ZD-DEB / ZD-FIN (ZD1-DEB… si plusieurs zones) */
   if (pt.auto === 'S') {
-    if (typeof pt.elev !== 'number') { if (!ptElevAsked.has(pt.id)) { ptElevAsked.add(pt.id); pointElev(pt); } return pt.val != null ? String(pt.val) : ''; }
-    if (sol && sol.ok && sol.trace.length > 1) pt.val = Math.round(Calc.nearestOn(sol.trace, pt).h + elev0() - pt.elev);
-    return pt.val != null ? String(pt.val) : '';
+    if (typeof pt.elev !== 'number') { if (!ptElevAsked.has(pt.id)) { ptElevAsked.add(pt.id); pointElev(pt); } return ''; }
+    /* v0.74.0 (Henri) : plus la hauteur de la trace au-dessus du sommet, mais ce que lirait l'Alpha au sommet (P/N comme les zones de posé) */
+    if (zmtElev() == null && typeof I.ptuElev !== 'number' && !wxRec) return ''; const d = Math.round(altiAt(pt, pt.elev - elev0())); return `${d >= 0 ? 'P' : 'N'}${Math.abs(d)}`;
   }
   return '';
 }
@@ -2945,10 +2945,8 @@ function drawCut() {
     const MI = traceMini(); { let dv = 0; c.line.forEach((v, i) => { if (i) dv += c.seg[i - 1]; if (dv < c.v0 - 1 || dv > c.v1 + 1) return;
       g.fillStyle = MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : '#ff3fb4'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.arc(X(dv), Y(v.h), MI[i] != null ? 4.5 : 3.2, 0, 7); g.fill(); g.stroke(); }); }
     /* v0.20.0 : sommets S et points de passage en blanc sur la trace, avec leur nom */
-    const cutMarks = isv().points.filter(q => q.auto === 'S').map(q => ({ q, t: pointLabel(q), below: true, warn: sStale(q) || PB.ids.has(q.id) }))
-      .concat(sol.trace.map((v, i) => MI[i] != null ? { q: v, t: String(Math.round(pha(v))) + miniTag(MI, i), below: false, warn: !!MI.stale[i] || PB.ks.has(i) } : null).filter(Boolean)); /* v0.21.0 : S sous la trace, points « -MINI » de la trace au-dessus */
+    const cutMarks = [].concat(sol.trace.map((v, i) => MI[i] != null ? { q: v, t: String(Math.round(pha(v))) + miniTag(MI, i), below: false, warn: !!MI.stale[i] || PB.ks.has(i) } : null).filter(Boolean)); /* v0.21.0 : S sous la trace, points « -MINI » de la trace au-dessus */
     cutMarks.forEach(({ q, t, below, warn }) => { const isS = q.auto === 'S'; let d = cutDOf(q), h = Calc.nearestOn(sol.trace, q).h;
-      if (c.dragS && c.dragS.S === q) { const j = cutNear(c.dragS.d); d = c.dragS.d; h = cutAt(c, d).h; warn = false; if (c.pts[j]) t = 'S-' + Math.round(h + c.e0 - c.pts[j].z); } /* v0.23.0 : sommet en cours de déplacement sur la coupe */
       if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(h);
       g.fillStyle = warn ? C_WARN : C_ZD; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 4.5, 0, 7); /* v0.28.0 : sommets en violet */ g.fill(); g.stroke();
       g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; const ty = below ? y + 17 : y - 9; g.strokeText(t, x, ty); g.fillText(t, x, ty); g.font = '10px -apple-system,system-ui,sans-serif'; });
@@ -2967,6 +2965,14 @@ function drawCut() {
       { const x = X(P.top.s * relK), y = Y(P.top.z - c.e0); g.fillStyle = C_REL; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 8, y + 5); g.lineTo(x - 8, y + 5); g.closePath(); g.fill(); g.stroke(); }
       { const x = Math.max(pad.l + 40, Math.min(W - pad.r - 40, X(P.worst.s * relK))), y = Y(cutAt(c, P.worst.s * relK).h) - 10, t = `il manque ${fmtInt(P.miss)} m`; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = C_REL; g.fillText(t, x, y); }
       g.font = '10px -apple-system,system-ui,sans-serif'; });
+    /* v0.74.0 (Henri) : sommet S = triangle violet sur le terrain, à son altitude (comme les écartés en gris), nom au-dessus ;
+       pointillé vers son point d'alerte (MI.kOf : point éventuellement fusionné). Avant : rond sur la trace. */
+    isv().points.filter(q => q.auto === 'S').forEach(q => { let d = cutDOf(q), z = cutSZ(q), t = pointLabel(q), warn = sStale(q) || PB.ids.has(q.id);
+      if (c.dragS && c.dragS.S === q) { const j = cutNear(c.dragS.d); d = c.dragS.d; warn = false; if (c.pts[j]) { z = c.pts[j].z - c.e0; const a = Math.round(altiAt(c.pts[j], z)); t = `S-${a >= 0 ? 'P' : 'N'}${Math.abs(a)}`; } }
+      if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(z), col = warn ? C_WARN : C_ZD, k = MI.kOf.get(q.id);
+      if (k != null && sol.trace[k] && !(c.dragS && c.dragS.S === q)) { const v = sol.trace[k]; g.save(); g.strokeStyle = col; g.globalAlpha = .7; g.lineWidth = 1.2; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(X(cutDOf(v)), Y(Calc.nearestOn(sol.trace, v).h)); g.lineTo(x, y - 9); g.stroke(); g.restore(); }
+      g.fillStyle = col; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 10); g.lineTo(x + 8.5, y + 5); g.lineTo(x - 8.5, y + 5); g.closePath(); g.fill(); g.stroke();
+      g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; const hw = g.measureText(t).width / 2, tx = Math.max(pad.l + hw + 2, Math.min(W - pad.r - hw - 2, x)), ty = Math.max(pad.t + 11, y - 15); g.strokeText(t, tx, ty); g.fillStyle = col; g.fillText(t, tx, ty); g.font = '10px -apple-system,system-ui,sans-serif'; });
     sumRejNow().forEach(q => { const d = cutDOf(q); if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(q.z - c.e0); /* v0.73.0 : sommets écartés, en gris */
       g.fillStyle = '#9a9a9a'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y + 4); g.lineTo(x - 7, y + 4); g.closePath(); g.fill(); g.stroke(); }); /* v0.73.2 (Henri) : plus d'étiquette sous les écartés, la raison n'intéresse pas */
     stepsD.forEach(sd => { if (sd.d < c.v0 - 1 || sd.d > c.v1 + 1) return; const x = Math.max(pad.l + 34, Math.min(W - pad.r - 34, X(sd.d))), y = Y(sd.a) - 9, t = `SAUT-${Math.round(sd.dA)}`; g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = '#ff3fb4'; g.fillText(t, x, y); g.font = '10px -apple-system,system-ui,sans-serif'; });
@@ -3004,10 +3010,12 @@ function cutText(i) {
 /* v0.23.0 (Henri) : déplacer un sommet S le long de la coupe (le prendre, glisser, relâcher = nouvelle place) */
 function cutDOf(q) { const c = cutData, T = sol.trace; let L0 = 0; for (let i = 1; i < T.length; i++) L0 += map.distance(LL(T[i - 1]), LL(T[i])); return Calc.nearestOn(T, q).s * c.tot / Math.max(1, L0); }
 function cutNear(d) { const c = cutData; let bi = 0; c.pts.forEach((q, i) => { if (Math.abs(q.d - d) < Math.abs(c.pts[bi].d - d)) bi = i; }); return bi; }
+/* v0.74.0 : hauteur (au-dessus du sol de la ZMT) où le sommet S est dessiné sur la coupe : son altitude, sinon le terrain sous la trace */
+function cutSZ(S) { const c = cutData; if (typeof S.elev === 'number') return S.elev - c.e0; const q = c.pts[cutNear(cutDOf(S))]; return q ? q.z - c.e0 : 0; }
 function cutHitS(clientX, clientY) {
   const c = cutData; if (!c || c.mode !== 'trace' || !sol || !sol.ok) return null;
   const r = $('cutCv').getBoundingClientRect(), G = cutGeom(), x = clientX - r.left, y = clientY - r.top; let best = null, bd = 20;
-  isv().points.forEach(S => { if (S.auto !== 'S') return; const d = cutDOf(S), h = Calc.nearestOn(sol.trace, S).h, dd = Math.hypot(G.X(d) - x, G.Y(h) - y); if (dd < bd) { bd = dd; best = { S, d }; } });
+  isv().points.forEach(S => { if (S.auto !== 'S') return; const d = cutDOf(S), dd = Math.hypot(G.X(d) - x, G.Y(cutSZ(S)) - y); /* v0.74.0 : le S est sur le terrain */ if (dd < bd) { bd = dd; best = { S, d }; } });
   return best;
 }
 /* v0.66.21 (Henri) : toucher un point d'alerte (-MINI) sur la coupe = même fenêtre que sur la carte (Reculer / Avancer d'un point).
