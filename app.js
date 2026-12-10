@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.73.1';
+const VERSION = '0.73.2';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1371,7 +1371,7 @@ async function relFixCap() {
       + prm.sumGlide (20 %) de la descente de la trace entre A et B (voile moins bonne que prévu). Qui passe A passe alors B.
    Pas de filtre sur l'écart à la trace (Henri : un para peut finir 2 000 m sous la trace après une procédure de secours, et doit aller le
    plus loin possible). Les sommets retenus sont posés comme des S ordinaires (violets, points d'alerte habituels) ; un sommet déjà posé
-   à moins de prm.sumDup m n'est pas doublé (choix de Claude : 600 m). Les écartés sont montrés en gris sur la coupe avec leur raison,
+   à moins de prm.sumDup m n'est pas doublé (choix de Claude : 600 m). Les écartés sont montrés en gris sur la coupe, sans étiquette (v0.73.2),
    tant que la trace n'a pas bougé (sumProp, en mémoire seulement). Coupe : appui bref sur un S = proposer de le supprimer ; sur un écarté
    = proposer de l'ajouter (choix de Claude). */
 var sumProp = null;
@@ -1405,7 +1405,7 @@ async function proposeSummits() {
 const sumRejNow = () => (sumProp && sol && sol.ok && sumProp.sig === traceSig() ? sumProp.rej : []);
 async function sumTap(S) { const k = await choose(`${pointLabel(S)} : sommet à ${fmtInt(S.elev)} m. Le supprimer ?`, [['del', 'Supprimer ce sommet']]);
   if (k !== 'del') return; delPoint(S); syncSumWarn(); try { syncSteps(); } catch (e) {} if (cutData) { drawCut(); cutText(cutData.cur); } toast('Sommet supprimé'); }
-async function sumRejTap(q) { const k = await choose(`Sommet écarté (${fmtInt(q.z)} m) : ${q.why}. L'ajouter quand même ?`, [['add', 'Ajouter ce sommet']]);
+async function sumRejTap(q) { const k = await choose(`Sommet écarté (${fmtInt(q.z)} m). L'ajouter quand même ?`, [['add', 'Ajouter ce sommet']]);
   if (k !== 'add') return; const I = isv(); I.points.push({ id: uid('q'), kind: 'free', auto: 'S', name: 'S', lat: q.lat, lng: q.lng, color: '#ffffff', elev: Math.round(q.z), sig: traceSig(), prop: 1 });
   if (sumProp) sumProp.rej = sumProp.rej.filter(x => x !== q); persist(); redraw(); syncSumWarn(); try { syncSteps(); } catch (e) {} if (cutData) { drawCut(); cutText(cutData.cur); } toast('Sommet ajouté'); }
 function cutHitRej(clientX, clientY) { const c = cutData, L = sumRejNow(); if (!c || c.mode !== 'trace' || !L.length) return null;
@@ -2968,8 +2968,7 @@ function drawCut() {
       { const x = Math.max(pad.l + 40, Math.min(W - pad.r - 40, X(P.worst.s * relK))), y = Y(cutAt(c, P.worst.s * relK).h) - 10, t = `il manque ${fmtInt(P.miss)} m`; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = C_REL; g.fillText(t, x, y); }
       g.font = '10px -apple-system,system-ui,sans-serif'; });
     sumRejNow().forEach(q => { const d = cutDOf(q); if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(q.z - c.e0); /* v0.73.0 : sommets écartés, en gris */
-      g.fillStyle = '#9a9a9a'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y + 4); g.lineTo(x - 7, y + 4); g.closePath(); g.fill(); g.stroke();
-      g.font = '10px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; const t = 'écarté : ' + q.why, hw = g.measureText(t).width / 2, tx = Math.max(pad.l + hw + 2, Math.min(W - pad.r - hw - 2, x)), ty = Math.min(H - pad.b - 4, y + 16); g.strokeText(t, tx, ty); g.fillStyle = '#c8c8c8'; g.fillText(t, tx, ty); });
+      g.fillStyle = '#9a9a9a'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y + 4); g.lineTo(x - 7, y + 4); g.closePath(); g.fill(); g.stroke(); }); /* v0.73.2 (Henri) : plus d'étiquette sous les écartés, la raison n'intéresse pas */
     stepsD.forEach(sd => { if (sd.d < c.v0 - 1 || sd.d > c.v1 + 1) return; const x = Math.max(pad.l + 34, Math.min(W - pad.r - 34, X(sd.d))), y = Y(sd.a) - 9, t = `SAUT-${Math.round(sd.dA)}`; g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = '#ff3fb4'; g.fillText(t, x, y); g.font = '10px -apple-system,system-ui,sans-serif'; });
     g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText(`OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}`, X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
   /* curseur */
