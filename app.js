@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.71.0';
+const VERSION = '0.72.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -29,7 +29,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -457,7 +457,7 @@ function alongAt(cap) { return { cap, can: sol && sol.ok ? sol.wk : undefined };
 function calcInput(I) {
   const di = I.team.findIndex(p => p.id === I.dropId), ri = I.team.findIndex(p => p.id === I.relaxRef);
   return { ptu: I.ptu, zmt: zmtOf(I), hPtu: +I.hPtu, team: I.team.map(p => ({ name: p.name, canopy: p.canopy, mte: +p.mte > 0 ? +p.mte : null, dt: +p.dt })), tGreen: +I.tGreen, tRed: +I.tRed, fl: +I.fl, acMs: +I.acMs, tFall: +I.tFall, tRef: +prm.tRef > 0 ? +prm.tRef : 4,
-    capManual: I.capManual, vecHeading: I.vecHeading, reversed: !!I.reversed, dropIdx: di >= 0 ? di : null, manual: I.manual, keepH: !!(I.manual && I.keepH), along: (I.manual && I.along && I.along.cap != null) ? { cap: +I.along.cap, can: I.along.can } : null, /* v0.54.0 : + la voile de la route (can) */ /* v0.43.0 : aussi en mode Changer */ relaxRef: I.relaxRef === 'red' ? 'red' : (ri >= 0 ? ri : 'green') };
+    capManual: I.capManual, vecHeading: I.vecHeading, reversed: !!I.reversed, dropIdx: di >= 0 ? di : null, manual: I.manual, keepH: !!(I.manual && I.keepH), sauts: I.sauts && I.sauts.length ? I.sauts.map(j => ({ ha: +j.ha, d: +j.d })) : undefined, /* v0.72.0 : marches de la trace (SAUT) */ along: (I.manual && I.along && I.along.cap != null) ? { cap: +I.along.cap, can: I.along.can } : null, /* v0.54.0 : + la voile de la route (can) */ /* v0.43.0 : aussi en mode Changer */ relaxRef: I.relaxRef === 'red' ? 'red' : (ri >= 0 ? ri : 'green') };
 }
 let gridAsked = '';
 function keepOuvSolve(inp, fl, target, e0) { /* inp peut déjà porter d'autres changements (ex. tFall) */ /* même point d'ouverture sur la trace à un autre FL : on décale le point de largage */
@@ -795,6 +795,7 @@ function compute() {
     if (wxRec && need > wxRec.halfKm) { const g = Math.ceil(need * 1.15 / 5) * 5; if ((current.gridKm || 0) < g) current.gridKm = g; const k2 = current.id + '|' + current.when.slice(0, 10) + '|' + current.gridKm; if (gridAsked !== k2) { gridAsked = k2; setTimeout(() => ensureWx(false).then(() => { compute(); if (sol && sol.ok) fitFigure(); }), 50); } }
     scheduleAlti();
   }
+  scheduleRelief(); /* v0.72.0 : contrôle du relief sous la trace, à chaque recalcul */
 }
 function pName(i) { const p = isv().team[i]; return p ? `n° ${i + 1}${p.name ? ' ' + p.name : ''}` : ''; }
 
@@ -987,7 +988,7 @@ function ouvGesture(m) {
    qu'à l'ouverture abaissée : avec la route complète, on peut aussi remonter le point d'ouverture vers le début. */
 function fullRoute() {
   const I = isv(), cap = I.manual && I.along && I.along.cap != null ? +I.along.cap : sol.cap;
-  try { const tr = Calc.trace(F, I.ptu, sol.elev0, Math.max(0, +I.hPtu || 0), sol.hOpenPlan, sol.weakEff, cap, sol.margin); if (tr.pts.length > 1) return { cap, T: tr.pts.slice().reverse(), L: tr.length }; } catch (e) { console.error(e); }
+  try { const tr = Calc.trace(F, I.ptu, sol.elev0, Math.max(0, +I.hPtu || 0), sol.hOpenPlan, sol.weakEff, cap, sol.margin, I.sauts || null); if (tr.pts.length > 1) return { cap, T: tr.pts.slice().reverse(), L: tr.length }; } catch (e) { console.error(e); }
   return { cap: sol.cap, T: sol.trace, L: sol.length };
 }
 /* « Rentrer le long de la trace » : la trace ne bouge pas, le point d'ouverture glisse dessus.
@@ -1117,7 +1118,9 @@ function ptSuffix(pt) {
    hauteur alti (altimètre calé sur le sol de la ZMT) minimale en passant ce point pour passer S avec 300 m de marge
    = altitude du sommet + 300 − sol ZMT + descente prévue de la trace entre ce point et S. Plusieurs sommets → la plus grande valeur.
    Recalculé à chaque fois (la trace bouge avec le vent, le PTU…), rien n'est stocké. */
-function sumVertex(T, S) { const n = Calc.nearestOn(T, S); let k = n.seg - 1; if (n.f < 1e-3 && k > 0) k--; return { k: Math.max(0, k - (S.back || 0)), h: n.h }; } /* v0.25.0 : S.back = nombre de points remontés vers l'OUV */
+function sumVertex(T, S) { const n = Calc.nearestOn(T, S); let k = n.seg - 1; if (n.f < 1e-3 && k > 0) k--; k = Math.max(0, k - (S.back || 0)); while (k > 0 && T[k].saut) k--; /* v0.72.0 : jamais sur un point SAUT (le point d'alerte garde un nom de point de passage) */ return { k, h: n.h }; }
+/* v0.72.0 : hauteur des marches (SAUT) entre le point k de la trace et l'abscisse du tronçon seg : ce n'est pas de la descente à la finesse, on la retire des -MINI */
+function sautDrop(T, k, seg) { let d = 0; for (let j = k; j + 1 <= seg - 1; j++) if (T[j].saut === 2 && T[j + 1].saut === 1) d += T[j].h - T[j + 1].h; return d; } /* v0.25.0 : S.back = nombre de points remontés vers l'OUV */
 /* v0.25.0 (Henri) : appui sur un point de passage -MINI de la carte → proposer de basculer le MINI sur le point de la trace d'avant
    (il reprend son nom d'origine ; le précédent prend -MINI recalculé pour sa propre hauteur). Répétable jusqu'à l'OUV. */
 async function miniBack(i) { /* v0.35.5 (Henri) : on peut aussi rebasculer vers l'avant (vers le sommet), jusqu'au point de départ */
@@ -1161,13 +1164,188 @@ function traceMini() {
   const T = sol.trace, mg = +prm.sumMargin || 0, e0 = elev0();
   const add = (k, m, stale, src) => { if (!(out[k] >= m)) out[k] = m; if (stale) out.stale[k] = true; (out.src[k] = out.src[k] || []).includes(src) || out.src[k].push(src); };
   const Z = zdPairs().map(z => { const nd = Calc.nearestOn(T, z.d), nf = Calc.nearestOn(T, z.f), k = sumVertex(T, nd.s <= nf.s ? z.d : z.f).k;
-    return { z, s0: Math.min(nd.s, nf.s), s1: Math.max(nd.s, nf.s), k, deb: nd.s <= nf.s ? z.d : z.f, fin: nd.s <= nf.s ? z.f : z.d, hf: nd.s <= nf.s ? nf.h : nd.h }; });
-  Z.forEach(Q => { if (typeof Q.fin.elev === 'number') add(Q.k, Math.ceil(Q.fin.elev + mg - e0 + (T[Q.k].h - Q.hf)), sStale(Q.deb) || sStale(Q.fin), Q.deb); });
+    return { z, s0: Math.min(nd.s, nf.s), s1: Math.max(nd.s, nf.s), k, deb: nd.s <= nf.s ? z.d : z.f, fin: nd.s <= nf.s ? z.f : z.d, hf: nd.s <= nf.s ? nf.h : nd.h, segf: nd.s <= nf.s ? nf.seg : nd.seg }; });
+  Z.forEach(Q => { if (typeof Q.fin.elev === 'number') add(Q.k, Math.ceil(Q.fin.elev + mg - e0 + (T[Q.k].h - Q.hf) - sautDrop(T, Q.k, Q.segf)), sStale(Q.deb) || sStale(Q.fin), Q.deb); });
   isv().points.forEach(S => { if (S.auto !== 'S' || typeof S.elev !== 'number') return;
     const n = Calc.nearestOn(T, S), Q = Z.find(q => n.s >= q.s0 - 1 && n.s <= q.s1 + 1), k = Q ? Q.k : sumVertex(T, S).k;
-    add(k, Math.ceil(S.elev + mg - e0 + (T[k].h - n.h)), sStale(S), Q ? Q.deb : S); });
+    add(k, Math.ceil(S.elev + mg - e0 + (T[k].h - n.h) - sautDrop(T, k, n.seg)), sStale(S), Q ? Q.deb : S); });
   out.forEach((m, k) => { if (m != null) out[k] = Math.ceil(altiAt(T[k], m)); }); /* v0.69.0 : hauteur vraie exigée → lecture de l'Alpha au point */
   return out;
+}
+/* ===== v0.72.0 (Henri, 10/12/2026) : CONTRÔLE DU RELIEF SOUS LA TRACE =====
+   Automatise ce qu'on faisait à la main « en tâtonnant » : dès que la trace existe et à chaque recalcul, l'appli vérifie qu'elle reste
+   au-dessus du TERRAIN avec la marge des sommets (prm.sumMargin, 300 m ; pas de nouveau réglage, décision d'Henri), sans qu'il faille
+   poser un sommet. Contrôle du point OUV (ouverture du para sur la trace) au dernier point de passage avant le PTU (point 500 ; plus bas
+   la trace est à peine plus haute que la marge, tout déclencherait l'alerte).
+   COULOIR de chaque côté de la trace (relCorr) : à OUV, le plus long des deux côtés du vecteur autour du para sur la trace (le vecteur
+   projeté par la dérive sous RSE coupe la trace en OUV) + la marge avant / arrière de la zone de recherche du point O (I.secLong) ;
+   réduction linéaire jusqu'au départ de la ZPN (I.zx.zpn.h, sinon prm.zpnH) où il vaut 2 × l'écart de la ZPN (aussi sans ZPN prévue) ;
+   puis réduction comme s'il allait à zéro au PTU. La recherche du point le plus haut à la pose d'un sommet prend la même largeur.
+   Calcul (reliefOf) : une station tous les « pas » le long de la trace, le terrain le plus haut en travers sur la largeur du couloir ;
+   pas = ce qu'il faut pour rester sous REL_MAX altitudes lues (50 m au mieux). Asynchrone (lecture des altitudes), relancé 0,45 s après
+   le dernier recalcul ; résultat gardé en mémoire seulement (relief), valable tant que relKey() ne change pas. Sans carte des altitudes :
+   « relief non contrôlé » (rien ne bloque).
+   DÉFAUT : portions (stations en défaut voisines) en orange sur la carte, la coupe et la carte du PDF, triangle orange sur le terrain le
+   plus haut du couloir de chaque portion, ce qui manque au pire endroit ; bandeau #relWarn ; 1re ligne du Briefing ; l'étape Vecteur ne se
+   valide pas (need). CORRIGER (relFix) : à la main, ou trois boutons — remonter la trace (marche d'escalier, point SAUT-n), monter le PTU,
+   changer de cap para par caps ronds de 10°. Rien ne change sans appui.
+   PIÈGES : (a) relief est lu par draw() dès le chargement → var, pas let ; (b) ne jamais comparer une trace à un ancien résultat : relNow()
+   rend null tant que le contrôle de la trace affichée n'est pas fini ; (c) reliefOff (tests seulement) coupe tout. */
+var relief = null, reliefT = 0, reliefSeq = 0, reliefOff = false;
+var relKeyMem = { s: null, x: '', k: '' }, relPend = false;
+const C_REL = '#ff8c00', REL_MAX = 24000;
+const relIcon = L.divIcon({ className: 'tri trio', iconSize: [22, 20], iconAnchor: [11, 13], html: '<span></span>' });
+const sautName = p => `SAUT-${Math.round(p.dA)}`;
+/* consigne du point SAUT : ce qu'il y a à perdre, sur la distance qui reste jusqu'au PTU le long de la trace (choix de Claude pour « sur n km ») */
+function sautRule(p) { const T = sol.trace; let i = T.indexOf(p), d = 0; if (i < 0) i = T.findIndex(q => q.saut === 1 && q.ha === p.ha); for (let k = Math.max(1, i + 1); k < T.length; k++) d += Calc.dist(T[k - 1], T[k]);
+  return `${fmtInt(p.dA)} m à perdre sur ${d >= 9950 ? Math.round(d / 1000) : fmt1(d / 1000)} km`; }
+function relCorr(S, I) {
+  if (!S || !S.ok || !S.trace || S.trace.length < 2 || !S.vec) return null;
+  const T = S.trace, n = T.length - 1, cum = [0], dir = [];
+  for (let i = 1; i <= n; i++) { const d = Calc.toLocal(T[i - 1], T[i]), L0 = Math.hypot(d.x, d.y); cum.push(cum[i - 1] + L0); dir.push(L0 > 0.01 ? { x: d.x / L0, y: d.y / L0 } : null); }
+  const d0 = dir.find(Boolean); if (!d0) return null; for (let i = 0; i < n; i++) if (!dir[i]) dir[i] = (i && dir[i - 1]) || d0;
+  const tot = cum[n], sO = S.attachOuv ? Math.max(0, Math.min(tot, Calc.nearestOn(T, S.attachOuv).s)) : 0, sE = cum[n - 1];
+  const att = S.vec.attach || S.vec.green, W0 = Math.max(Calc.dist(att, S.vec.green), Calc.dist(att, S.vec.red)) + Math.max(0, +I.secLong || 0);
+  const zp = I.zx && I.zx.zpn, zH = zp ? +zp.h : (+prm.zpnH || 1500), WZ = 2 * (zp ? +zp.off : (+prm.zpnOff || 400));
+  let sZ = null; for (let i = 1; i <= n && sZ == null; i++) { const a = pha(T[i - 1]), b = pha(T[i]); if (a >= zH && b <= zH && a > b) sZ = cum[i - 1] + (cum[i] - cum[i - 1]) * (a - zH) / (a - b); }
+  const two = sZ != null && sZ > sO + 1 && sZ < tot - 1;
+  const w = s => Math.max(0, s <= sO ? W0 : two ? (s <= sZ ? W0 + (WZ - W0) * (s - sO) / (sZ - sO) : WZ * (tot - s) / (tot - sZ)) : W0 * (tot - s) / Math.max(1, tot - sO));
+  const at = s => { s = Math.max(0, Math.min(tot, s)); let i = 1; while (i < n && (cum[i] < s || cum[i] - cum[i - 1] < 0.01)) i++; const L0 = cum[i] - cum[i - 1], f = L0 > 0 ? Math.max(0, Math.min(1, (s - cum[i - 1]) / L0)) : 0, a = T[i - 1], b = T[i];
+    return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, h: a.h + (b.h - a.h) * f, ha: pha(a) + (pha(b) - pha(a)) * f, s, u: dir[i - 1] }; };
+  return { T, cum, tot, sO, sE, W0, WZ, sZ, w, at };
+}
+function relKey() {
+  if (!sol || !sol.ok || !sol.trace || sol.trace.length < 2 || !sol.vec) return '';
+  const I = isv(), zp = I.zx && I.zx.zpn; let dem = ''; try { dem = (ZF.MEM.demList || []).length + '/' + (ZF.netOk('alt') ? 1 : 0); } catch (e) {}
+  const x = [prm.sumMargin, I.secLong, zp ? zp.h + '/' + zp.off : 'd' + prm.zpnH + '/' + prm.zpnOff, dem, sol.elev0].join('|');
+  if (relKeyMem.s === sol && relKeyMem.x === x) return relKeyMem.k;
+  const r = p => p ? p.lat.toFixed(5) + ',' + p.lng.toFixed(5) : '';
+  relKeyMem.s = sol; relKeyMem.x = x; relKeyMem.k = x + '|' + sol.trace.map(p => r(p) + ',' + Math.round(p.h)).join(';') + '|' + [sol.attachOuv, sol.vec.attach, sol.vec.green, sol.vec.red].map(r).join('|');
+  return relKeyMem.k;
+}
+function relNow() { return !reliefOff && relief && relief.key === relKey() ? relief : null; }
+function relBad() { const r = relNow(); return !!(r && r.ok && r.parts.length); }
+async function reliefOf(S, I, maxPts) {
+  const C = relCorr(S, I); if (!C) return null;
+  const mg = +prm.sumMargin || 0, e0 = S.elev0, base = { ok: true, parts: [], stn: [], miss: 0, step: 0, n: 0, unk: 0, tot: C.tot, sO: C.sO, sE: C.sE, mg };
+  if (!(C.sE > C.sO + 1)) return base;
+  let area = 0; { const N = 200, ds = (C.sE - C.sO) / N; for (let k = 0; k < N; k++) area += 2 * C.w(C.sO + (k + 0.5) * ds) * ds; }
+  const st = Math.max(50, Math.min(400, Math.sqrt(area / (maxPts || REL_MAX)))), Q = [], pts = [];
+  for (let s = C.sO, g = 0; g < 5000; g++, s += st) { const last = s >= C.sE - 1; if (last) s = C.sE;
+    const p = C.at(s), w = C.w(s), nx = p.u.y, ny = -p.u.x, i0 = pts.length, m = Math.floor(w / st + 1e-9);
+    for (let k = -m; k <= m; k++) pts.push(k ? Calc.fromLocal(p, { x: nx * k * st, y: ny * k * st }) : { lat: p.lat, lng: p.lng });
+    if (w - m * st > st / 4) [-1, 1].forEach(sg => pts.push(Calc.fromLocal(p, { x: nx * sg * w, y: ny * sg * w }))); /* bords du couloir */
+    Q.push({ s, h: p.h, i0, n: pts.length - i0, lat: p.lat, lng: p.lng }); if (last) break; }
+  let el; try { el = await elevTiles(pts); } catch (e) { return { ok: false, err: 'alt' }; }
+  let unk = 0;
+  Q.forEach(q => { let b = -1; for (let j = q.i0; j < q.i0 + q.n; j++) { const v = el[j]; if (typeof v === 'number' && !isNaN(v)) { if (b < 0 || v > el[b]) b = j; } else unk++; }
+    q.z = b < 0 ? null : el[b]; q.top = b < 0 ? null : pts[b]; q.def = b < 0 ? null : q.z + mg - (e0 + q.h); });
+  if (Q.every(q => q.z == null)) return { ok: false, err: 'alt' };
+  const gap = Math.max(300, 2.5 * st), G = []; let cur = null;
+  Q.forEach(q => { if (!(q.def >= 1)) return; if (cur && q.s - cur[cur.length - 1].s <= gap) cur.push(q); else G.push(cur = [q]); });
+  const parts = G.map(L0 => { let wq = L0[0], tq = L0[0]; L0.forEach(q => { if (q.def > wq.def) wq = q; if (q.z > tq.z) tq = q; });
+    const s0 = Math.max(C.sO, L0[0].s - (L0.length < 2 ? st / 2 : 0)), s1 = Math.min(C.sE, L0[L0.length - 1].s + (L0.length < 2 ? st / 2 : 0));
+    return { s0, s1, miss: Math.ceil(wq.def), worst: { s: wq.s, lat: wq.lat, lng: wq.lng }, top: { s: tq.s, lat: tq.top.lat, lng: tq.top.lng, z: tq.z } }; });
+  return Object.assign(base, { parts, stn: Q.map(q => ({ s: q.s, z: q.z })), miss: parts.reduce((a, P) => Math.max(a, P.miss), 0), step: st, n: pts.length, unk: Math.round(100 * unk / pts.length) });
+}
+function scheduleRelief() { clearTimeout(reliefT); if (reliefOff) return; relPend = true; reliefT = setTimeout(runRelief, 450); try { syncRelWarn(); } catch (e) {} }
+async function runRelief() {
+  relPend = false; if (reliefOff || !sol || !sol.ok) { syncRelWarn(); return; } const key = relKey(); if (!key || (relief && relief.key === key)) { syncRelWarn(); return; }
+  const seq = ++reliefSeq, S = sol, I = isv(); let r = null;
+  try { r = await reliefOf(S, I); } catch (e) { console.error(e); r = { ok: false, err: 'calc' }; }
+  if (seq !== reliefSeq) return; /* un contrôle plus récent est parti */
+  if (relKey() !== key) { scheduleRelief(); return; }
+  relief = Object.assign(r || { ok: false, err: 'calc' }, { key }); relAfter();
+}
+function relAfter() { redraw(); try { syncSteps(); } catch (e) {} syncRelWarn(); if (cutData && cutData.mode === 'trace') { drawCut(); cutText(cutData.cur); } if (lastTab === 'brief' && !$('sheet').classList.contains('hidden')) renderBrief(); }
+function syncRelWarn() { const el = $('relWarn'); if (!el) return; const r = relNow(), bad = !!(r && r.ok && r.parts.length);
+  if (bad) $('relTxt').textContent = `⚠️ Relief : il manque ${fmtInt(r.miss)} m`;
+  if (el.classList.contains('hidden') === bad) { el.classList.toggle('hidden', !bad); try { syncStepBar(); } catch (e) {} } }
+/* carte : portions en orange par-dessus la trace, ce qui manque au pire endroit, triangle orange sur le terrain le plus haut du couloir */
+function relDraw() { const r = relNow(); if (!r) { if (!reliefOff && !relPend && relKey() && !document.body.classList.contains('relbusy')) scheduleRelief(); /* carte des altitudes arrivée entre-temps, réglage du couloir changé… */ return; } if (!r.ok) return;
+  const W = relWorst(), shown = []; /* étiquettes : la pire portion toujours, les autres seulement si elles ne se recouvrent pas à l'écran */
+  r.parts.slice().sort((a, b) => b.miss - a.miss).forEach(P => { L.polyline(traceSlice(sol.trace, P.s0, P.s1).map(LL), { color: C_REL, weight: 7, opacity: .95, interactive: false }).addTo(fig);
+    const c = map.latLngToContainerPoint(LL(P.worst)), lab = P === W || shown.every(q => Math.abs(q.y - c.y) >= 18 || Math.abs(q.x - c.x) >= 110); if (lab) shown.push(c);
+    L.marker(LL(P.worst), { interactive: false, icon: dotIcon(C_REL, 9, lab ? `il manque ${fmtInt(P.miss)} m` : '', 'rel') }).addTo(fig);
+    L.marker(LL(P.top), { interactive: true, icon: relIcon }).addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; toast(`Terrain le plus haut du couloir : ${fmtInt(P.top.z)} m · il manque ${fmtInt(P.miss)} m sous la trace`); }); }); }
+function relWorst() { const r = relNow(); if (!r || !r.ok || !r.parts.length) return null; return r.parts.reduce((a, P) => (P.miss > a.miss ? P : a), r.parts[0]); }
+function seeRelief() { const P = relWorst(); if (!P) return; closeSheet(); if (cutData) closeCut(); map.invalidateSize({ animate: false }); fitBox(traceSlice(sol.trace, P.s0, P.s1).concat([P.top, P.worst])); }
+function seeSaut(i) { if (!sol || !sol.ok || !sol.trace[i]) return; const T = sol.trace, pts = [T[i]]; if (T[i - 2]) pts.push(T[i - 2]); if (T[i + 1]) pts.push(T[i + 1]); closeSheet(); map.invalidateSize({ animate: false }); fitBox(pts); }
+/* ligne en tête du Briefing (et du PDF) : défaut, ou relief non contrôlé ; rien quand tout va bien ou que le contrôle est en cours */
+function relBrief() { if (reliefOff || !sol || !sol.ok) return ''; const r = relNow(); if (!r) return '';
+  if (!r.ok) return `<b class="warn">⚠️ Relief sous la trace non contrôlé : altitudes indisponibles (carte des altitudes de la zone, ou Internet).</b>`;
+  if (!r.parts.length) return r.unk > 2 ? `<b class="warn">⚠️ Relief sous la trace contrôlé en partie seulement : ${r.unk} % du couloir sans altitude.</b>` : '';
+  const L0 = r.parts.reduce((a, P) => a + (P.s1 - P.s0), 0);
+  return `<b class="warn">⚠️ Relief : la trace passe à moins de ${fmtInt(r.mg)} m du terrain sur ${fmt1(Math.max(0.1, L0 / 1000))} km${r.parts.length > 1 ? ` (${r.parts.length} portions)` : ''} · il manque ${fmtInt(r.miss)} m au pire endroit.</b> <button class="seept seerel">🗺 Voir sur la carte</button>`; }
+/* appui sur un point SAUT de la carte : le supprimer (la trace redescend ; le contrôle du relief repart) */
+async function sautTap(p) { const I = isv(), r = await choose(`${sautName(p)} : la trace est remontée de ${fmtInt(p.dA)} m en amont de ce point pour passer le relief. ${sautRule(p)}.`, [['del', 'Supprimer ce SAUT']]);
+  if (r !== 'del') return; I.sauts = (I.sauts || []).filter(j => Math.round(+j.ha) !== Math.round(p.ha)); if (!I.sauts.length) delete I.sauts; solKey = null; changed(); toast('SAUT supprimé : la trace est redescendue'); }
+/* --- Corriger : les trois boutons --- */
+const relRd = () => Math.max(1, Math.round(+prm.relRound || 10));
+async function relFix() {
+  if (document.body.classList.contains('relbusy')) return; const r = relNow(); if (!r || !r.ok || !r.parts.length) { toast('Relief : rien à corriger'); return; }
+  const I = isv(), rd = relRd(), up = Math.ceil(r.miss / rd) * rd, L0 = r.parts.reduce((a, P) => a + (P.s1 - P.s0), 0), pass = !!(passInfo(I) || I.link);
+  const pr = choose(`Relief : la trace passe à moins de ${fmtInt(r.mg)} m du terrain sur ${fmt1(Math.max(0.1, L0 / 1000))} km ; il manque ${fmtInt(r.miss)} m au pire endroit. Corrige à la main (rentrer, déplacer ou pivoter le vecteur) ou d'un bouton :`,
+    [['up', 'Remonter la trace (point SAUT)'], ['ptu', `Monter le PTU d'au moins ${fmtInt(up)} m`]].concat(pass ? [] : [['cap', 'Changer de cap para']]));
+  try { $('chBtns').querySelectorAll('button').forEach(b => b.classList.remove('primary')); } catch (e) {} /* trois solutions à égalité : pas de bouton mis en avant */
+  const k = await pr;
+  if (k === 'up') return relFixUp(); if (k === 'ptu') return relFixPtu(); if (k === 'cap') return relFixCap();
+}
+const relBusy = on => { document.body.classList.toggle('relbusy', !!on); };
+/* (1) REMONTER LA TRACE : une marche (SAUT) juste en aval de la portion en défaut — là où la trace d'en bas repasse la marge — haute de
+   ce qui manque au pire endroit ; toute la partie amont est recalculée à rebours depuis le haut de la marche (Calc.trace), le vecteur
+   repasse en placement automatique. On traite la portion la plus proche du PTU d'abord (remonter l'aval remonte aussi l'amont) et on
+   recontrôle après chaque marche ; une marche qui ne suffit pas tout à fait (la trace d'en haut n'est pas exactement parallèle) est
+   rehaussée. Choix de Claude : la marche est en AVAL de la portion (posée au pire endroit, la trace d'en bas resterait en défaut juste
+   après elle) ; hauteurs arrondies à prm.relRound (10 m). */
+async function relFixUp() {
+  const I = isv(), rd = relRd(), keep = JSON.stringify(I.sauts || null), keepM = I.manual, n0 = (I.sauts || []).length; let r = relNow(), cur = null, fail = '', done = [];
+  relBusy(true); toast('Trace remontée, contrôle du relief…');
+  try { for (let g = 0; g < 14 && r && r.ok && r.parts.length; g++) {
+    const C = relCorr(sol, I), P = r.parts[r.parts.length - 1], u1 = r.tot - P.s1, u0 = r.tot - P.s0, add = Math.ceil(P.miss / rd) * rd;
+    if (cur && u1 <= cur.u0 + 3 * r.step && u0 >= cur.u1 - 3 * r.step) cur.j.d += add; /* même portion : la marche ne suffisait pas tout à fait */
+    else { const q = C.at(Math.min(C.sE, P.s1 + r.step)), ha = Math.floor(q.ha / rd + 1e-6) * rd;
+      if (!(ha > pha(sol.trace[sol.trace.length - 1]) + rd)) { fail = 'la portion en défaut descend jusqu\'au PTU'; break; }
+      const j = { ha, d: add }; I.sauts = (I.sauts || []).filter(x => Math.round(+x.ha) !== ha).concat([j]); cur = { j, u0, u1 }; done.push(j); }
+    I.manual = null; solKey = null; compute();
+    if (!sol || !sol.ok) { fail = 'le calcul échoue'; break; }
+    if (sol.sautOff) { fail = 'il faudrait s\'ouvrir plus haut que prévu'; break; }
+    r = await reliefOf(sol, I); }
+  } catch (e) { console.error(e); fail = 'erreur de calcul'; }
+  relBusy(false);
+  if (fail || !r || !r.ok) { I.sauts = JSON.parse(keep); if (!I.sauts) delete I.sauts; I.manual = keepM; solKey = null; changed(); toast(`Impossible de remonter la trace : ${fail || 'relief illisible'}. Essaie le PTU ou le cap para.`); return; }
+  relief = Object.assign(r, { key: relKey() }); changed(); relAfter();
+  const names = done.map(j => `SAUT-${Math.round(j.d)}`).join(', ');
+  if (r.parts.length) choose(`Trace remontée (${names}), mais ça ne suffit pas : il manque encore ${fmtInt(r.miss)} m. Essaie aussi le PTU ou le cap para.`, []); else toast(`Trace remontée : ${names}. Le vecteur s'est replacé.`);
+}
+/* (2) MONTER LE PTU : hauteur d'arrivée au PTU relevée de ce qui manque (toute la trace monte, calculée à rebours), recontrôlée, relevée
+   encore s'il le faut (la trace raccourcit, elle ne survole plus exactement le même terrain). Comme la saisie de la hauteur du PTU :
+   le vecteur repasse en placement automatique. */
+async function relFixPtu() {
+  const I = isv(), rd = relRd(), h0 = Math.round(+I.hPtu || 0), keepM = I.manual; let r = relNow(), fail = '';
+  relBusy(true); toast('PTU monté, contrôle du relief…');
+  try { for (let g = 0; g < 8 && r && r.ok && r.parts.length; g++) { I.hPtu = Math.round(+I.hPtu || 0) + Math.ceil(r.miss / rd) * rd; I.manual = null; solKey = null; compute(); if (!sol || !sol.ok) { fail = (sol && sol.err) || 'le calcul échoue'; break; } r = await reliefOf(sol, I); } } catch (e) { console.error(e); fail = 'erreur de calcul'; }
+  relBusy(false);
+  if (fail || !r || !r.ok) { I.hPtu = h0; I.manual = keepM; solKey = null; changed(); toast(`Impossible de corriger par le PTU : ${fail || 'relief illisible'}.`); return; }
+  relief = Object.assign(r, { key: relKey() }); changed(); relAfter();
+  if (r.parts.length) choose(`PTU monté à ${fmtInt(I.hPtu)} m (au lieu de ${fmtInt(h0)} m), mais ça ne suffit pas : il manque encore ${fmtInt(r.miss)} m. Essaie de remonter la trace ou de changer de cap para.`, []); else toast(`PTU monté à ${fmtInt(I.hPtu)} m (au lieu de ${fmtInt(h0)} m) : le relief passe.`);
+}
+/* (3) CHANGER DE CAP PARA : caps magnétiques RONDS de 10° en 10° (Henri), de part et d'autre du cap actuel jusqu'à prm.relCapMax ; pour
+   chacun un calcul complet (vecteur en placement automatique) et un contrôle du relief (allégé pour chercher, complet pour confirmer).
+   On propose le plus proche qui passe à gauche et à droite ; rien n'est changé avant le choix. */
+async function relFixCap() {
+  const I = isv(); if (!sol || !sol.ok) return; const m0 = magOf(sol.cap), mx = Math.max(10, +prm.relCapMax || 90), e0 = elev0(), base = calcInput(I), found = {};
+  const dl = c => ((c - m0 + 540) % 360) - 180;
+  const tryCap = async c => { let s2 = null; try { s2 = Calc.solve(Object.assign({}, base, { capManual: trueOf(n360(c)), manual: null, keepH: false, along: null }), prm, F, e0); } catch (e) { return null; }
+    if (!s2 || !s2.ok) return null; let r = await reliefOf(s2, I, 5000); if (!r || !r.ok || r.parts.length) return null; r = await reliefOf(s2, I); return r && r.ok && !r.parts.length ? s2 : null; };
+  relBusy(true); toast('Recherche des caps ronds qui passent le relief…');
+  try { for (const side of ['L', 'R']) { let c = side === 'L' ? Math.ceil(m0 / 10 - 1e-6) * 10 - 10 : Math.floor(m0 / 10 + 1e-6) * 10 + 10;
+    for (let g = 0; g < 36 && Math.abs(dl(c)) <= mx + 1e-6; g++, c += side === 'L' ? -10 : 10) { const s2 = await tryCap(c); if (s2) { found[side] = { c: n360(c), s: s2 }; break; } await new Promise(res => setTimeout(res, 0)); } } } catch (e) { console.error(e); }
+  relBusy(false);
+  const lab = f => `Cap ${hdgN(trueOf(f.c))} (${Math.abs(Math.round(dl(f.c)))}° à ${dl(f.c) < 0 ? 'gauche' : 'droite'}, trace ${fmt1(f.s.length / 1000)} km)`;
+  if (!found.L && !found.R) { choose(`Aucun cap rond ne passe le relief à moins de ${fmtInt(mx)}° du cap para actuel (${hdg(sol.cap)}). Essaie de remonter la trace ou de monter le PTU.`, []); return; }
+  const k = await choose(`Cap para actuel ${hdg(sol.cap)}, trace ${fmt1(sol.length / 1000)} km. Caps ronds les plus proches qui passent le relief${found.L && found.R ? '' : found.L ? ' (aucun à droite)' : ' (aucun à gauche)'} ; le vecteur se replace tout seul :`, ['L', 'R'].filter(x => found[x]).map(x => [x, lab(found[x])]));
+  if (!k || !found[k]) return; I.capManual = trueOf(found[k].c); I.manual = null; I.along = null; solKey = null; changed(true); toast(`CAP PARA ${hdg(I.capManual)} : contrôle du relief…`);
 }
 /* v0.22.0 (Henri) : si la trace a bougé depuis la pose d'un sommet S, bandeau d'alerte sur la carte pour revérifier les sommets
    (ils ne sont peut-être plus sur le point le plus haut sous la trace). S.sig = empreinte de la trace à la pose (ou à l'acquittement). */
@@ -1211,9 +1389,10 @@ function syncSumWarn() {
   let SLm = []; try { SLm = stepList(); } catch (e) { SLm = []; } /* appelé avant la déclaration de STEPS au chargement (TDZ) */
   const moved = !!sig && !(I.trkAck && sigSame(I.trkAck, sig)) && SLm.some(st => st.mv && (stepHost(st).steps || {})[st.id] && (stepHost(st).steps || {})[st.id].s === 'done' && stepMoved(st, stepHost(st).steps[st.id])); /* seulement si une étape faite est à revérifier parce qu'il a VRAIMENT bougé quelque chose */
   $('sumWarn').querySelector('span').textContent = '⚠️ La trace a bougé';
-  $('sumWarn').classList.toggle('hidden', !moved);
+  $('sumWarn').classList.toggle('hidden', !moved); try { placeRelWarn(); } catch (e) {}
 }
 $('sumOk').addEventListener('click', () => { const sig = traceSig(); isv().trkAck = sig; persist(); syncSumWarn(); redraw(); });
+$('relSee').addEventListener('click', () => seeRelief()); $('relFix').addEventListener('click', () => relFix());
 const miniTag = (M, i) => M[i] != null ? `-MINI${M[i]}` : '';
 const ptElevAsked = new Set();
 /* v0.28.0 (Henri) : zone alternative nommée toute seule selon sa position (nom gardé tant qu'il n'est pas forcé, pt.nameAuto) :
@@ -1322,11 +1501,14 @@ function draw(light) {
   const ouvNear = sol.attachOuv && map.latLngToContainerPoint(LL(sol.attachOuv)).distanceTo(TP[0]) < 46; /* v0.66.0 : OUV s'affiche avec la trace */ /* v0.46.0 : l'étiquette OUV porte déjà cette hauteur */
   sol.trace.forEach((p, i) => {
     if (i === k0) return; // le PTU a son propre point
+    if (p.saut === 2) return; /* v0.72.0 : haut d'une marche, même endroit que le point SAUT */
+    if (p.saut === 1) { lastLab = TP[i]; L.marker(LL(p), { interactive: true, icon: dotIcon(C_TRACE, 12, sautName(p), flat ? ' up' : '') }).addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; sautTap(p); }); return; }
     const far = !lastLab || TP[i].distanceTo(lastLab) >= (flat ? 26 : 20) || i === 0, farPtu = TP[i].distanceTo(TP[k0]) >= 30;
     const show = far && (farPtu || i === 0); if (show) lastLab = TP[i]; /* hauteurs toujours affichées (bouton Infos retiré en v0.5.3) */
     const vm = L.marker(LL(p), { interactive: MI[i] != null, icon: dotIcon(MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, /* v0.29.0 : points d'alerte en violet */ MI[i] != null ? 12 : 8, /* v0.22.0 : point de passage -MINI en blanc (appli seulement, pas dans les exports) */ ((show && !(i === 0 && ouvNear)) || MI[i] != null) ? fmtInt(pha(p)) + miniTag(MI, i) : '', flat ? ' up' : '') }).addTo(fig);
     if (MI[i] != null) vm.on('click', () => { if (Date.now() < suppressClickUntil) return; miniBack(i); });
   });
+  relDraw(); /* v0.72.0 : portions de trace trop près du relief */
   }
   zxDraw(SH); /* v0.66.0 : ZDR et ZPN */
   /* v0.45.0 (Henri) : pointillés fléchés d'approche (avant le vert) et de dégagement (après le rouge), dans l'axe du vecteur */
@@ -1568,7 +1750,7 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_relRound', prm.relRound); setVal('p_relCapMax', prm.relCapMax); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
@@ -1878,7 +2060,8 @@ async function addPoint(p, spec) {
    Il s'affiche sur la coupe en projection perpendiculaire sur la trace ; le point de la trace précédent prend le -MINI. */
 async function findSummit(c) {
   if (!sol || !sol.ok) return null;
-  const R = map.distance(LL(sol.vec.green), LL(sol.vec.red)); if (!(R > 1)) return null;
+  /* v0.72.0 (Henri) : rayon de recherche = demi-largeur du couloir de contrôle du relief à cet endroit de la trace (avant : la longueur du vecteur partout) */
+  const Cq = relCorr(sol, isv()), R = Cq ? Math.max(50, Cq.w(Calc.nearestOn(sol.trace, c).s)) : map.distance(LL(sol.vec.green), LL(sol.vec.red)); if (!(R > 1)) return null;
   const st = Math.max(25, R / 25), pts = [], kLat = 111320, kLng = 111320 * Math.cos(c.lat * Math.PI / 180);
   for (let y = -R; y <= R + 1e-6; y += st) for (let x = -R; x <= R + 1e-6; x += st) if (x * x + y * y <= R * R) pts.push({ lat: c.lat + y / kLat, lng: c.lng + x / kLng });
   let el; try { el = await elevTiles(pts); } catch (e) { return null; }
@@ -2040,14 +2223,14 @@ function measBox(t) { const b = $('measureBox'); if (!t) b.classList.add('hidden
    (et de l'alerte « la trace a bougé » si elle est là) ; sans bandeau, place d'origine (style.css) */
 function placeMeasBox() { const b = $('measureBox'); if (!b || b.classList.contains('hidden')) return;
   const vis = e => e && !e.classList.contains('hidden') && !e.classList.contains('off') && e.offsetHeight;
-  const tops = [$('stepBar'), $('sumWarn')].filter(vis).map(e => e.getBoundingClientRect().top); /* v0.70.0 : le curseur des fonds est vertical à droite, au-dessus du zoom : la fenêtre ne s'empile plus sur lui (c'est lui qui monte au-dessus d'elle) */
+  const tops = [$('stepBar'), $('sumWarn'), $('relWarn')].filter(vis).map(e => e.getBoundingClientRect().top); /* v0.70.0 : le curseur des fonds est vertical à droite, au-dessus du zoom : la fenêtre ne s'empile plus sur lui (c'est lui qui monte au-dessus d'elle) */
   b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : '';
   /* v0.66.12 (Henri) : alignée sur le bord droit des boutons de gauche, comme le bandeau jaune (elle mordait sur le 📏) */
   const q = [...document.querySelectorAll('#quick button')].map(r => r.getBoundingClientRect()).filter(r => r.height);
   if (q.length) { const l = Math.round(Math.max(...q.map(r => r.right)) + 8); b.style.left = l + 'px'; b.style.transform = 'none'; b.style.maxWidth = (innerWidth - l - 12) + 'px'; }
   else { b.style.left = b.style.transform = b.style.maxWidth = ''; } }
 /* empilée sur le bandeau quelle que soit sa hauteur (Henri : les bandeaux jaunes n'ont pas toujours la même taille) : recalée à chaque changement de taille */
-if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeBottomBoxes()); ['stepBar', 'sumWarn', 'cutBox', 'windBox', 'zxBar', 'zvBar', 'archBar', 'bgMix', 'quick'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); } /* v0.67.0 : + curseur de mélange des fonds, empilé sur les bandeaux et fenêtres du bas */
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeBottomBoxes()); ['stepBar', 'sumWarn', 'relWarn', 'cutBox', 'windBox', 'zxBar', 'zvBar', 'archBar', 'bgMix', 'quick'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); } /* v0.67.0 : + curseur de mélange des fonds, empilé sur les bandeaux et fenêtres du bas */
 window.addEventListener('resize', () => placeBottomBoxes());
 function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
@@ -2416,6 +2599,7 @@ function renderBrief() {
   const row = (k, v, hi) => out.push(`<tr${hi ? ' class="hi"' : ''}><td>${k}</td><td>${v}</td></tr>`);
   const pname = i => I.team[i] && I.team[i].name ? esc(I.team[i].name) : `n° ${i + 1}`;
   sec('Saut');
+  { const rb = relBrief(); if (rb) row('', rb); } /* v0.72.0 (Henri) : alerte relief en tête du Briefing (et du PDF) */
   /* v0.45.0 (Henri) : type de saut en première ligne, pas en jaune. HAHO = ouverture au temps de chute de référence (4 s) ;
      HAMO = hauteur d'ouverture choisie (autre temps de chute, ou vecteur rentré). Pas de HALO : il ne se prépare pas avec l'appli. */
   if (ok) row('Type de saut', jumpType(s));
@@ -2498,15 +2682,18 @@ function renderBrief() {
      coordonnées (« Point 7 500 : à franchir à 6 963 m minimum à l'altimètre ») et le bouton « Voir sur la carte » */
   const MIb = sol && sol.ok && sol.trace.length > 1 ? traceMini() : [], alerts = [];
   if (sol && sol.ok) MIb.forEach((v, i) => { if (v != null) alerts.push({ i, o: ordOn(sol.trace, sol.trace[i]) }); });
+  /* v0.72.0 (Henri) : points SAUT à leur place le long de la trace, avec leur consigne (« 240 m à perdre sur 18 km ») à la place des coordonnées */
+  if (sol && sol.ok) sol.trace.forEach((v, i) => { if (v.saut === 1) alerts.push({ i, sa: 1, o: ordOn(sol.trace, v) + 1e-6 }); }); alerts.sort((u, v) => u.o - v.o);
   if (I.points.length || alerts.length) {
     sec('Points de l\'ISV');
     const rowsP = (sol && sol.ok && sol.trace.length > 1 ? I.points.slice().sort((p, q) => trOrd(p) - trOrd(q)) : I.points).map(pt => ({ pt, o: trOrd(pt) }));
-    alerts.forEach(a => { let k = rowsP.findIndex(r => r.o > a.o); if (k < 0) k = rowsP.length; rowsP.splice(k, 0, { al: a.i, o: a.o }); });
-    rowsP.forEach(r => { if (r.al != null) { const v = sol.trace[r.al]; out.push(`<tr><td>${fmtInt(pha(v))}-MINI${MIb[r.al]}</td><td>Point ${fmtInt(pha(v))} : à franchir à ${fmtInt(MIb[r.al])} m minimum à l'altimètre <button class="seept seealert" data-i="${r.al}">🗺 Voir sur la carte</button></td></tr>`); return; } const pt = r.pt; out.push(`<tr><td>${esc(pointLabel(pt) || (pt.kind === 'alt' ? 'Zone de posé alternative' : 'Point'))}</td><td>${fmtPos(pt)} <button class="seept" data-id="${pt.id}">🗺 Voir sur la carte</button></td></tr>`); }); /* v0.39.3 (Henri) : coordonnées remises (Briefing et PDF) */
+    alerts.forEach(a => { let k = rowsP.findIndex(r => r.o > a.o); if (k < 0) k = rowsP.length; rowsP.splice(k, 0, { al: a.i, sa: a.sa, o: a.o }); });
+    rowsP.forEach(r => { if (r.sa) { const v = sol.trace[r.al]; out.push(`<tr><td>${sautName(v)}</td><td>${sautRule(v)} <button class="seept seesaut" data-i="${r.al}">🗺 Voir sur la carte</button></td></tr>`); return; }
+      if (r.al != null) { const v = sol.trace[r.al]; out.push(`<tr><td>${fmtInt(pha(v))}-MINI${MIb[r.al]}</td><td>Point ${fmtInt(pha(v))} : à franchir à ${fmtInt(MIb[r.al])} m minimum à l'altimètre <button class="seept seealert" data-i="${r.al}">🗺 Voir sur la carte</button></td></tr>`); return; } const pt = r.pt; out.push(`<tr><td>${esc(pointLabel(pt) || (pt.kind === 'alt' ? 'Zone de posé alternative' : 'Point'))}</td><td>${fmtPos(pt)} <button class="seept" data-id="${pt.id}">🗺 Voir sur la carte</button></td></tr>`); }); /* v0.39.3 (Henri) : coordonnées remises (Briefing et PDF) */
     end();
   }
   box.innerHTML = out.join(''); box.querySelectorAll('.applyFl').forEach(b => b.onclick = b.classList.contains('applyOpen') ? applyOpenLow : applyFlMin4);
-  box.querySelectorAll('.seept').forEach(b => b.onclick = () => { if (b.classList.contains('seeptu')) return seePtu(); if (b.classList.contains('seealert')) return seeAlert(+b.dataset.i); if (b.dataset.k) return seeZx(b.dataset.k); const pt = isv().points.find(x => x.id === b.dataset.id); if (pt) seePoint(pt); });
+  box.querySelectorAll('.seept').forEach(b => b.onclick = () => { if (b.classList.contains('seeptu')) return seePtu(); if (b.classList.contains('seerel')) return seeRelief(); if (b.classList.contains('seesaut')) return seeSaut(+b.dataset.i); if (b.classList.contains('seealert')) return seeAlert(+b.dataset.i); if (b.dataset.k) return seeZx(b.dataset.k); const pt = isv().points.find(x => x.id === b.dataset.id); if (pt) seePoint(pt); });
 }
 /* « Voir sur la carte » (v0.13.1, Henri) : le point n'est pas forcément centré, il doit juste être à l'écran avec :
    - s'il est près des points gris / jaunes (dans le cercle centré sur les points gris et passant par le point de largage) :
@@ -2595,7 +2782,7 @@ function snapPlace(q) {
 function cutPath() { /* tracé de la coupe : polyligne (trace OUV → PTU avec ses hauteurs, ou les deux bouts de la mesure) */
   const line = [];
   if (meas.a && meas.b) line.push({ lat: meas.a.lat, lng: meas.a.lng, h: null }, { lat: meas.b.lat, lng: meas.b.lng, h: null });
-  else if (sol && sol.ok && sol.trace.length > 1) sol.trace.forEach(q => line.push({ lat: q.lat, lng: q.lng, h: q.h, ha: q.ha }));
+  else if (sol && sol.ok && sol.trace.length > 1) sol.trace.forEach(q => line.push({ lat: q.lat, lng: q.lng, h: q.h, ha: q.ha, saut: q.saut, dA: q.dA }));
   else return null;
   const seg = []; let tot = 0;
   for (let i = 1; i < line.length; i++) { const L0 = map.distance(LL(line[i - 1]), LL(line[i])); seg.push(L0); tot += L0; }
@@ -2644,6 +2831,7 @@ function cutGeom() {
   const cv = $('cutCv'), W = cv.clientWidth, H = cv.clientHeight, c = cutData, pad = { l: 46, r: 8, t: 10, b: 22 };
   let lo = Infinity, hi = -Infinity;
   c.pts.forEach(q => { const t = q.z - c.e0; lo = Math.min(lo, t); hi = Math.max(hi, t); if (q.h != null) { lo = Math.min(lo, q.h); hi = Math.max(hi, q.h); } });
+  { const RL = c.mode === 'trace' ? relNow() : null; if (RL && RL.ok) RL.parts.forEach(P => { const d = P.top.s * c.tot / Math.max(1, RL.tot); if (d >= c.v0 - 1 && d <= c.v1 + 1) hi = Math.max(hi, P.top.z - c.e0 + 30); }); } /* v0.72.0 : le triangle orange du relief reste dans le cadre */
   const zoomed = c.v1 - c.v0 < c.tot - 1, m = Math.max(20, (hi - lo) * 0.12);
   if (c.mode === 'meas' || zoomed) { lo -= m; hi += m; } else { lo = Math.min(lo, 0) - 50; hi += 200; }
   const sp = c.v1 - c.v0;
@@ -2672,7 +2860,17 @@ function drawCut() {
   g.fillStyle = 'rgba(160,110,60,.55)'; g.fill(); g.strokeStyle = '#d9a066'; g.lineWidth = 1.5;
   g.beginPath(); c.pts.forEach((q, i) => { const x = X(q.d), y = Y(q.z - c.e0); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
   /* trace */
-  if (c.mode === 'trace') { g.strokeStyle = '#ff3fb4'; g.lineWidth = 2.2; g.beginPath(); c.pts.forEach((q, i) => { const x = X(q.d), y = Y(q.h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+  if (c.mode === 'trace') {
+    /* v0.72.0 (Henri) : marche d'escalier à chaque SAUT (trait plein, pas de pointillé) ; portions trop près du relief en orange, avec le
+       terrain le plus haut du couloir (trait fin orange, choix de Claude : sinon on ne voit pas pourquoi la portion est en défaut, la coupe
+       ne montrant que le terrain SOUS la trace), le triangle orange sur son point le plus haut et ce qui manque au pire endroit */
+    const stepsD = []; { let dv = 0; c.line.forEach((v, i) => { if (i) dv += c.seg[i - 1]; if (v.saut === 2 && c.line[i + 1] && c.line[i + 1].saut === 1) stepsD.push({ d: dv, a: v.h, b: c.line[i + 1].h, dA: v.dA }); }); }
+    const trPath = () => { g.beginPath(); c.pts.forEach((q, i) => { const x = X(q.d), y = Y(q.h); if (!i) { g.moveTo(x, y); return; } const p0 = c.pts[i - 1]; stepsD.forEach(sd => { if (sd.d > p0.d - 1e-6 && sd.d <= q.d + 1e-6) { g.lineTo(X(sd.d), Y(sd.a)); g.lineTo(X(sd.d), Y(sd.b)); } }); g.lineTo(x, y); }); };
+    g.strokeStyle = '#ff3fb4'; g.lineWidth = 2.2; trPath(); g.stroke();
+    const RL = relNow(), relK = RL && RL.ok && RL.parts.length ? c.tot / Math.max(1, RL.tot) : 0;
+    if (relK) RL.parts.forEach(P => { const x0 = X(P.s0 * relK), x1 = X(P.s1 * relK);
+      g.save(); g.beginPath(); g.rect(x0 - 2, pad.t, x1 - x0 + 4, H - pad.b - pad.t); g.clip(); g.strokeStyle = C_REL; g.lineWidth = 4; trPath(); g.stroke(); g.restore();
+      g.strokeStyle = C_REL; g.lineWidth = 1.2; g.beginPath(); let first = true; RL.stn.forEach(q => { if (q.z == null || q.s < P.s0 - RL.step * 1.5 || q.s > P.s1 + RL.step * 1.5) return; const x = X(q.s * relK), y = Y(q.z - c.e0); if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y); }); g.stroke(); });
     /* v0.23.0 (Henri) : tous les points ronds de la trace (de 500 en 500) sur la coupe : roses, blancs s'ils portent un -MINI (orange si à revérifier) */
     const PB = probSet(); { let L0 = 0; const T = sol.trace; for (let i = 1; i < T.length; i++) L0 += map.distance(LL(T[i - 1]), LL(T[i])); /* v0.27.0 : zones délicates en bande violette */
       zdPairs().forEach(z => { const a = Calc.nearestOn(T, z.d).s * c.tot / Math.max(1, L0), b = Calc.nearestOn(T, z.f).s * c.tot / Math.max(1, L0), x0 = X(Math.min(a, b)), x1 = X(Math.max(a, b));
@@ -2699,6 +2897,11 @@ function drawCut() {
         for (let k = 0; k < 8 && boxes.some(b => Math.abs(b.x - tx) < (b.w + w) / 2 + 4 && Math.abs(b.y - ty) < 11); k++) ty -= 11; /* noms voisins : empilés */
         boxes.push({ x: tx, y: ty, w }); g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(t, tx, ty); g.fillStyle = alt ? '#ff6b6b' : col; g.fillText(t, tx, ty); });
       g.font = '10px -apple-system,system-ui,sans-serif'; }
+    if (relK) RL.parts.forEach(P => { g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
+      { const x = X(P.top.s * relK), y = Y(P.top.z - c.e0); g.fillStyle = C_REL; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 8, y + 5); g.lineTo(x - 8, y + 5); g.closePath(); g.fill(); g.stroke(); }
+      { const x = Math.max(pad.l + 40, Math.min(W - pad.r - 40, X(P.worst.s * relK))), y = Y(cutAt(c, P.worst.s * relK).h) - 10, t = `il manque ${fmtInt(P.miss)} m`; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = C_REL; g.fillText(t, x, y); }
+      g.font = '10px -apple-system,system-ui,sans-serif'; });
+    stepsD.forEach(sd => { if (sd.d < c.v0 - 1 || sd.d > c.v1 + 1) return; const x = Math.max(pad.l + 34, Math.min(W - pad.r - 34, X(sd.d))), y = Y(sd.a) - 9, t = `SAUT-${Math.round(sd.dA)}`; g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = '#ff3fb4'; g.fillText(t, x, y); g.font = '10px -apple-system,system-ui,sans-serif'; });
     g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText(`OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}`, X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
   /* curseur */
   cutPin(c.lock && c.cur != null && c.pts[c.cur] ? X(c.pts[c.cur].d) : null);
@@ -3037,7 +3240,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_relRound', 'relRound', 1, 100); onPrm('p_relCapMax', 'relCapMax', 10, 180); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -3369,7 +3572,7 @@ async function getTileBlob(url) {
    sont prévues, cochées seulement si elles sont affichées. */
 var zxOpen = null; /* zone en cours de réglage ('zpn' | 'zdr') : bandeau #zxBar ouvert */
 const ZX_T = { zpn: ['ZPN', 'zone de perte de niveau'], zdr: ['ZDR', 'zone de descente rapide'] };
-const zxMarks = s => s.trace.slice(1, -1).map(p => pha(p)); /* points de passage : ni le haut de la trace, ni le PTU (v0.69.0 : leurs noms, lus à l'Alpha) */
+const zxMarks = s => s.trace.slice(1, -1).filter(p => !p.saut).map(p => pha(p)); /* v0.72.0 : pas les deux bouts d'une marche (SAUT) */ /* points de passage : ni le haut de la trace, ni le PTU (v0.69.0 : leurs noms, lus à l'Alpha) */
 /* v0.69.0 : ZPN et ZDR repérées par les NOMS des points (lecture de l'Alpha) : zpn.js reçoit la trace avec h = lecture */
 const zxSol = s => Object.assign({}, s, { trace: s.trace.map(p => Object.assign({}, p, { h: pha(p) })), hOpen: pha(s.trace[0]) });
 const zpnSide = (I, s) => { const v = (I.zx || {}).side; return v === 'R' ? 1 : v === 'L' ? -1 : handOf(s, I) === 'gauche' ? -1 : 1; };
@@ -3458,18 +3661,18 @@ function gpxItems() {
   const wpt = (p, name, sym, ele) => `  <wpt ${ll(p)}>${ele != null ? `<ele>${Math.round(ele)}</ele>` : ''}<name>${x(name)}</name><sym>${x(sym)}</sym></wpt>\n`;
   const col = (tag, c) => c ? `<extensions><gpxx:${tag}><gpxx:DisplayColor>${c}</gpxx:DisplayColor></gpxx:${tag}></extensions>` : '';
   const trk = (name, pts, color) => `  <trk><name>${x(name)}</name>${col('TrackExtension', color)}<trkseg>\n` + pts.map(p => `    <trkpt ${ll(p)}></trkpt>\n`).join('') + `  </trkseg></trk>\n`;
-  const MI = traceMini(), tn = (p, i) => (i === s.trace.length - 1 ? 'PTU' : String(Math.round(pha(p)))) + miniTag(MI, i);
+  const MI = traceMini(), tn = (p, i) => p.saut ? sautName(p) : (i === s.trace.length - 1 ? 'PTU' : String(Math.round(pha(p)))) + miniTag(MI, i); /* v0.72.0 : point SAUT */
   const STAR = 'Waypoint', ZSYM = String(prm.gpxZoneSym || '').trim() || STAR, ouv = s.attachOuv || s.trace[0];
   const A = [], add = (k, g, t, d, sec, xml, hid) => A.push({ k, g, t, d, sec, xml, hid }); /* hid : morceau d'un élément déjà listé (même clé), pas de ligne à lui */
   // Points : ZMT et zones de posé (cible si le symbole est connu), OUV, points de passage et PTU (étoiles), autres points
   if (zmtOf()) add('zmt', 'zmt', 'ZMT', 'zone de mise à terre', 0, wpt(zmtOf(), 'ZMT', ZSYM, zmtElev()));
   add('ouv', 'ouv', 'OUV', 'point d\'ouverture', 0, wpt(ouv, 'OUV', 'Flag, Blue', s.elev0 + s.hOpen));
-  s.trace.forEach((p, i) => { if (i === s.trace.length - 1 || (i === 0 && Calc.dist(p, ouv) < 300)) return; /* le haut de la trace = OUV (à quelques dizaines de mètres près quand le vecteur a glissé) */ add('wp' + i, 'wp', tn(p, i), 'point de passage', 0, wpt(p, tn(p, i), STAR, s.elev0 + p.h)); });
+  s.trace.forEach((p, i) => { if (i === s.trace.length - 1 || (i === 0 && Calc.dist(p, ouv) < 300) || p.saut === 2) return; /* le haut de la trace = OUV (à quelques dizaines de mètres près quand le vecteur a glissé) */ add('wp' + i, 'wp', tn(p, i), p.saut ? sautRule(p) : 'point de passage', 0, wpt(p, tn(p, i), STAR, s.elev0 + (p.saut ? s.trace[i - 1].h : p.h))); });
   add('ptu', 'ptu', 'PTU', 'point d\'entrée', 0, wpt(I.ptu, 'PTU', STAR, s.elev0 + I.hPtu));
   I.points.forEach(pt => { const alt = pt.kind === 'alt', g = alt ? 'alt' : pt.kind === 'zd' ? 'zd' : pt.auto === 'S' ? 'sum' : 'free', nm = pointLabel(pt) || (alt ? 'ZMT ALT' : 'POINT');
     add('pt' + pt.id, g, nm, alt ? 'zone de posé alternative' : pt.kind === 'zd' ? 'zone délicate' + (pt.role === 'deb' ? ' (début)' : pt.role === 'fin' ? ' (fin)' : '') : pt.auto === 'S' ? 'sommet' : 'point libre', 0, wpt(pt, nm, alt ? ZSYM : 'Pin, Blue', pt.elev)); });
   // Trace : itinéraire de l'ouverture terminée au PTU (lu comme une ligne par son téléphone, comme celui de CASPER)
-  add('trace', 'trace', 'Trace', 'ligne de l\'ouverture au PTU', 1, `  <rte><name>${x('TRACE ' + I.name)}</name>${col('RouteExtension', 'Magenta')}\n` + s.trace.map((p, i) => `    <rtept ${ll(p)}><ele>${Math.round(s.elev0 + p.h)}</ele><name>${x(tn(p, i))}</name><sym>${STAR}</sym></rtept>\n`).join('') + `  </rte>\n`);
+  add('trace', 'trace', 'Trace', 'ligne de l\'ouverture au PTU', 1, `  <rte><name>${x('TRACE ' + I.name)}</name>${col('RouteExtension', 'Magenta')}\n` + s.trace.map((p, i) => p.saut === 1 ? '' : `    <rtept ${ll(p)}><ele>${Math.round(s.elev0 + p.h)}</ele><name>${x(tn(p, i))}</name><sym>${STAR}</sym></rtept>\n`).join('') + `  </rte>\n`);
   // Vecteur : une ligne, un trait à droite du sens de vol à chaque sortie
   { const g = s.vec.green, d = Calc.toLocal(g, s.vec.red), n = Math.hypot(d.x, d.y) || 1, r = { x: d.y / n, y: -d.x / n }, Lt = Math.max(5, +prm.gpxTick || 80), V = [g];
     s.vec.exits.forEach(e => { V.push(e, Calc.fromLocal(e, { x: r.x * Lt, y: r.y * Lt }), e); }); V.push(s.vec.red);
@@ -3545,8 +3748,8 @@ function roadmapText() {
      déplacé, c'est plus loin sur la trace et au-dessus d'elle (hauteur gardée, ou CDO arrondie à la centaine). La feuille part de là. */
   let j0 = 0, f0 = 1; const cutS = +s.slide > 1 && s.attachOuv ? +s.slide : 0;
   if (cutS) { let c = 0; for (let i = 1; i <= n; i++) { const L = Calc.dist(T[i - 1], T[i]); if (c + L > cutS + 1) { j0 = i; f0 = (c + L - cutS) / L; break; } c += L; } }
-  const R = j0 ? [{ name: 'OUV', h: s.hOpen, p: s.attachOuv }] : [];
-  T.forEach((p, i) => { if (i >= j0) R.push({ name: i === 0 && !j0 ? 'OUV' : i === n ? 'PTU' : String(Math.round(pha(p))) + miniTag(MI, i), h: p.h, p }); });
+  const R = j0 ? [{ name: 'OUV', h: s.hOpen, a: altiAt(s.attachOuv, s.hOpen), p: s.attachOuv }] : [];
+  T.forEach((p, i) => { if (i >= j0) R.push({ name: i === 0 && !j0 ? 'OUV' : i === n ? 'PTU' : p.saut === 2 ? sautName(p) : p.saut === 1 ? '  après le saut' : String(Math.round(pha(p))) + miniTag(MI, i), h: p.h, a: i === n ? altiAt(p, p.h) : pha(p), p }); }); /* v0.72.0 : marche = deux lignes (arrivée en haut, SAUT-n ; reprise en bas) ; colonne Hauteur en lecture de l'Alpha (elle était restée en hauteur vraie en v0.69.0) */
   const above = j0 ? s.hOpen - (s.attachH != null ? s.attachH : s.hOpen) : 0;
   if (above > 20) out.push(`Ouverture ${nb(above)} m au-dessus de la trace (trace à ${nb(s.attachH)} m à cet endroit) : rejoindre les hauteurs des points à la descente rapide.`);
   out.push('');
@@ -3565,7 +3768,7 @@ function roadmapText() {
     let D = 0, tt = 0;
     R.forEach((r, i) => { const name = r.name, p = r.p, nx = i < m ? lg[i] : null;
       const next = nx ? col(hdgN(s.cap), 7) + col(km(nx.L), 8, 1) + col(mmss(nx.t), 9, 1) : zmt && dZ > 1 ? col(hdgN(Calc.bearingOf(toZ)), 7) + col(km(dZ), 8, 1) + col('--', 9, 1) : col('--', 7) + col('--', 8, 1) + col('--', 9, 1);
-      out.push(col(name, 16) + col(nb(r.h), 9, 1) + '  | ' + col(km(D), 8, 1) + col(mmss(tt), 9, 1) + ' | ' + next + '  | ' + fmtPos(p));
+      out.push(col(name, 16) + col(nb(r.a != null ? r.a : r.h), 9, 1) + '  | ' + col(km(D), 8, 1) + col(mmss(tt), 9, 1) + ' | ' + next + '  | ' + fmtPos(p));
       if (nx) { D += nx.L; tt += nx.t; } });
     if (zmt) out.push(col('ZMT (posé)', 16) + col('0', 9, 1) + '  | ' + col(km(D + dZ), 8, 1) + col('--', 9, 1) + ' | ' + col('--', 7) + col('--', 8, 1) + col('--', 9, 1) + '  | ' + fmtPos(zmt));
     out.push('');
@@ -3680,10 +3883,13 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   if (SH.trace) { line(sol.trace, 'rgba(0,0,0,.6)', 7); line(sol.trace, C_TRACE, 3.6); }
   if (SH.trace && SH.sum) zdSpans().forEach(z => line(traceSlice(sol.trace, z.s0, z.s1), z.stale || PB.ids.has(z.zid) ? 'rgba(255,140,0,.75)' : 'rgba(179,136,255,.75)', 7, [10, 8]));
   if (SH.trace) { const MI = traceMini(), k0 = sol.trace.length - 1, TPc = sol.trace.map(toC), flat = Math.abs(TPc[k0].x - TPc[0].x) > Math.abs(TPc[k0].y - TPc[0].y); let last = null;
-    sol.trace.forEach((p, i) => { if (i === k0) return; const mi = MI[i] != null, col = mi ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, c = dot(p, col, mi ? 6 : 4);
+    sol.trace.forEach((p, i) => { if (i === k0 || p.saut === 2) return; if (p.saut === 1) { const c = dot(p, C_TRACE, 6); last = c; shadowText(sautName(p), c.x + 10 * u, c.y, C_TRACE, 10); return; } const mi = MI[i] != null, col = mi ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, c = dot(p, col, mi ? 6 : 4);
       const far = !last || Math.hypot(c.x - last.x, c.y - last.y) >= (flat ? 26 : 20) * u || i === 0, farPtu = Math.hypot(c.x - TPc[k0].x, c.y - TPc[k0].y) >= 30 * u, show = far && (farPtu || i === 0); if (show) last = c;
       if (i === 0) { if (mi || !(sol.attachOuv && Math.hypot(toC(sol.attachOuv).x - c.x, toC(sol.attachOuv).y - c.y) < 46 * u)) shadowText(fmtInt(pha(p)) + miniTag(MI, i), c.x - 12 * u, c.y - 16 * u, col, 10, 'right'); } /* début de trace : plus de nom (v0.46.0) */
       else if (show || mi) shadowText(fmtInt(pha(p)) + miniTag(MI, i), c.x + 10 * u, c.y, col, 10); }); }
+  if (SH.trace) { const RL = relNow(); if (RL && RL.ok) RL.parts.forEach(P => { /* v0.72.0 : portion trop près du relief, triangle orange et ce qui manque, comme sur la carte */
+    line(traceSlice(sol.trace, P.s0, P.s1), C_REL, 6); const c = toC(P.top); g.save(); g.beginPath(); g.moveTo(c.x, c.y - 9 * u); g.lineTo(c.x + 8 * u, c.y + 5 * u); g.lineTo(c.x - 8 * u, c.y + 5 * u); g.closePath(); g.fillStyle = C_REL; g.fill(); g.lineWidth = 1.2 * u; g.strokeStyle = '#111'; g.stroke(); g.restore();
+    const w = toC(P.worst); shadowText(`il manque ${fmtInt(P.miss)} m`, w.x + 10 * u, w.y - 12 * u, C_REL, 10); }); }
   { const ZC = zxCalc(); /* v0.66.0 : ZDR et ZPN, comme sur la carte */
     ['zdr', 'zpn'].forEach(k => { const r = ZC[k]; if (!r || !r.ok || !SH[k]) return; line(r.line, 'rgba(0,0,0,.55)', 5); line(r.line, C_TRACE, 2.2, [8, 6]);
       const cv = r.line.map(toC); let len = 0; for (let i = 1; i < cv.length; i++) len += Math.hypot(cv[i].x - cv[i - 1].x, cv[i].y - cv[i - 1].y);
@@ -3803,7 +4009,7 @@ function pdfDataPages(doc) {
   y += 3; title(`Équipe (${I.team.length}) - vert + ${fmt1(+I.tGreen)} s, rouge ${fmt1(+I.tRed)} s après le dernier`);
   I.team.forEach((p, i) => { const c = prm.canopies.find(q => q.id === p.canopy) || prm.canopies[0]; row(`${i + 1}. ${p.name || 'Para ' + (i + 1)}${i === sol.dropIdx ? '  (para sur la trace)' : ''}`, `${c.name} (à 1 000 m et 150 kg : Vx ${fmt1(+c.vx)}, Vz ${fmtQ(+(+c.vz).toFixed(2))}, finesse ${fmtQ(+(c.vx / c.vz).toFixed(2))}) - MTE ${fmtInt(+p.mte > 0 ? +p.mte : MTE_DEF)} kg - sortie à ${fmt1(sol.ex.te[i])} s`); });
   y += 3; title('Points de la trace (hauteur au-dessus du sol de la ZMT)');
-  { const MI = traceMini(); sol.trace.forEach((p, i) => row((i === 0 ? `Début de trace  ${fmtInt(pha(p))} m` : i === sol.trace.length - 1 ? `PTU  ${fmtInt(p.h)} m` : `${fmtInt(pha(p))} m`) + (MI[i] != null ? `  (mini ${fmtInt(MI[i])} m alti)` : ''), fmtPos(p))); }
+  { const MI = traceMini(); sol.trace.forEach((p, i) => row((p.saut ? `${sautName(p)} ${p.saut === 2 ? '(haut)' : '(bas)'}  ${fmtInt(pha(p))} m` : i === 0 ? `Début de trace  ${fmtInt(pha(p))} m` : i === sol.trace.length - 1 ? `PTU  ${fmtInt(p.h)} m` : `${fmtInt(pha(p))} m`) + (MI[i] != null ? `  (mini ${fmtInt(MI[i])} m alti)` : ''), fmtPos(p))); }
   if (!F) return;
   doc.addPage('a4', 'portrait');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(clean(`Vents à la verticale du PTU - ${fmtWhen(current.when).replace(' ', ' à ')}`), 15, 18);
@@ -4222,16 +4428,17 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
   { id: 'files', z: 1, t: 'Fichiers de la zone', d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
     auto: () => current.files.length > 0 || current.zrt.length > 0 || Object.keys(current.net).some(k => current.net[k]),
     btns: () => [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']]), go: () => goSec('zones', 'Fichiers de la zone') },
+  /* v0.72.0 (Henri, 10/12) : Équipe AVANT la ZMT et le PTU — la trace et le couloir de contrôle du relief sont justes dès la pose du PTU */
+  { id: 'team', t: 'Équipe', d: 'Vérifie la composition et la configuration de l\'équipe (voiles, masses, temps de sortie) : la trace en dépend dès la pose du PTU.', go: () => goSec('isv', 'Équipe') },
   { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && current.zmt), go: () => startPlacing('Z') },
   { id: 'ptu', t: 'Point d\'entrée PTU', d: 'Pose le PTU : la trace apparaît.', auto: () => !!isv().ptu, go: () => startPlacing('P') },
-  { id: 'team', t: 'Équipe', d: 'Vérifie la composition et la configuration de l\'équipe.', go: () => goSec('isv', 'Équipe') },
   /* v0.51.0 (Henri) : passage à plusieurs équipes — pour chaque équipe : Équipe, ZMT, PTU ; une fois toutes les équipes posées :
      Vecteur puis « Arrondir » le cap avion du passage ; ensuite seulement les étapes de trace de chaque équipe.
      lk = équipe suivante seulement ; pa = toute équipe d'un passage ; p = étape gardée par la première équipe (commune au passage) */
   { id: 'tzmt', lk: 1, t: 'ZMT de l\'équipe', d: 'Pose la ZMT de cette équipe. Pour prendre la même zone qu\'une autre équipe, touche SA ZMT : son PTU est repris avec, et le passage est recalé.', auto: () => isv().zst !== 'todo', go: () => startTeamPlace(), goL: 'Poser' },
   { id: 'tptu', lk: 1, t: 'PTU de l\'équipe', d: 'Pose le PTU de cette équipe. Pointillé intérieur : possible sans rien bouger. Pointillé extérieur : possible en décalant le passage. Sa trace apparaît.', auto: () => teamPlaced(isv()), go: () => startTeamPlace(), goL: 'Poser' },
   { id: 'pall', pa: 1, t: 'Toutes les équipes du passage posées', d: 'Chaque équipe du passage doit avoir sa ZMT et son PTU avant de vérifier le vecteur et d\'arrondir le cap avion.', auto: () => passTeams().every(teamPlaced), go: () => { const X = passTeams().find(x => !teamPlaced(x)); if (X) { if (current.cur !== X.id) openIsv(X.id); setTimeout(startTeamPlace, 60); } }, goL: 'Poser' },
-  { id: 'vec', t: 'Vecteur de largage', tr: 1, mv: 'vec', /* v0.52.7 (Henri) : à revérifier seulement si le vecteur a bougé */ d: 'Vérifie sa position avec les points d\'ouverture (OUV = para sur la trace), les points d\'ouverture OSO et les points de posé OSO (point haut). Les points d\'ouverture et les projections du vert et du rouge après dérive sous RSE doivent rester dans la zone de relaxation. Appui long sur le vecteur ou sur un de ces points : déplacer ou rentrer le long de la trace, en gardant ou en changeant la hauteur d\'ouverture ; points vert et rouge : pivoter (la trace ne bouge pas).', go: fitVec },
+  { id: 'vec', t: 'Vecteur de largage', tr: 1, mv: 'vec', need: () => !relBad(), /* v0.72.0 (Henri) : ne se valide pas tant que la trace passe trop près du relief */ /* v0.52.7 (Henri) : à revérifier seulement si le vecteur a bougé */ d: 'Vérifie sa position avec les points d\'ouverture (OUV = para sur la trace), les points d\'ouverture OSO et les points de posé OSO (point haut). Les points d\'ouverture et les projections du vert et du rouge après dérive sous RSE doivent rester dans la zone de relaxation. Appui long sur le vecteur ou sur un de ces points : déplacer ou rentrer le long de la trace, en gardant ou en changeant la hauteur d\'ouverture ; points vert et rouge : pivoter (la trace ne bouge pas). Relief : l\'étape ne se valide pas tant qu\'une portion de la trace est en orange (moins que la marge au-dessus du terrain) ; corrige à la main ou avec « Corriger ».', go: fitVec },
   { id: 'caps', p: 1, t: () => (passInfo() ? 'Cap avion du passage' : 'Cap para et cap avion'), tr: 1, auto: capsRound, d: () => (passInfo() ? 'Arrondis le cap avion à la dizaine pour simplifier les consignes : le passage tourne autour de son milieu et rentre juste ce qu\'il faut pour que toutes les équipes restent dans leur zone. Ce n\'est jamais fait d\'office : « Passer » le laisse tel quel. Les caps para découlent de la position de chaque équipe ; ils sont donnés arrondis dans le Briefing.' : 'Arrondis-les à la dizaine pour simplifier les consignes ; tu peux ensuite forcer une autre valeur.'), go: roundCaps, goL: 'Arrondir' },
   { id: 'oso', t: 'Points OSO', tr: 1, noRt: 1, need: () => isv().points.some(q => q.kind === 'alt' && altPos(q).oso), /* v0.52.6 (Henri) : plus validée toute seule (on pose souvent 2 points OSO) : « Fait » à la main ; need = contrôle permanent */ d: 'Pose au moins une zone de posé alternative près des points de posé OSO (point haut) : elle se nomme OSO toute seule.', go: () => { fitOso(); placeAlt(); }, goL: 'Poser' },
   { id: 'cl', t: 'Point court et point long', tr: 1, pts: 1, auto: () => isv().points.some(q => q.kind === 'alt' && altPos(q).court) && isv().points.some(q => q.kind === 'alt' && altPos(q).long),
@@ -4274,7 +4481,8 @@ function stepMoved(st, r) {
   return isv().points.some(q => (st.mv === 'S' ? q.auto === 'S' : q.kind === 'zd') && sStale(q)); }
 async function finalReview() { if (!sol || !sol.ok || !sol.trace) return; const p = openCut(); await new Promise(r => setTimeout(r, 60));
   const pts = sol.trace.map(q => ({ lat: q.lat, lng: q.lng })), z = zmtOf(), I = isv(); if (z) pts.push(z); if (I.ptu) pts.push(I.ptu); fitBox(pts); await p; }
-function stepSet(id, s) { const st = STEPS.find(x => x.id === id), H = st ? stepHost(st) : isv(); H.steps = H.steps || {}; if (s) H.steps[id] = { s, sig: traceSig() }; else delete H.steps[id];
+function stepSet(id, s) { if (s === 'done' && id === 'vec' && relBad()) { toast('Relief : la trace passe trop près du terrain (portion orange). Corrige avant de valider le vecteur.'); return; } /* v0.72.0 */
+  const st = STEPS.find(x => x.id === id), H = st ? stepHost(st) : isv(); H.steps = H.steps || {}; if (s) H.steps[id] = { s, sig: traceSig() }; else delete H.steps[id];
   if (s === 'done' && id === 'vec' && sol && sol.ok) Object.assign(H.steps[id], { vg: { lat: sol.vec.green.lat, lng: sol.vec.green.lng }, vr: { lat: sol.vec.red.lat, lng: sol.vec.red.lng } });
   /* v0.66.18 (Henri, 09/12) : fin de l'étape 15 (ZPN, prévue ou non) → la coupe s'ouvre toute seule et la carte se cadre sur toute la trace,
      au-dessus de la fenêtre de la coupe, pour relire l'ensemble (remplace l'étape « Vérification sur la coupe » de la 0.66.17, refusée) */
@@ -4326,7 +4534,7 @@ function syncSteps() {
   const st = SL[i], s = states[i], pr = st.chk ? stepProblems(st.chk) : [];
   /* v0.35.7 (Henri : bandeaux trop gros) : explication derrière un bouton ⓘ (bulle au-dessus du bandeau, ✕ pour fermer) ; seul un contrôle en défaut reste écrit */
   bar.innerHTML = `<div class="sh">Étape ${i + 1}/${n} · ${esc(stepT(st))}${s === 'recheck' ? ' <span class="rc">à revérifier</span>' : ''} <button class="sinfo" title="Explication">i</button></div><div class="sb"></div>`; /* v0.35.11 (Henri) : plus la liste des défauts dans le bandeau (les points en défaut sont orange sur la carte) ; elle reste dans la bulle ⓘ */
-  bar.querySelector('.sinfo').onclick = () => !$('stepInfo').classList.contains('hidden') ? hideStepInfo() : showStepInfo( /* v0.35.13 (Henri) : réappui sur ⓘ = fermer */(s === 'recheck' ? 'À revérifier : la trace a bougé depuis que cette étape a été faite. ' : '') + stepD(st) + (pr.length ? ' En défaut (orange sur la carte) : ' + pr.map(x => x.txt).join(' ; ') : ''));
+  bar.querySelector('.sinfo').onclick = () => !$('stepInfo').classList.contains('hidden') ? hideStepInfo() : showStepInfo( /* v0.35.13 (Henri) : réappui sur ⓘ = fermer */(s === 'recheck' ? 'À revérifier : la trace a bougé depuis que cette étape a été faite. ' : '') + (st.id === 'vec' && relBad() ? `Relief : il manque ${fmtInt(relNow().miss)} m sous la trace (portion orange, triangle orange sur le terrain le plus haut). ` : '') + stepD(st) + (pr.length ? ' En défaut (orange sur la carte) : ' + pr.map(x => x.txt).join(' ; ') : ''));
   if (stepInfoFor !== st.id) hideStepInfo(); stepInfoFor = st.id;
   const sb = bar.querySelector('.sb'), btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; sb.append(b); };
   if (pr.length) { btn('Reculer le point d\'alerte', () => miniBack(pr[0].k)); btn('Poser une zone', placeAlt); }
@@ -4347,8 +4555,11 @@ function syncStepBar() { /* masqué quand la feuille du bas ou la coupe est ouve
   const bar = $('stepBar'), w = $('sumWarn'), busy = (() => { try { return !!(ptOpen || placing || suspended || zxOpen || whenFirst); } catch (e) { return false; } })() /* v0.66.0 : le bandeau de réglage ZDR / ZPN prend la place */, hide = busy || (() => { try { return !!showOpen; } catch (e) { return false; } })() || (!guideOn() && !stepFocus) || !$('sheet').classList.contains('hidden') || !$('cutBox').classList.contains('hidden');
   bar.classList.toggle('off', hide); avoidQuick(bar); if (hide || bar.classList.contains('hidden')) hideStepInfo();
   w.style.bottom = !bar.classList.contains('hidden') && !hide ? `calc(${bar.offsetHeight + 52}px + env(safe-area-inset-bottom))` : '';
-  avoidQuick(w); placeMeasBox();
+  avoidQuick(w); placeRelWarn(); placeMeasBox();
 }
+/* v0.72.0 : alerte relief, posée au-dessus du bandeau d'étape et de « la trace a bougé » */
+function placeRelWarn() { const rw = $('relWarn'), bar = $('stepBar'), w = $('sumWarn'); if (!rw || rw.classList.contains('hidden')) return; const on = !bar.classList.contains('hidden') && !bar.classList.contains('off');
+  rw.style.bottom = `calc(${(on ? bar.offsetHeight + 52 : 44) + (w.classList.contains('hidden') ? 0 : w.offsetHeight + 6)}px + env(safe-area-inset-bottom))`; avoidQuick(rw); }
 /* v0.34.0 (photo d'Henri sur iPhone) : le bandeau d'étape couvrait le bouton 📏 de la colonne de gauche → s'il chevauche un bouton
    de la colonne, il démarre à droite de la colonne. Piège : lire la position des BOUTONS, jamais la largeur de #quick (bug Safari). */
 function avoidQuick(el) {

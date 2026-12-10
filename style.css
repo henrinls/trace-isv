@@ -326,6 +326,12 @@ table.vals tr.hi td:last-child{color:#ffd400;font-size:16px}table.vals tr.hi td:
 #sumWarn.hidden{display:none}
 #sumWarn button{flex:none;background:#111;color:#ff8c00;border:1px solid #111;padding:6px 16px;font-weight:700;border-radius:9px}
 #banner:not(.hidden)~#sumWarn{display:none}
+/* v0.72.0 : alerte du contrôle du relief (même allure que « la trace a bougé », posée au-dessus) */
+#relWarn{position:fixed;bottom:calc(44px + env(safe-area-inset-bottom));left:12px;right:72px;background:#ff8c00;color:#111;font-weight:600;font-size:13px;padding:7px 10px;border-radius:10px;z-index:999;display:flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#relWarn.hidden{display:none}#relWarn span{flex:1}
+#relWarn button{flex:none;background:#111;color:#ff8c00;border:1px solid #111;padding:6px 9px;font-weight:700;border-radius:9px}
+#banner:not(.hidden)~#relWarn{display:none}
+.tri.trio span{border-bottom-color:#ff8c00}
 #cutAddS{position:absolute;width:36px;height:30px;padding:0;border-radius:10px;background:rgba(30,30,30,.95);border:2px solid #b388ff;color:#b388ff;font-weight:800;font-size:14px;z-index:2;touch-action:manipulation}
 #cutAddS.hidden{display:none}
 
@@ -422,7 +428,7 @@ h3.hgchk{display:flex;align-items:center;gap:8px}.gchk{display:inline-flex;align
 .zrtl span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font-size:11px;font-weight:600;line-height:1.25;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}
 .zvl span{pointer-events:auto;cursor:pointer;font-size:12px;padding:2px 4px}.zvl.sel span{background:rgba(0,0,0,.55);border-radius:6px}
 .zvn i{position:absolute;transform:translate(-50%,-50%);min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#fff;color:#111;font:700 11px/18px -apple-system,Helvetica,Arial,sans-serif;text-align:center;border:1px solid #111}
-body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,body.zv #bannerInfo,body.zv #sumWarn,body.zv #supBar,body.zv #showPop,body.zv #vecPop,body.zv #ptPop,body.zv #archBar{display:none!important}
+body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,body.zv #bannerInfo,body.zv #sumWarn,body.zv #relWarn,body.zv #supBar,body.zv #showPop,body.zv #vecPop,body.zv #ptPop,body.zv #archBar{display:none!important}
 #zvTop{position:fixed;top:0;left:0;right:0;z-index:1600;background:#ffd400;color:#111;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;font-size:13px;line-height:1.35;box-shadow:0 2px 8px rgba(0,0,0,.5)}#zvTop.hidden{display:none}#zvTop b{display:block;font-size:15px}#zvTop small{display:block;font-size:12px}#zvTop small.out{font-weight:700;background:#ff8c00;border-radius:6px;padding:2px 6px;margin:3px 0}#zvTop u{cursor:pointer}
 #zvBar{position:fixed;left:0;right:0;bottom:0;z-index:1610;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#181818;border-top:1px solid #444}#zvBar.hidden{display:none}#zvBar button{flex:1;min-height:44px;padding:0 4px;font-size:13px;font-weight:700}
 #zvPanel,#zvList{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:1605;max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#1d1d1d;border-top:2px solid #ffd400;border-radius:14px 14px 0 0;padding:8px 12px 14px}#zvPanel.hidden,#zvList.hidden{display:none}
