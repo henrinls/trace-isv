@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.70.0';
+const VERSION = '0.71.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1708,8 +1708,8 @@ async function ensureWx(force, date) {
   finally { wxBusy = false; fillInputs(); redraw(); }
 }
 function setWhen(w) { current.when = w; setTimeout(() => { try { syncTUse(); } catch (e) { } }, 0); const I = isv(); passTeams(I).forEach(x => { x.when = w; if (x.nameAuto) x.name = isvAutoName(x); }); { const L0 = passLead(I); if (L0) passRename(L0, isvAutoName(L0)); } /* v0.50.0 : date et heure communes au passage */ I.when = w; if (I.nameAuto) I.name = isvAutoName(I); persist(); fillInputs(); redraw(); ensureWx(false); }
-$('qWhen').addEventListener('click', () => { $('jumpBox').classList.toggle('hidden'); syncJump(); });
-$('jumpOk').addEventListener('click', () => { $('jumpBox').classList.add('hidden'); });
+$('qWhen').addEventListener('click', () => { $('jumpBox').classList.toggle('hidden'); syncJump(); if ($('jumpBox').classList.contains('hidden')) closeWhenFirst(); });
+$('jumpOk').addEventListener('click', () => { $('jumpBox').classList.add('hidden'); closeWhenFirst(); });
 $('j_minus').addEventListener('click', () => setWhen(shiftWhen(current.when, -1)));
 $('j_plus').addEventListener('click', () => setWhen(shiftWhen(current.when, 1)));
 $('j_now').addEventListener('click', () => { setWhen(nowWhen()); ensureWx(true); });
@@ -3174,8 +3174,15 @@ async function startNewZone(center, zoom) {
   resetMarkers(); stopMeasure();
   map.setView([center.lat, center.lng], current.zoom);
   closeSheet(); fillInputs(); persist(); draw(); placeBanner(); /* v0.57.0 (Henri, 01/12) : plus de pose de la ZMT d'office — il faut d'abord les cartes (fond, altitudes, ZRT, météo) pour savoir où la poser */
-  toast(`« ${n} » créée${guideOn() ? ' : suis le bandeau jaune (fichiers de la zone, puis ZMT)' : ' : charge ses fichiers ou autorise Internet (☰ Zones › Fichiers de la zone), puis pose la ZMT'}`);
+  toast(`« ${n} » créée : règle la date, l'heure et le FL du saut${guideOn() ? ', puis suis le bandeau jaune (fichiers de la zone, puis ZMT)' : ', puis charge ses fichiers ou autorise Internet (☰ Zones › Fichiers de la zone) et pose la ZMT'}`);
+  openWhenFirst();
 }
+/* v0.71.0 (Henri, 10/12) : à la création d'une zone (étape 1 faite), le bouton vert s'ouvre tout seul — date, heure et FL du saut —
+   AVANT l'étape 2 : le bandeau jaune reste caché tant que la fenêtre est ouverte, OK l'amène sur « Fichiers de la zone ».
+   Ce n'est pas une étape du pas à pas (toujours 15 étapes). But : la trace sort dès le PTU avec les vents de l'heure du saut. */
+var whenFirst = false;
+function openWhenFirst() { whenFirst = true; $('jumpBox').classList.remove('hidden'); syncJump(); try { syncStepBar(); } catch (e) {} }
+function closeWhenFirst() { if (!whenFirst) return; whenFirst = false; try { syncSteps(); } catch (e) {} }
 $('btnNewZone').addEventListener('click', () => { $('searchResults').innerHTML = ''; $('nzDlg').classList.remove('hidden'); });
 $('nzCancel').addEventListener('click', () => $('nzDlg').classList.add('hidden'));
 $('nzMap').addEventListener('click', () => { const c = map.getCenter(); startNewZone({ lat: c.lat, lng: c.lng }, map.getZoom()); });
@@ -4209,7 +4216,7 @@ function fitOso() { const pts = greyPoints() || lowPoints() || []; if (!pts.leng
   fitBox(pts); }
 function fitVec() { if (!sol || !sol.ok) return; const pts = [sol.vec.green, sol.vec.red]; (lowPoints() || []).forEach(p => pts.push(p)); (greyPoints() || []).forEach(p => pts.push(p)); closeSheet(); fitBox(pts); }
 const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après les caps, zones intermédiaires juste avant court/long */
-  { id: 'zone', z: 1, t: 'Créer la zone', d: 'Crée la zone (☰ › ＋ Nouvelle zone) : ses documents et sa ZMT lui appartiennent.', auto: () => !!current.id, go: () => { closeSheet(); $('btnNewZone').click(); } },
+  { id: 'zone', z: 1, t: 'Créer la zone', d: 'Crée la zone (☰ › ＋ Nouvelle zone) : ses documents et sa ZMT lui appartiennent. Ensuite le bouton vert s\'ouvre tout seul : date, heure et FL du saut (la trace sera calculée avec les vents de cette heure-là).', auto: () => !!current.id, go: () => { closeSheet(); $('btnNewZone').click(); } },
   /* v0.64.0 (Henri, 08/12) : fond de carte, altitudes, ZRT et météo = une seule étape. Deux boutons : charger d'un coup tous les fichiers
      de la zone, ou autoriser Internet pour tout. Faite dès qu'un fichier est là ou qu'un accès Internet est donné. */
   { id: 'files', z: 1, t: 'Fichiers de la zone', d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
@@ -4337,7 +4344,7 @@ function hideStepInfo() { const el = $('stepInfo'); if (el) el.classList.add('hi
 /* v0.35.7 (Henri) : coche « bandeaux jaunes » à côté du titre Préparation pas à pas — cochée par défaut ; décochée = aucun bandeau de guidage, la liste continue de suivre ce qui est fait */
 function guideOn() { return store.get('isv.guideBar', true) !== false; }
 function syncStepBar() { /* masqué quand la feuille du bas ou la coupe est ouverte ; l'alerte « trace a bougé » se pose au-dessus */
-  const bar = $('stepBar'), w = $('sumWarn'), busy = (() => { try { return !!(ptOpen || placing || suspended || zxOpen); } catch (e) { return false; } })() /* v0.66.0 : le bandeau de réglage ZDR / ZPN prend la place */, hide = busy || (() => { try { return !!showOpen; } catch (e) { return false; } })() || (!guideOn() && !stepFocus) || !$('sheet').classList.contains('hidden') || !$('cutBox').classList.contains('hidden');
+  const bar = $('stepBar'), w = $('sumWarn'), busy = (() => { try { return !!(ptOpen || placing || suspended || zxOpen || whenFirst); } catch (e) { return false; } })() /* v0.66.0 : le bandeau de réglage ZDR / ZPN prend la place */, hide = busy || (() => { try { return !!showOpen; } catch (e) { return false; } })() || (!guideOn() && !stepFocus) || !$('sheet').classList.contains('hidden') || !$('cutBox').classList.contains('hidden');
   bar.classList.toggle('off', hide); avoidQuick(bar); if (hide || bar.classList.contains('hidden')) hideStepInfo();
   w.style.bottom = !bar.classList.contains('hidden') && !hide ? `calc(${bar.offsetHeight + 52}px + env(safe-area-inset-bottom))` : '';
   avoidQuick(w); placeMeasBox();
