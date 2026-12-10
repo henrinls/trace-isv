@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.73.0';
+const VERSION = '0.73.1';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1456,6 +1456,7 @@ function syncSumWarn() {
   $('sumWarn').classList.toggle('hidden', !moved); try { placeRelWarn(); } catch (e) {}
 }
 $('sumOk').addEventListener('click', () => { const sig = traceSig(); isv().trkAck = sig; persist(); syncSumWarn(); redraw(); });
+$('cutProp').addEventListener('click', () => proposeSummits());
 $('relSee').addEventListener('click', () => seeRelief()); $('relFix').addEventListener('click', () => relFix());
 const miniTag = (M, i) => M[i] != null ? `-MINI${M[i]}` : '';
 const ptElevAsked = new Set();
@@ -2870,6 +2871,7 @@ async function openCut() {
   if (!c) return toast('Pas encore de trace : place la ZMT et le PTU, ou fais une mesure 📏');
   $('cutBox').classList.remove('hidden'); $('qCut').classList.add('on');
   $('cutTitle').textContent = c.mode === 'meas' ? 'Coupe le long de la mesure' : 'Coupe le long de la trace (début → PTU)';
+  $('cutTools').classList.toggle('hidden', c.mode !== 'trace'); /* v0.73.1 (Henri) : « Proposer les sommets » aussi dans la coupe (le bandeau de l'étape est caché quand elle est ouverte) */
   $('cutInfo').textContent = 'Relevé du terrain…'; cutData = null; drawCut();
   const pts = await cutSample(c, 0, c.tot, 300);
   if ($('cutBox').classList.contains('hidden')) return;
