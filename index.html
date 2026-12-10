@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.72.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.73.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.72.0">
+<link rel="stylesheet" href="style.css?v=0.73.0">
 </head>
 <body>
 <div id="map"></div>
@@ -331,6 +331,8 @@
     <h3>Sommets et zones délicates</h3>
     <div class="grid2">
       <div><label>Marge au-dessus du relief, d'un sommet ou d'une fin de zone délicate (m)</label><input id="p_sumMargin" inputmode="numeric"></div>
+      <div><label>Sommets proposés : domination minimale sur leur entourage (m)</label><input id="p_sumProm" inputmode="numeric"></div>
+      <div><label>Sommets proposés : finesse en moins pour écarter un sommet couvert (%)</label><input id="p_sumGlide" inputmode="numeric"></div>
       <div><label>Relief : arrondi des hauteurs proposées, SAUT et PTU (m)</label><input id="p_relRound" inputmode="numeric"></div>
       <div><label>Relief : écart maximal des caps para essayés (°)</label><input id="p_relCapMax" inputmode="numeric"></div>
       <div><label>Trace considérée comme déplacée au-delà de (m)</label><input id="p_routeTol" inputmode="numeric"></div>
@@ -493,29 +495,29 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.72.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.72.0"></script>
-<script src="vendor/mgrs.min.js?v=0.72.0"></script>
-<script src="geo.js?v=0.72.0"></script>
-<script src="undo.js?v=0.72.0"></script>
-<script src="clubs.js?v=0.72.0"></script>
-<script src="wmm.js?v=0.72.0"></script>
-<script src="calc.js?v=0.72.0"></script>
-<script src="canopy.js?v=0.72.0"></script>
-<script src="pass.js?v=0.72.0"></script>
-<script src="zpn.js?v=0.72.0"></script>
-<script src="terrain.js?v=0.72.0"></script>
-<script src="grib.js?v=0.72.0"></script>
-<script src="tiles.js?v=0.72.0"></script>
-<script src="supaip.js?v=0.72.0"></script>
-<script src="zfiles.js?v=0.72.0"></script>
-<script src="windpick.js?v=0.72.0"></script>
-<script src="pdfview.js?v=0.72.0"></script>
-<script src="lpmove.js?v=0.72.0"></script>
-<script src="fonds.js?v=0.72.0"></script>
-<script src="app.js?v=0.72.0"></script>
-<script src="mypos.js?v=0.72.0"></script>
-<script src="offline.js?v=0.72.0"></script>
-<script src="zfiles-ui.js?v=0.72.0"></script>
+<script src="vendor/leaflet.js?v=0.73.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.73.0"></script>
+<script src="vendor/mgrs.min.js?v=0.73.0"></script>
+<script src="geo.js?v=0.73.0"></script>
+<script src="undo.js?v=0.73.0"></script>
+<script src="clubs.js?v=0.73.0"></script>
+<script src="wmm.js?v=0.73.0"></script>
+<script src="calc.js?v=0.73.0"></script>
+<script src="canopy.js?v=0.73.0"></script>
+<script src="pass.js?v=0.73.0"></script>
+<script src="zpn.js?v=0.73.0"></script>
+<script src="terrain.js?v=0.73.0"></script>
+<script src="grib.js?v=0.73.0"></script>
+<script src="tiles.js?v=0.73.0"></script>
+<script src="supaip.js?v=0.73.0"></script>
+<script src="zfiles.js?v=0.73.0"></script>
+<script src="windpick.js?v=0.73.0"></script>
+<script src="pdfview.js?v=0.73.0"></script>
+<script src="lpmove.js?v=0.73.0"></script>
+<script src="fonds.js?v=0.73.0"></script>
+<script src="app.js?v=0.73.0"></script>
+<script src="mypos.js?v=0.73.0"></script>
+<script src="offline.js?v=0.73.0"></script>
+<script src="zfiles-ui.js?v=0.73.0"></script>
 </body>
 </html>

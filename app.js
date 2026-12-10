@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.72.0';
+const VERSION = '0.73.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -29,7 +29,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, sumProm: 300, sumGlide: 20, sumDup: 600, /* v0.73.0 : sommets proposés — domination minimale, finesse en moins pour le tri (%), distance sous laquelle un sommet déjà posé n'est pas doublé */ relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -1124,7 +1124,7 @@ function sautDrop(T, k, seg) { let d = 0; for (let j = k; j + 1 <= seg - 1; j++)
 /* v0.25.0 (Henri) : appui sur un point de passage -MINI de la carte → proposer de basculer le MINI sur le point de la trace d'avant
    (il reprend son nom d'origine ; le précédent prend -MINI recalculé pour sa propre hauteur). Répétable jusqu'à l'OUV. */
 async function miniBack(i) { /* v0.35.5 (Henri) : on peut aussi rebasculer vers l'avant (vers le sommet), jusqu'au point de départ */
-  if (!sol || !sol.ok) return; const T = sol.trace, M = traceMini(), S = M.src[i] || [];
+  if (!sol || !sol.ok) return; const T = sol.trace, M = traceMini(), S = M.lead[i] || M.src[i] || []; /* v0.73.0 : Reculer / Avancer agit sur ce qui fixe la place du point (un point qui en a absorbé un autre les protège tous) */
   if (!S.length) return;
   const canBack = i > 0, canFwd = S.some(q => (q.back || 0) > 0);
   if (!canBack && !canFwd) { toast('C\'est déjà le point d\'ouverture : impossible de remonter plus loin'); return; }
@@ -1159,16 +1159,30 @@ function alphaRef() { const I = isv(), r = (I && I.ptu) || current.zmt; return r
 function altiAt(pt, h) { const pr = alphaRef(); pt = pt || (sol && sol.ok && sol.trace[0]) || null; return pr == null || !pt ? h : Calc.altInd(F, pt, elev0() + h, pr); } /* hauteur vraie au-dessus du sol de la ZMT → lecture de l'Alpha */
 const pha = p => (!p ? 0 : p.ha != null ? p.ha : p.h);
 function cdoA(s) { return s.hCmdA != null ? s.hCmdA : Math.ceil(altiAt(s.attachOuv || (s.trace && s.trace[0]) || isv().ptu, s.hCmd) / 100 - 1e-6) * 100; }
+/* v0.73.0 (Henri, 10/12/2026) : un point d'alerte qui, en reculant, rejoint ou dépasse un autre point d'alerte le fait DISPARAÎTRE : il
+   n'en reste qu'un, dont la hauteur mini couvre tout ce qu'il protège (sommets et fins de zones délicates). Raison : on ne recule au-delà
+   d'un sommet que faute de zone de posé avant le suivant ; le point intermédiaire n'aurait plus d'usage. Chaque « cible » (fin de zone
+   délicate, sommet hors zone, sommet dans une zone = rattaché au point de la zone) a son point k (sumVertex) ; en les prenant de l'amont
+   vers l'aval, une cible dont le point est entre le point d'un groupe et la cible la plus lointaine de ce groupe rejoint le groupe.
+   Valeur du groupe = la plus grande hauteur exigée, CALCULÉE AU POINT DU GROUPE (descente prévue jusqu'à chaque cible).
+   out.src[k] = tout ce que le point protège ; out.lead[k] = ce qui fixe sa place (Reculer / Avancer agit sur eux seuls) ;
+   out.kOf = id d'un sommet ou du début d'une zone → point d'alerte. */
 function traceMini() {
-  const out = []; out.stale = []; out.src = []; if (!sol || !sol.ok || sol.trace.length < 2) return out;
-  const T = sol.trace, mg = +prm.sumMargin || 0, e0 = elev0();
-  const add = (k, m, stale, src) => { if (!(out[k] >= m)) out[k] = m; if (stale) out.stale[k] = true; (out.src[k] = out.src[k] || []).includes(src) || out.src[k].push(src); };
+  const out = []; out.stale = []; out.src = []; out.lead = []; out.kOf = new Map(); if (!sol || !sol.ok || sol.trace.length < 2) return out;
+  const T = sol.trace, mg = +prm.sumMargin || 0, e0 = elev0(), cum = [0]; for (let i = 1; i < T.length; i++) cum.push(cum[i - 1] + Calc.dist(T[i - 1], T[i]));
   const Z = zdPairs().map(z => { const nd = Calc.nearestOn(T, z.d), nf = Calc.nearestOn(T, z.f), k = sumVertex(T, nd.s <= nf.s ? z.d : z.f).k;
     return { z, s0: Math.min(nd.s, nf.s), s1: Math.max(nd.s, nf.s), k, deb: nd.s <= nf.s ? z.d : z.f, fin: nd.s <= nf.s ? z.f : z.d, hf: nd.s <= nf.s ? nf.h : nd.h, segf: nd.s <= nf.s ? nf.seg : nd.seg }; });
-  Z.forEach(Q => { if (typeof Q.fin.elev === 'number') add(Q.k, Math.ceil(Q.fin.elev + mg - e0 + (T[Q.k].h - Q.hf) - sautDrop(T, Q.k, Q.segf)), sStale(Q.deb) || sStale(Q.fin), Q.deb); });
+  const items = [];
+  Z.forEach(Q => { if (typeof Q.fin.elev === 'number') items.push({ k: Q.k, sT: Q.s1, need: k => Math.ceil(Q.fin.elev + mg - e0 + (T[k].h - Q.hf) - sautDrop(T, k, Q.segf)), stale: sStale(Q.deb) || sStale(Q.fin), src: Q.deb }); });
   isv().points.forEach(S => { if (S.auto !== 'S' || typeof S.elev !== 'number') return;
     const n = Calc.nearestOn(T, S), Q = Z.find(q => n.s >= q.s0 - 1 && n.s <= q.s1 + 1), k = Q ? Q.k : sumVertex(T, S).k;
-    add(k, Math.ceil(S.elev + mg - e0 + (T[k].h - n.h) - sautDrop(T, k, n.seg)), sStale(S), Q ? Q.deb : S); });
+    items.push({ k, sT: n.s, need: kk => Math.ceil(S.elev + mg - e0 + (T[kk].h - n.h) - sautDrop(T, kk, n.seg)), stale: sStale(S), src: Q ? Q.deb : S, sid: S.id }); });
+  items.sort((u, v) => u.k - v.k || u.sT - v.sT);
+  const G = []; items.forEach(it => { const g = G[G.length - 1]; if (g && it.k >= g.k && cum[it.k] < g.reach - 1e-6) { g.items.push(it); g.reach = Math.max(g.reach, it.sT); } else G.push({ k: it.k, reach: it.sT, items: [it] }); });
+  G.forEach(g => { const k = g.k; out[k] = Math.max(...g.items.map(it => it.need(k)));
+    if (g.items.some(it => it.stale)) out.stale[k] = true;
+    out.src[k] = [...new Set(g.items.map(it => it.src))]; out.lead[k] = [...new Set(g.items.filter(it => it.k === k).map(it => it.src))];
+    g.items.forEach(it => { out.kOf.set(it.src.id, k); if (it.sid) out.kOf.set(it.sid, k); }); });
   out.forEach((m, k) => { if (m != null) out[k] = Math.ceil(altiAt(T[k], m)); }); /* v0.69.0 : hauteur vraie exigée → lecture de l'Alpha au point */
   return out;
 }
@@ -1246,7 +1260,7 @@ async function reliefOf(S, I, maxPts) {
   const parts = G.map(L0 => { let wq = L0[0], tq = L0[0]; L0.forEach(q => { if (q.def > wq.def) wq = q; if (q.z > tq.z) tq = q; });
     const s0 = Math.max(C.sO, L0[0].s - (L0.length < 2 ? st / 2 : 0)), s1 = Math.min(C.sE, L0[L0.length - 1].s + (L0.length < 2 ? st / 2 : 0));
     return { s0, s1, miss: Math.ceil(wq.def), worst: { s: wq.s, lat: wq.lat, lng: wq.lng }, top: { s: tq.s, lat: tq.top.lat, lng: tq.top.lng, z: tq.z } }; });
-  return Object.assign(base, { parts, stn: Q.map(q => ({ s: q.s, z: q.z })), miss: parts.reduce((a, P) => Math.max(a, P.miss), 0), step: st, n: pts.length, unk: Math.round(100 * unk / pts.length) });
+  return Object.assign(base, { parts, stn: Q.map(q => ({ s: q.s, z: q.z, tl: q.top ? q.top.lat : null, tg: q.top ? q.top.lng : null })), /* v0.73.0 : + position du point le plus haut (sommets proposés) */ miss: parts.reduce((a, P) => Math.max(a, P.miss), 0), step: st, n: pts.length, unk: Math.round(100 * unk / pts.length) });
 }
 function scheduleRelief() { clearTimeout(reliefT); if (reliefOff) return; relPend = true; reliefT = setTimeout(runRelief, 450); try { syncRelWarn(); } catch (e) {} }
 async function runRelief() {
@@ -1347,6 +1361,56 @@ async function relFixCap() {
   const k = await choose(`Cap para actuel ${hdg(sol.cap)}, trace ${fmt1(sol.length / 1000)} km. Caps ronds les plus proches qui passent le relief${found.L && found.R ? '' : found.L ? ' (aucun à droite)' : ' (aucun à gauche)'} ; le vecteur se replace tout seul :`, ['L', 'R'].filter(x => found[x]).map(x => [x, lab(found[x])]));
   if (!k || !found[k]) return; I.capManual = trueOf(found[k].c); I.manual = null; I.along = null; solKey = null; changed(true); toast(`CAP PARA ${hdg(I.capManual)} : contrôle du relief…`);
 }
+/* ===== v0.73.0 (Henri, 10/12/2026) : SOMMETS PROPOSÉS =====
+   Bouton « Proposer les sommets » de l'étape Coupe et sommets. Profil = terrain le plus haut du couloir de contrôle du relief (relief.stn,
+   même couloir et même fin au point 500). Deux règles, toujours ensemble (Henri : pas de choix) :
+   1. vrai sommet : il domine son entourage d'au moins prm.sumProm (300 m) ; les reliefs de X / 2 à X sont montrés en gris (choix de Claude : en dessous, trop de bosses) — « relief propre » (prominence) mesuré sur ce profil : on
+      descend de chaque côté jusqu'à un point plus haut (ou au bout du profil), base = le plus haut des deux creux. Un seul sommet par
+      massif découle de la règle (une pointe secondaire ne domine pas son col de 300 m).
+   2. tri : en partant de l'OUV, un sommet B est écarté s'il est couvert par un sommet A déjà retenu : écart trace-sommet de B ≥ écart de A
+      + prm.sumGlide (20 %) de la descente de la trace entre A et B (voile moins bonne que prévu). Qui passe A passe alors B.
+   Pas de filtre sur l'écart à la trace (Henri : un para peut finir 2 000 m sous la trace après une procédure de secours, et doit aller le
+   plus loin possible). Les sommets retenus sont posés comme des S ordinaires (violets, points d'alerte habituels) ; un sommet déjà posé
+   à moins de prm.sumDup m n'est pas doublé (choix de Claude : 600 m). Les écartés sont montrés en gris sur la coupe avec leur raison,
+   tant que la trace n'a pas bougé (sumProp, en mémoire seulement). Coupe : appui bref sur un S = proposer de le supprimer ; sur un écarté
+   = proposer de l'ajouter (choix de Claude). */
+var sumProp = null;
+function sumPeaks(stn) { const V = stn.filter(q => q.z != null), z = V.map(q => q.z), n = z.length, out = [];
+  for (let i = 1; i < n - 1; i++) { if (!(z[i] > z[i - 1])) continue; let j = i; while (j + 1 < n && z[j + 1] === z[i]) j++; if (j + 1 >= n || !(z[j + 1] < z[i])) continue;
+    let lm = z[i], a = i - 1; while (a >= 0 && z[a] <= z[i]) { lm = Math.min(lm, z[a]); a--; }
+    let rm = z[i], b = j + 1; while (b < n && z[b] <= z[i]) { rm = Math.min(rm, z[b]); b++; }
+    out.push(Object.assign({}, V[i], { prom: z[i] - Math.max(lm, rm) })); i = j; }
+  return out; }
+function sumChoose(r, S) {
+  const T = S.trace, e0 = S.elev0, X = Math.max(0, +prm.sumProm || 0), P = Math.max(0, +prm.sumGlide || 0) / 100, keep = [], rej = [];
+  sumPeaks(r.stn).forEach(pk => { if (pk.tl == null) return; const h = Calc.pointAt(T, pk.s).h, gap = h + e0 - pk.z, q = Object.assign(pk, { h, gap, lat: pk.tl, lng: pk.tg });
+    if (pk.prom < X) { if (pk.prom >= X / 2) rej.push(Object.assign(q, { why: `domine de ${fmtInt(pk.prom)} m` })); return; }
+    const A = keep.find(a => gap >= a.gap + P * Math.max(0, a.h - h)); if (A) { rej.push(Object.assign(q, { why: `couvert par le sommet ${fmtInt(A.z)} m`, by: A })); return; }
+    keep.push(q); });
+  return { keep, rej }; }
+async function proposeSummits() {
+  if (!sol || !sol.ok) { toast('Pas encore de trace'); return; } if (document.body.classList.contains('relbusy')) return;
+  const I = isv(), S0 = sol; toast('Recherche des sommets sous la trace…');
+  let r = relNow(); if (!r || !r.ok) { try { r = await reliefOf(S0, I); } catch (e) { r = null; } }
+  if (!r || !r.ok) { toast('Sommets impossibles à proposer : altitudes indisponibles (carte des altitudes de la zone, ou Internet)'); return; }
+  if (sol !== S0) { toast('La trace a changé pendant la recherche : relance « Proposer les sommets »'); return; }
+  const { keep, rej } = sumChoose(r, S0), dup = Math.max(50, +prm.sumDup || 600); let added = 0, had = 0;
+  keep.forEach(q => { if (I.points.some(p => p.auto === 'S' && Calc.dist(p, q) < dup)) { had++; return; }
+    I.points.push({ id: uid('q'), kind: 'free', auto: 'S', name: 'S', lat: q.lat, lng: q.lng, color: '#ffffff', elev: Math.round(q.z), sig: traceSig(), prop: 1 }); added++; });
+  sumProp = { sig: traceSig(), rej }; persist(); redraw(); fillInputs(); syncSumWarn(); try { syncSteps(); } catch (e) {}
+  await openCut();
+  const t = keep.length ? `${keep.length} sommet${keep.length > 1 ? 's' : ''} retenu${keep.length > 1 ? 's' : ''}${had ? ` (dont ${had} déjà posé${had > 1 ? 's' : ''})` : ''}` : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m';
+  const msg = `${t}${rej.length ? `, ${rej.length} écarté${rej.length > 1 ? 's' : ''} (en gris)` : ''}. Appui sur un sommet pour le supprimer${rej.length ? ', sur un sommet gris pour l\'ajouter' : ''}.`;
+  toast(msg); if (cutData) $('cutInfo').textContent = msg; }
+const sumRejNow = () => (sumProp && sol && sol.ok && sumProp.sig === traceSig() ? sumProp.rej : []);
+async function sumTap(S) { const k = await choose(`${pointLabel(S)} : sommet à ${fmtInt(S.elev)} m. Le supprimer ?`, [['del', 'Supprimer ce sommet']]);
+  if (k !== 'del') return; delPoint(S); syncSumWarn(); try { syncSteps(); } catch (e) {} if (cutData) { drawCut(); cutText(cutData.cur); } toast('Sommet supprimé'); }
+async function sumRejTap(q) { const k = await choose(`Sommet écarté (${fmtInt(q.z)} m) : ${q.why}. L'ajouter quand même ?`, [['add', 'Ajouter ce sommet']]);
+  if (k !== 'add') return; const I = isv(); I.points.push({ id: uid('q'), kind: 'free', auto: 'S', name: 'S', lat: q.lat, lng: q.lng, color: '#ffffff', elev: Math.round(q.z), sig: traceSig(), prop: 1 });
+  if (sumProp) sumProp.rej = sumProp.rej.filter(x => x !== q); persist(); redraw(); syncSumWarn(); try { syncSteps(); } catch (e) {} if (cutData) { drawCut(); cutText(cutData.cur); } toast('Sommet ajouté'); }
+function cutHitRej(clientX, clientY) { const c = cutData, L = sumRejNow(); if (!c || c.mode !== 'trace' || !L.length) return null;
+  const r = $('cutCv').getBoundingClientRect(), G = cutGeom(), x = clientX - r.left, y = clientY - r.top; let best = null, bd = 18;
+  L.forEach(q => { const d = cutDOf(q), dd = Math.hypot(G.X(d) - x, G.Y(q.z - c.e0) - y); if (dd < bd) { bd = dd; best = q; } }); return best; }
 /* v0.22.0 (Henri) : si la trace a bougé depuis la pose d'un sommet S, bandeau d'alerte sur la carte pour revérifier les sommets
    (ils ne sont peut-être plus sur le point le plus haut sous la trace). S.sig = empreinte de la trace à la pose (ou à l'acquittement). */
 function traceSig() { if (!sol || !sol.ok) return ''; let h = 0; const s = sol.trace.map(q => q.lat.toFixed(5) + ',' + q.lng.toFixed(5)).join(';'); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; const sig = String(h); routeKeep(sig, s); return sig; }
@@ -1750,7 +1814,7 @@ function fillInputs() {
   $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_relRound', prm.relRound); setVal('p_relCapMax', prm.relCapMax); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_relRound', prm.relRound); setVal('p_sumProm', prm.sumProm); setVal('p_sumGlide', prm.sumGlide); setVal('p_relCapMax', prm.relCapMax); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
@@ -2901,6 +2965,9 @@ function drawCut() {
       { const x = X(P.top.s * relK), y = Y(P.top.z - c.e0); g.fillStyle = C_REL; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 8, y + 5); g.lineTo(x - 8, y + 5); g.closePath(); g.fill(); g.stroke(); }
       { const x = Math.max(pad.l + 40, Math.min(W - pad.r - 40, X(P.worst.s * relK))), y = Y(cutAt(c, P.worst.s * relK).h) - 10, t = `il manque ${fmtInt(P.miss)} m`; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = C_REL; g.fillText(t, x, y); }
       g.font = '10px -apple-system,system-ui,sans-serif'; });
+    sumRejNow().forEach(q => { const d = cutDOf(q); if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(q.z - c.e0); /* v0.73.0 : sommets écartés, en gris */
+      g.fillStyle = '#9a9a9a'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y + 4); g.lineTo(x - 7, y + 4); g.closePath(); g.fill(); g.stroke();
+      g.font = '10px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; const t = 'écarté : ' + q.why, hw = g.measureText(t).width / 2, tx = Math.max(pad.l + hw + 2, Math.min(W - pad.r - hw - 2, x)), ty = Math.min(H - pad.b - 4, y + 16); g.strokeText(t, tx, ty); g.fillStyle = '#c8c8c8'; g.fillText(t, tx, ty); });
     stepsD.forEach(sd => { if (sd.d < c.v0 - 1 || sd.d > c.v1 + 1) return; const x = Math.max(pad.l + 34, Math.min(W - pad.r - 34, X(sd.d))), y = Y(sd.a) - 9, t = `SAUT-${Math.round(sd.dA)}`; g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = '#ff3fb4'; g.fillText(t, x, y); g.font = '10px -apple-system,system-ui,sans-serif'; });
     g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText(`OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}`, X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
   /* curseur */
@@ -2971,8 +3038,8 @@ function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $
   cv.addEventListener('pointerdown', e => {
     if (!cutData) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
     if (ptr.size === 2) { const [p1, p2] = [...ptr.values()]; pinchStart(p1.x, p2.x); return; }
-    const hit = cutHitS(e.clientX, e.clientY); if (hit) { cutData.dragS = hit; down = null; cutData.lock = false; cutData.cur = cutNear(hit.d); drawCut(); cutText(cutData.cur); return; }
-    const mi = cutHitMini(e.clientX, e.clientY); down = { x: e.clientX, y: e.clientY, t: Date.now(), mi }; cutData.lock = false; const i = cutIndex(e.clientX); if (i != null) { cutData.cur = i; drawCut(); cutText(i); }
+    const hit = cutHitS(e.clientX, e.clientY); if (hit) { cutData.dragS = Object.assign(hit, { x0: e.clientX, t0: Date.now() }); /* v0.73.0 : appui bref = proposer de le supprimer */ down = null; cutData.lock = false; cutData.cur = cutNear(hit.d); drawCut(); cutText(cutData.cur); return; }
+    const mi = cutHitMini(e.clientX, e.clientY), rj = mi == null ? cutHitRej(e.clientX, e.clientY) : null; down = { x: e.clientX, y: e.clientY, t: Date.now(), mi, rj }; cutData.lock = false; const i = cutIndex(e.clientX); if (i != null) { cutData.cur = i; drawCut(); cutText(i); }
   });
   cv.addEventListener('pointermove', e => {
     if (!cutData) return; if (ptr.has(e.pointerId)) ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2982,11 +3049,13 @@ function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $
   });
   const end = e => {
     ptr.delete(e.pointerId);
+    if (cutData && cutData.dragS && Math.abs(e.clientX - cutData.dragS.x0) < 8 && Date.now() - cutData.dragS.t0 < 700) { const S = cutData.dragS.S; cutData.dragS = null; cutData.lock = true; drawCut(); sumTap(S); return; }
     if (cutData && cutData.dragS) { const { S, d } = cutData.dragS, q = cutData.pts[cutNear(d)]; cutData.dragS = null; /* relâché : nouvelle place du sommet, sur la trace, altitude du terrain de la coupe ; compte comme revérifié */
       if (q) placeSummit(S, { lat: q.lat, lng: q.lng, z: q.z });
       cutData.lock = true; drawCut(); cutText(cutData.cur); return; }
     if (pinch) { if (ptr.size < 2) pinch = null; down = null; return; }
     const d0 = down; down = null; if (!d0 || !cutData) return;
+    if (d0.rj && Math.hypot(e.clientX - d0.x, e.clientY - d0.y) < 10 && Date.now() - d0.t < 700) { cutData.lock = true; drawCut(); sumRejTap(d0.rj); return; }
     if (d0.mi != null && Math.hypot(e.clientX - d0.x, e.clientY - d0.y) < 10 && Date.now() - d0.t < 700) { cutData.lock = true; drawCut(); miniBack(d0.mi).then(() => { if (cutData) drawCut(); }); return; }
     cutData.lock = true; drawCut(); /* doigt levé (ou clic) : le curseur reste là, avec la punaise pour aller sur la carte */
   };
@@ -3240,7 +3309,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_relRound', 'relRound', 1, 100); onPrm('p_relCapMax', 'relCapMax', 10, 180); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_relRound', 'relRound', 1, 100); onPrm('p_sumProm', 'sumProm', 0, 3000); onPrm('p_sumGlide', 'sumGlide', 0, 100); onPrm('p_relCapMax', 'relCapMax', 10, 180); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -4297,12 +4366,12 @@ function stepProblems(kind) {
   if (!sol || !sol.ok) return []; const T = sol.trace, out = [], M = traceMini();
   const vS = k => sOf(T, T[k]);
   if (kind === 'Szd') return stepProblems('S').concat(stepProblems('zd')); /* v0.57.0 : étape fusionnée */
-  if (kind === 'zd') zdPairs().forEach(z => { const a = sOf(T, z.d), b = sOf(T, z.f), deb = a <= b ? z.d : z.f, k = sumVertex(T, deb).k;
+  if (kind === 'zd') zdPairs().forEach(z => { const a = sOf(T, z.d), b = sOf(T, z.f), deb = a <= b ? z.d : z.f, k = M.kOf.has(deb.id) ? M.kOf.get(deb.id) : sumVertex(T, deb).k; /* v0.73.0 : point d'alerte éventuellement fusionné */
     if (!altBetween(T, vS(k), Math.min(a, b))) out.push({ k, id: z.d.zid, txt: `${pointLabel(deb).replace('-DEB', '')} : pas de zone de posé entre le point d'alerte ${fmtInt(pha(T[k]))}${M[k] != null ? '-MINI' + M[k] : ''} et le début de la zone` });
     /* v0.51.4 (Henri) : une 2e zone de posé APRÈS la zone délicate, à moins de prm.zdAfterKm (1 km) de sa fin, le long de la trace. Pas pour les sommets. */
     const e = Math.max(a, b), dA = Math.max(0, +prm.zdAfterKm || 0) * 1000; if (!altBetween(T, e - 1, e + dA + 1)) out.push({ k, id: z.d.zid, txt: `${pointLabel(deb).replace('-DEB', '')} : pas de zone de posé après la fin de la zone, à moins de ${fmt1(dA / 1000)} km` }); });
   else { const Z = zdSpans(); isv().points.forEach(S => { if (S.auto !== 'S') return; const s = sOf(T, S); if (Z.some(z => s >= z.s0 - 1 && s <= z.s1 + 1)) return; /* sommet dans une zone délicate : contrôlé avec la zone */
-    const k = sumVertex(T, S).k; if (!altBetween(T, vS(k), s)) out.push({ k, id: S.id, txt: `${pointLabel(S)} : pas de zone de posé entre le point d'alerte ${fmtInt(pha(T[k]))}${M[k] != null ? '-MINI' + M[k] : ''} et le sommet` }); }); }
+    const k = M.kOf.has(S.id) ? M.kOf.get(S.id) : sumVertex(T, S).k; if (!altBetween(T, vS(k), s)) out.push({ k, id: S.id, txt: `${pointLabel(S)} : pas de zone de posé entre le point d'alerte ${fmtInt(pha(T[k]))}${M[k] != null ? '-MINI' + M[k] : ''} et le sommet` }); }); }
   return out;
 }
 /* v0.29.0 (Henri) : sommet / zone délicate sans zone de posé avant elle → elle et son point d'alerte en ORANGE (comme « à revérifier ») */
@@ -4444,7 +4513,7 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
   { id: 'cl', t: 'Point court et point long', tr: 1, pts: 1, auto: () => isv().points.some(q => q.kind === 'alt' && altPos(q).court) && isv().points.some(q => q.kind === 'alt' && altPos(q).long),
     d: 'Pose une zone alternative en amont de la ZMT (COURT) et une en aval, au-delà du PTU (LONG) : elles se nomment toutes seules.', go: () => { const z = zmtOf(), c = map.getCenter(), a = altPos({ lat: c.lat, lng: c.lng }); if (z && !a.court && !a.long) map.panTo(LL(z), { animate: false }); placeAlt(); }, goL: 'Poser' }, /* v0.63.1 (Henri, 03/12) : « Poser » garde le zoom et centre la carte sur la ZMT ; v0.66.15 (Henri) : sauf si le centre de la carte est déjà dans la zone COURT ou LONG (même règle que altPos) → carte laissée telle quelle, zoom compris */
   { id: 'zd', t: 'Zones délicates', tr: 1, mv: 'zd', /* v0.66.16 (Henri, 09/12) : AVANT « Coupe et sommets » — on décide la zone délicate sur le relief et l'absence de zones de posé ; ensuite seulement on pose les sommets utiles (ceux d'une zone partagent son point d'alerte) */ /* v0.52.7 : seulement si la trace a bougé entre le point d'alerte et la fin d'une zone délicate */ d: 'Définis les zones délicates : ＋ Point, 3e bouton, début puis fin sur la trace.', go: () => { openPtPop(); placing = { kind: 'zd', stage: 'deb' }; placeBanner(); syncPtPop(); }, goL: 'Poser' },
-  { id: 'cut', t: 'Coupe et sommets', tr: 1, mv: 'S', /* v0.52.7 : seulement si la trace a bougé entre un point d'alerte et son sommet */ d: 'Vérifie la coupe et place les sommets S (bouton +S sous la punaise de la coupe).', go: () => { closeSheet(); openCut(); }, goL: 'Coupe' },
+  { id: 'cut', t: 'Coupe et sommets', tr: 1, mv: 'S', /* v0.52.7 : seulement si la trace a bougé entre un point d'alerte et son sommet */ d: () => `Vérifie la coupe et place les sommets S. « Proposer les sommets » les pose tout seul : un relief qui domine son entourage d'au moins ${fmtInt(+prm.sumProm || 0)} m, sauf s'il est couvert par un sommet d'avant ; les écartés restent en gris sur la coupe. Appui sur un sommet de la coupe : le supprimer ; bouton +S sous la punaise : en ajouter un.`, btns: () => [['Coupe', () => { closeSheet(); openCut(); }, 'go'], ['Proposer les sommets', proposeSummits, 'go']], go: () => { closeSheet(); openCut(); }, goL: 'Coupe' },
   { id: 'sumz', t: 'Zones de posé des sommets et des zones délicates', tr: 1, chk: 'Szd', /* v0.57.0 (Henri, 01/12) : fusion de « zone de posé avant chaque sommet » et « avant et après chaque zone délicate », après la pose de tous les sommets et des zones délicates */ d: () => `Il faut une zone de posé entre chaque point d'alerte et son sommet, et pour chaque zone délicate une entre le point d'alerte et le début de la zone, plus une après sa fin, à moins de ${fmt1(+prm.zdAfterKm || 0)} km. Recule le point d'alerte (appui sur le point -MINI) ou pose une zone alternative.` },
   { id: 'inter', t: 'Zones de posé intermédiaires', tr: 1, noRt: 1, /* v0.52.7 (Henri) : pas de bandeau quand la trace bouge */ d: 'Parcours la trace et pose autant de zones de posé alternatives que nécessaire : elles se nomment INT toutes seules.', go: placeAlt, goL: 'Poser' },
   /* v0.66.0 (Henri, 08/12) : deux étapes à la toute fin, ZDR d'abord (en la parcourant on arrive au point où commence la ZPN), ZPN ensuite.
