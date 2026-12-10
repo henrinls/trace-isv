@@ -197,23 +197,38 @@
   const altTrue = (F, pt, H, pRef) => zOfP(F, pt.lat, pt.lng, stdP(stdH(pRef) + H));
   /* Trace : les tranches s'arrêtent là où l'Alpha affichera une valeur ronde (pas de 500 m de LECTURE, choix d'Henri du 09/12) ;
      h = hauteur VRAIE au-dessus du sol de la ZMT (calcul, terrain), ha = ce que lira l'Alpha (noms des points). Dernier point : ouverture. */
-  function trace(F, ptu, elev0, hPtu, hOpen, can, cap, margin) {
+  /* v0.72.0 (Henri, 10/12/2026) : points de passage = lectures rondes de l'Alpha tous les 500 m, PLUS 750 et 1 250 ; et « marches »
+     (SAUT) : à la lecture j.ha (bas de la marche) la trace remonte d'un coup de j.d (lecture Alpha) au même endroit, puis le calcul à
+     rebours continue de là-haut — toute la partie amont est donc plus haute (« remonter la trace » du contrôle du relief). Deux points
+     au même endroit : le bas (saut: 1) et le haut (saut: 2), tous deux avec dA = j.d. Une marche dont le haut atteindrait la hauteur
+     d'ouverture est ignorée (comptée dans off). jumps absent → celles du calcul en cours (JUMPS, posées par solve). */
+  let JUMPS = null;
+  const normJumps = L => { const o = (Array.isArray(L) ? L : []).map(j => ({ ha: +j.ha, d: +j.d })).filter(j => j.ha > 0 && j.d > 0).sort((u, v) => u.ha - v.ha); return o.length ? o : null; };
+  const jKey = () => JUMPS ? JUMPS.map(j => j.ha + '+' + j.d).join(',') : '';
+  function nextMark(a) { const c = (Math.floor(a / 500 + 1e-9) + 1) * 500; for (const x of [750, 1250]) if (x > a + 1e-6 && x < c) return x; return c; }
+  function trace(F, ptu, elev0, hPtu, hOpen, can, cap, margin, jumps) {
     const hd = unit(cap), pRef = pOfZ(F, ptu.lat, ptu.lng, elev0), hi = (Q, h) => altInd(F, Q, elev0 + h, pRef), ht = (Q, H) => altTrue(F, Q, H, pRef) - elev0;
     const pts = [{ h: hPtu, ha: hi(ptu, hPtu), lat: ptu.lat, lng: ptu.lng, t: 0 }];
-    let P = { lat: ptu.lat, lng: ptu.lng }, len = 0, time = 0, h0 = hPtu, H = Math.floor(pts[0].ha / 500 + 1e-9) * 500 + 500;
-    for (let guard = 0; guard < 400; guard++) {
+    let P = { lat: ptu.lat, lng: ptu.lng }, len = 0, time = 0, h0 = hPtu, a0 = pts[0].ha, ji = 0, off = 0;
+    const J = ((jumps === undefined ? JUMPS : normJumps(jumps)) || []).filter(j => j.ha > a0 + 1);
+    for (let guard = 0; guard < 500; guard++) {
+      let H = nextMark(a0), jmp = null;
+      while (ji < J.length && J[ji].ha <= H + 1e-6) { if (ht(P, J[ji].ha + J[ji].d) < hOpen - 5 && J[ji].ha > a0 + 1e-6) { jmp = J[ji]; H = jmp.ha; break; } off++; ji++; }
       let h1 = ht(P, H), last = false;
-      if (!(h1 < hOpen - 1e-6)) { h1 = hOpen; last = true; } else if (h1 <= h0 + 1e-6) { H += 500; continue; }
-      const kv = (can.mk || 1) * kRho(F, P.lat, P.lng, elev0 + (h1 + h0) / 2); // densité de la tranche, MTE
+      if (!(h1 < hOpen - 1e-6)) { h1 = hOpen; last = true; if (jmp) { off += J.length - ji; ji = J.length; jmp = null; } } else if (h1 <= h0 + 1e-6) { a0 = H; if (jmp) { ji++; off++; } continue; }
+      const kv = (can.mk || 1) * kRho(F, P.lat, P.lng, elev0 + (h1 + h0) / 2);
       const dt = (h1 - h0) / (can.vz * kv), W = windMean(F, P.lat, P.lng, elev0 + h0, elev0 + h1);
       const va = can.vx * kv - margin * Math.hypot(W.u, W.v);
       const dx = (va * hd.x + W.u) * dt, dy = (va * hd.y + W.v) * dt;
       P = fromLocal(P, { x: -dx, y: -dy }); len += Math.hypot(dx, dy); time += dt;
       pts.push({ h: h1, ha: last ? hi(P, hOpen) : H, lat: P.lat, lng: P.lng, t: time });
-      if (last) break; h0 = h1; H += 500;
+      if (last) break; h0 = h1; a0 = H;
+      if (jmp) { ji++; const hT = ht(P, jmp.ha + jmp.d);
+        if (hT < hOpen - 1) { const q = pts[pts.length - 1]; q.saut = 1; q.dA = jmp.d; pts.push({ h: hT, ha: jmp.ha + jmp.d, lat: P.lat, lng: P.lng, t: time, saut: 2, dA: jmp.d }); h0 = hT; a0 = jmp.ha + jmp.d; } else off++; }
     }
+    off += Math.max(0, J.length - ji);
     const d = toLocal(ptu, P);
-    return { pts, cap, length: len, direct: Math.hypot(d.x, d.y), time, top: P };
+    return { pts, cap, length: len, direct: Math.hypot(d.x, d.y), time, top: P, off };
   }
   // Cap qui met l'ouverture le plus loin du PTU en ligne droite
   /* v0.51.0 : meilleur cap et zone de relaxation ne dépendent pas de la position du vecteur ; un passage à plusieurs équipes les
@@ -221,7 +236,7 @@
   const memoF = new WeakMap(), memo0 = new Map();
   function memo(F, key, make) { let M = F ? memoF.get(F) : memo0; if (!M) { M = new Map(); memoF.set(F, M); } if (M.has(key)) return M.get(key); if (M.size > 240) M.clear(); /* v0.54.0 : une zone par voile + MTE, plus la zone de l'équipe */ const v = make(); M.set(key, v); return v; }
   const canKey = can => [can.vx, can.vz, can.mk].join('/');
-  function bestCap(F, ptu, elev0, hPtu, hOpen, can, margin) { return memo(F, ['bc', ptu.lat, ptu.lng, elev0, hPtu, hOpen, canKey(can), margin].join('|'), () => bestCap0(F, ptu, elev0, hPtu, hOpen, can, margin)); }
+  function bestCap(F, ptu, elev0, hPtu, hOpen, can, margin) { return memo(F, ['bc', ptu.lat, ptu.lng, elev0, hPtu, hOpen, canKey(can), margin, jKey()].join('|'), () => bestCap0(F, ptu, elev0, hPtu, hOpen, can, margin)); }
   function bestCap0(F, ptu, elev0, hPtu, hOpen, can, margin) {
     const f = c => trace(F, ptu, elev0, hPtu, hOpen, can, c, margin).direct;
     let best = 0, bd = -1;
@@ -233,7 +248,7 @@
   // les traces (tous caps, marge comprise) : un cercle exact si le vent est le même sur toute la zone, à peine déformé sinon.
   // Le cercle rendu est le plus grand cercle qui tient dans cette zone ET qui passe par l'ouverture de la trace au cap donné :
   // la trace part toujours pile de son bord. Sans cap (ou cas dégénéré) : cercle centré, de rayon la plus petite portée.
-  function relaxCircle(F, ptu, elev0, hPtu, hOpen, can, margin, cap) { return memo(F, ['rc', ptu.lat, ptu.lng, elev0, hPtu, hOpen, canKey(can), margin, cap].join('|'), () => relaxCircle0(F, ptu, elev0, hPtu, hOpen, can, margin, cap)); }
+  function relaxCircle(F, ptu, elev0, hPtu, hOpen, can, margin, cap) { return memo(F, ['rc', ptu.lat, ptu.lng, elev0, hPtu, hOpen, canKey(can), margin, cap, jKey()].join('|'), () => relaxCircle0(F, ptu, elev0, hPtu, hOpen, can, margin, cap)); }
   function relaxCircle0(F, ptu, elev0, hPtu, hOpen, can, margin, cap) {
     const top = (c, m) => trace(F, ptu, elev0, hPtu, hOpen, can, c, m).top;
     let la = 0, lo = 0, n = 0;
@@ -320,7 +335,7 @@
   function teamZone(F, ptu, elev0, hPtu, hOpen, cans, caps, margin) {
     const parts = cans.map((c, i) => relaxCircle(F, ptu, elev0, hPtu, hOpen, c, margin, caps ? caps[i] : null));
     if (parts.length === 1) return parts[0];
-    return memo(F, ['tz', ptu.lat, ptu.lng, elev0, hPtu, hOpen, margin].concat(cans.map((c, i) => canKey(c) + '@' + (caps && caps[i] != null ? caps[i] : ''))).join('|'), () => zoneJoin(parts));
+    return memo(F, ['tz', ptu.lat, ptu.lng, elev0, hPtu, hOpen, margin, jKey()].concat(cans.map((c, i) => canKey(c) + '@' + (caps && caps[i] != null ? caps[i] : ''))).join('|'), () => zoneJoin(parts));
   }
   // Point d'une polyligne (liste de { lat, lng, h }) le plus proche de q : distance, hauteur interpolée, abscisse
   function nearestOn(pts, q) {
@@ -372,7 +387,11 @@
   // ---------- Résolution complète d'une ISV ----------
   // isv : { ptu, zmt, hPtu, team[], tGreen, tRed, fl, acMs, tFall, capManual, vecHeading, reversed, dropIdx, manual, relaxRef }
   // prm : { canopies[{ id, name, vx, vz }], margin (%), openLoss, vff }
-  function solve(isv, prm, F, elev0) {
+  function solve(isv, prm, F, elev0) { /* v0.72.0 : les marches (isv.sauts) valent pour toutes les traces de ce calcul */
+    const old = JUMPS; JUMPS = normJumps(isv && isv.sauts);
+    try { const o = solve0(isv, prm, F, elev0); if (o && o.ok && JUMPS) o.sautOff = o.sautOff || 0; return o; } finally { JUMPS = old; }
+  }
+  function solve0(isv, prm, F, elev0) {
     const out = { ok: false };
     if (!isv.ptu) { out.err = 'Place le point d\'entrée PTU.'; return out; }
     const team = isv.team || []; if (!team.length) { out.err = 'Ajoute au moins un parachutiste.'; return out; }
@@ -485,7 +504,7 @@
       out.weak = { canopy: weak.c.c, mte: weak.c.mte, idx: wi, name: team[wi] && team[wi].name || '', several: used.length > 1 }; out.wk = weak.c.key; }
     const tr = weak.tr, ptsDown = tr.pts.slice().reverse(); // de l'ouverture terminée vers le PTU
     out.cap = n360(weak.cap); out.capAuto = isv.capManual == null && !isv.manual;
-    out.trace = ptsDown; out.direct = tr.direct; out.length = tr.length; out.ouv = ptsDown[0];
+    out.trace = ptsDown; out.sautOff = tr.off || 0; out.direct = tr.direct; out.length = tr.length; out.ouv = ptsDown[0];
     Object.assign(out, { hCmdA: st.hCmdA != null ? st.hCmdA : null, hCmd: st.hCmd != null ? st.hCmd : st.hOpen + (st.f.drop - st.f.dropFF), fl: st.fl, openLowered: st !== stPlan, hOpenPlan: stPlan.hOpen, tFallPlan: stPlan.tFall, hRel: st.hRel, altRel: st.altRel, hOpen: st.hOpen, tas: st.tas, tFall: st.tFall, drop: st.f.drop, openDrop: st.f.drop - st.f.dropFF, tOpen: st.f.tOpen, elev0, vzRef, margin, perf, fallSt: st.f /* v0.51.0 : état de la chute, pour recalculer la dérive sous RSE à un autre cap avion (passage à plusieurs équipes) */ });
 
     // Cap de l'avion : perpendiculaire au premier segment de la trace, sens le plus face au vent (ou cap choisi), ⇅ Sens l'inverse
@@ -596,7 +615,7 @@
     return n360(isv.reversed ? h + 180 : h);
   }
 
-  const api = { toLocal, fromLocal, unit, bearingOf, dist, n360, stdP, stdH, altInd, altTrue, RHO_REF, MTE_REF, canRef, canOpenRef, rhoAt, kRho, ffK, windAt, rhAt, windMean, zOfP, pOfZ, flToAlt, altToFl, spdDir, inGrid, modelElev,
+  const api = { nextMark, toLocal, fromLocal, unit, bearingOf, dist, n360, stdP, stdH, altInd, altTrue, RHO_REF, MTE_REF, canRef, canOpenRef, rhoAt, kRho, ffK, windAt, rhAt, windMean, zOfP, pOfZ, flToAlt, altToFl, spdDir, inGrid, modelElev,
     tasOf, groundSpeed, fall, tFallFor, rseDrift, rsePath, heights, trace, bestCap, relaxCircle, zoneJoin, teamZone, zoneR, zoneOut, zonePts, zoneSpan, nearestOn, pointAt, capThrough, exitTimes, defaultDropIdx, solve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
