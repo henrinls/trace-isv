@@ -128,9 +128,10 @@ button.danger{border-color:#a33;color:#ff8a8a}
 #quick #qWinds{border-color:#2f80ff;font-size:17px}#quick #qWinds.on{background:#2f80ff;color:#fff}
 #quick #qShow{border-color:#00e5ff;color:#fff;font-size:12px}#quick #qShow.on{background:#00e5ff;color:#111}#quick #qShow.part:not(.on){border-style:dashed}
 /* v0.45.0 : menu Affichage (un interrupteur par élément de la carte) ; poignées des points OSO et du point OUV */
-#showPop{position:fixed;z-index:1500;max-width:calc(100vw - 12px);display:flex;flex-direction:column;gap:5px;max-height:calc(100% - 16px);overflow-y:auto;padding:6px;border-radius:12px;background:rgba(20,20,20,.92);border:1px solid #666}
+#showPop{position:fixed;z-index:1500;max-width:calc(100vw - 12px);display:flex;flex-direction:column;gap:5px;max-height:min(72vh,calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:6px;border-radius:12px;background:rgba(20,20,20,.92);border:1px solid #666} /* v0.75.0 (Henri) : le menu défile dès qu'il dépasse 72 % de la hauteur de l'écran */
 #showPop.hidden{display:none}
-#showPop .sph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 6px;color:#fff;font-size:13px}
+#showPop .sph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0 4px 6px;margin:-6px 0 -4px;color:#fff;font-size:13px;position:sticky;top:-6px;z-index:2;background:rgb(22,22,22);flex:none}
+#showPop>button{flex:none}
 #showPop button.spx{min-height:34px;min-width:44px;justify-content:center;padding:0;background:#3a3a3a;border-color:#888;color:#fff;font-size:16px;font-weight:700}
 #txtView{position:fixed;inset:0;z-index:5000;background:#111;display:flex;flex-direction:column}
 #txtView .pvbar{display:flex;gap:8px;align-items:center;padding:calc(26px + env(safe-area-inset-top)) 10px 8px;background:#1b1b1b;border-bottom:1px solid #333}
@@ -455,3 +456,9 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #zxBar .seg{display:flex;min-width:0}#zxBar .seg button{flex:1;min-width:0;padding:5px 2px;font-size:13px;min-height:34px;background:#111;color:#ccc;border:1px solid #444}#zxBar .seg button:first-child{border-radius:7px 0 0 7px}#zxBar .seg button:last-child{border-radius:0 7px 7px 0;border-left:0}#zxBar .seg button.on{background:#ffd400;color:#111;border-color:#ffd400;font-weight:700}
 #zxBar .zb{display:flex;justify-content:space-between;gap:8px;margin-top:8px}#zxBar .zb button{padding:5px 12px;font-size:13px;font-weight:700;border-radius:7px}#zxBar .zb .ok{background:#1f7a2e;color:#fff;border-color:#1f7a2e}
 .zxrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.zxrow button{flex:none;padding:4px 12px;font-size:13px}.zxrow button.hidden{display:none}.zxst{margin:0 0 6px 32px;font-size:12px;color:#aaa;min-height:0}.zxst:empty{display:none}.zxst.warn{color:#ff9a3c}
+
+/* v0.75.0 : zones de l'AIP — bulle « où trouver le fichier » et liste des zones à faire activer */
+.bulle{margin:6px 0 8px;padding:8px 10px;border:1px solid #2f5fb0;border-radius:10px;background:rgba(61,139,255,.10);color:#cfe0ff;font-size:12.5px;line-height:1.4}.bulle a{color:#8fb8ff;font-weight:600}.bulle button{display:block;margin-top:7px;padding:5px 12px;font-size:13px}
+#aipBox .aiph{margin:10px 0 4px;font-size:13px;font-weight:700;color:#ddd}#aipBox .aiph.bad{color:#ff6b81}
+#aipBox .aipz{margin:0 0 6px;padding:7px 10px;border-left:3px solid #3d8bff;background:rgba(61,139,255,.08);border-radius:0 8px 8px 0;font-size:13px;line-height:1.4;color:#ddd}#aipBox .aipz b{color:#fff}
+#aipBox .aipz.bad{border-left-color:#ff1744;background:rgba(255,23,68,.10)}#aipBox .aipz.inf{border-left-color:#ffd54f;background:rgba(255,213,79,.07)}#aipBox .aipr{color:#999;font-size:12px}

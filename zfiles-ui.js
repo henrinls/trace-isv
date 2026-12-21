@@ -41,6 +41,7 @@
     if (x === 'ecw') return 'ecw'; if (x === 'jp2' || (u[4] === 0x6a && u[5] === 0x50)) return 'jp2'; if (x === 'sid') return 'sid';
     if (u[0] === 0xff && u[1] === 0xd8) return 'photo'; if (u[0] === 0x89 && u[1] === 0x50) return 'photo';
     const txt = new TextDecoder().decode(u).replace(/^﻿/, '').trimStart();
+    if (/<SiaExport\b/.test(txt)) return 'sia'; if (/<AIXM-Snapshot\b/i.test(txt)) return 'aixm'; /* v0.75.0 : export de données du SIA (zones de l'AIP) */
     if (/^<\?xml|^<kml|^<gpx/i.test(txt) && /<kml|<gpx/i.test(txt + (f.size > 1100 ? await f.slice(0, 20000).text() : ''))) return 'vec';
     if (txt[0] === '{' || txt[0] === '[') return 'json';
     return 'inconnu'; }
@@ -80,7 +81,7 @@
   const badTxt = (b, tries) => `le téléphone n'a pas remis le contenu de ce fichier (${b.size ? `${mo(b.size)} annoncés, ${fmtInt(b.got)} octet${b.got > 1 ? 's' : ''} lu${b.got > 1 ? 's' : ''}` : 'taille annoncée : 0'}${b.err ? `, erreur ${b.err}` : ''} ; ${tries} essai${tries > 1 ? 's' : ''} en ${b.s} s) : recharge-le seul par « ＋ D'autres fichiers »`;
   $('zfFile').addEventListener('change', e => { const L = [...(e.target.files || [])]; if (!L.length) return; if (resumeFor) { const id = resumeFor; resumeFor = null; resumeWith(id, L[0]); } else { memUsed = 0; importFiles(L, L.map(secure)); } });
   const UNREAD = { ecw: 'format ECW (fermé) : illisible ici. Dans Global Mapper, exporte en GeoTIFF ou en MBTiles.', jp2: 'JPEG 2000 : illisible ici. Exporte en GeoTIFF ou en MBTiles.', sid: 'MrSID : illisible ici. Exporte en GeoTIFF ou en MBTiles.',
-    photo: 'simple image, sans géoréférencement (un GeoTIFF envoyé comme photo est converti par le téléphone : envoie le fichier .tif lui-même). Pour caler une photo à la main : Zones › Fond de carte › Carte géoréf.', vide: 'fichier vide', inconnu: 'format non reconnu' };
+    photo: 'simple image, sans géoréférencement (un GeoTIFF envoyé comme photo est converti par le téléphone : envoie le fichier .tif lui-même). Pour caler une photo à la main : Zones › Fond de carte › Carte géoréf.', vide: 'fichier vide', inconnu: 'format non reconnu', aixm: 'export AIXM 4.5 du SIA : l\'appli lit l\'autre fichier du même .zip (XML_SIA_….xml). Charge le .zip du SIA tel quel.' };
   async function importFiles(list, secured) { if (busy) return; busy = true; stopFlag = false; const rep = [], sup = []; lastRep = rep;
     try { show('Lecture des fichiers…', list.length > 1 ? `${list.length} fichiers` : list[0].name, 'dim');
       const S = await Promise.all(secured || list.map(secure)); list = [];
@@ -89,11 +90,14 @@
         if (k === 'zip') { const inner = []; try { $('zbS').textContent = f.name; await unzip(f, inner, rep); } catch (e) { rep.push({ name: f.name, ok: false, txt: e.message || 'zip illisible' }); } for (const g of inner) { let kk; try { kk = await kindOf(g); } catch (e) { kk = 'inconnu'; } items.push({ f: g, k: kk === 'zip' ? 'inconnu' : kk, from: f.name }); } if (!inner.length && !rep.some(r => r.zipOf === f.name)) rep.push({ name: f.name, ok: false, txt: 'zip sans fichier utilisable', zipOf: f.name }); }
         else if (k === 'vide') rep.push({ name: f.name, ok: false, txt: `le téléphone a retiré ce fichier avant sa lecture (${mo(seen.get(f) || 0)} annoncés à la sélection, plus rien ensuite) : recharge-le seul par « ＋ D'autres fichiers »` }); /* v0.65.0 : lisible à la sélection (secure), vide ensuite */
         else items.push({ f, k }); }
+      if (items.some(it => it.k === 'sia')) for (let i = items.length - 1; i >= 0; i--) if (items[i].k === 'aixm' || /^lisez[ _-]?moi\.txt$/i.test(items[i].f.name)) items.splice(i, 1); /* v0.75.0 : le .zip du SIA contient aussi la même chose en AIXM et un Lisez_moi : rien à en dire */
       const of = (...K) => items.filter(it => K.includes(it.k));
       /* 1. zones en KML, KMZ, GPX, GeoJSON */
       const V = of('vec', 'kmz', 'json'); if (V.length) await impVec(V, rep);
       /* 2. SUP AIP */
       for (const it of of('pdf')) { show('Lecture du SUP AIP…', it.f.name, 'dim'); await tick(); try { const job = await readSup(it.f); if (job.parsed.zones.length) sup.push(job); else rep.push({ name: it.f.name, ok: false, txt: 'PDF sans coordonnées de zone lisibles (pas un SUP AIP, ou PDF scanné en image)' }); } catch (e) { console.error(e); rep.push({ name: it.f.name, ok: false, txt: 'PDF illisible' }); } }
+      /* 2 bis. zones de l'AIP (export XML du SIA) */
+      for (const it of of('sia')) { show('Lecture des zones de l\'AIP…', it.f.name, 'dim'); await tick(); await impAip(it.f, rep); }
       /* 3. météo */
       for (const it of of('grib')) { show('Lecture du fichier météo…', it.f.name, 'dim'); await tick(); await impGrib(it.f, rep); }
       /* 4. altitudes */
@@ -126,6 +130,16 @@
       await DB.set('data', 'f:' + m.id, d); Z.MEM.dem.set(m.id, d); Z.files().push(m); altFresh = true;
       rep.push({ name: f.name, ok: true, type: 'alt', bounds: d.bounds, txt: descr(m) }); } catch (e) { console.error(e); rep.push({ name: f.name, ok: false, txt: 'altitudes : ' + (e.message || 'fichier illisible') }); } }
   let altFresh = false;
+  /* v0.75.0 (Henri, 21/12/2026) : zones de l'AIP. Le fichier (une trentaine de Mo, en ISO-8859-1) est lu par morceaux de 4 Mo ; on n'en garde que
+     les zones de l'ENR 5 (≈ 2 Mo), pour toute la France : le tri autour de la ZMT se fait au calcul (la ZMT n'est pas encore posée à l'étape Fichiers). */
+  async function impAip(f, rep) { try { const P = AIP.Parser(), dec = new TextDecoder('windows-1252'), CH = 4 << 20;
+      for (let o = 0; o < f.size; o += CH) { P.feed(dec.decode(await f.slice(o, o + CH).arrayBuffer(), { stream: true })); $('zbS').textContent = `${f.name} · ${Math.round(100 * Math.min(1, (o + CH) / f.size))} %`; await tick(); }
+      const d = P.end(); if (!d.eff || !d.zones.length) throw new Error('aucune zone lue (est-ce bien le fichier XML_SIA du SIA ?)');
+      const cnt = {}; d.zones.forEach(z => { cnt[z.k] = (cnt[z.k] || 0) + 1; });
+      for (const old of Z.files().filter(x => x.type === 'aip' && x.eff === d.eff)) await Z.removeFile(old.id); /* même cycle rechargé : il remplace l'ancien */
+      const m = { id: uid('f'), type: 'aip', fmt: 'xmlsia', name: f.name, size: f.size, added: Date.now(), eff: d.eff, end: AIP.effEnd(d.eff), pub: d.pub, n: d.zones.length, nC: cnt.C || 0, nP: cnt.P || 0, nA: cnt.A || 0, state: 'ok' };
+      await DB.set('data', 'f:' + m.id, d); Z.files().push(m); if (typeof aipForget === 'function') aipForget();
+      rep.push({ name: f.name, ok: true, type: 'aip', txt: descr(m) }); } catch (e) { console.error(e); rep.push({ name: f.name, ok: false, txt: 'zones de l\'AIP : ' + (e.message || 'fichier illisible') }); } }
   async function impGrib(f, rep) { try { if (f.size > 160e6) throw new Error('plus de 160 Mo : demande un extrait limité à la zone');
       const g = Grib.parse(await f.arrayBuffer()), hrs = g.times.filter(t => new Date(t).getMinutes() === 0);
       const m = { id: uid('f'), type: 'wx', fmt: 'grib', name: f.name, size: f.size, added: Date.now(), bounds: g.bounds, res: Math.round(g.res), model: g.model, run: g.run, t0: g.times[0], t1: g.times[g.times.length - 1], nT: g.times.length, state: 'ok' };
@@ -169,8 +183,9 @@
     if (m.type === 'bg') return `Fond de carte${m.fmt === 'mbtiles' ? ' (MBTiles)' : ''} · ${ext(m.bounds)} · pixel ${resTxt(m.res)}${m.n ? ` · ${fmtInt(m.n)} images` : ''}${m.zMin != null ? ` · zooms ${m.zMin} à ${m.zMax}` : ''}${m.cut ? ' · détail réduit (nombre maximal d\'images atteint, réglable dans Param.)' : ''}`;
     if (m.type === 'alt') return `Altitudes${m.fmt === 'dted' ? ' (DTED)' : ''} · ${ext(m.bounds)} · maille ${resTxt(m.res)} · de ${fmtInt(m.zmin)} à ${fmtInt(m.zmax)} m`;
     if (m.type === 'wx') return `Météo ${m.model} · run du ${fmtRun(m.run)} · ${m.nT} heure${m.nT > 1 ? 's' : ''} (${m.nT > 1 ? `du ${fmtT(m.t0)} au ${fmtT(m.t1)}` : fmtT(m.t0)}) · ${ext(m.bounds)}`;
+    if (m.type === 'aip') return `Zones de l'AIP · cycle AIRAC du ${Z.frDate(m.eff)} au ${Z.frDate(m.end)} · ${fmtInt(m.nC)} zones R, D, TRA · ${fmtInt(m.nP)} zones P · ${fmtInt(m.nA)} activités (parachutage, vol à voile…)`;
     return m.name; }
-  const ICON = { bg: '🗺', alt: '⛰', wx: '🌬', zrt: '🚫' };
+  const ICON = { bg: '🗺', alt: '⛰', wx: '🌬', zrt: '🚫', aip: '✈️' };
 
   // ---------- état des 5 données de la zone, avec les cases Internet ----------
   function status(box) { const N = current.net, bg = Z.files().filter(f => f.type === 'bg'), alt = Z.ofType('alt'), wx = Z.ofType('wx'), zmt = zmtOf(); box.innerHTML = '';
@@ -180,6 +195,9 @@
     line('Fond de carte', cnt(bg, N.bg ? 'par Internet' : 'aucun fichier : pas de fond de carte'), bg.some(f => f.state === 'part') ? 'découpage à reprendre (▶)' : '', chk('bg', bg.length));
     line('Altitudes', cnt(alt, N.alt ? 'par Internet' : 'aucun fichier : pas d\'altitudes'), alt.length && zmt && Z.MEM.demList.length && Z.elevSync(zmt) == null && !N.alt ? '⚠️ la ZMT est hors des cartes chargées' : '', chk('alt', alt.length));
     const H = wx.length ? Z.wxHours(true) : []; line('Météo', cnt(wx, N.wx ? 'par Internet' : 'aucun fichier : calcul sans vent'), wx.length && H.length && !H.includes(current.when) && !N.wx ? `⚠️ pas de vent dans les fichiers pour le ${fmtWhen(current.when)}` : '', chk('wx', wx.length));
+    { const A = Z.files().filter(f => f.type === 'aip' && f.state === 'ok'), cur = typeof aipFile === 'function' ? aipFile() : null, d = current.when.slice(0, 10), out = cur && (d < cur.eff || d > cur.end); /* v0.75.0 : zones de l'AIP, avec la bulle qui dit où trouver le fichier (Henri) */
+      line('Zones de l\'AIP', cur ? `cycle du ${Z.frDate(cur.eff)} au ${Z.frDate(cur.end)}${A.length > 1 ? ` (${A.length} fichiers)` : ''}` : 'aucun fichier', out ? `⚠️ pas en vigueur le ${Z.frDate(d)} : charge le cycle de cette date` : '', null);
+      if (!cur || out) { const b = el('div', 'bulle'); b.innerHTML = 'ⓘ ' + (typeof aipHelp === 'function' ? aipHelp() : ''); box.append(b); } }
     line('ZRT', current.zrt.length ? `${current.zrt.length} couche${current.zrt.length > 1 ? 's' : ''}` : 'aucune (fichiers seulement : KML ou PDF de SUP AIP)', '', null);
     if (!SA) { const s = el('select'); s.innerHTML = '<option value="0">Ne pas afficher</option><option value="1">Par Internet</option>'; s.value = N.pw ? '1' : '0'; s.addEventListener('change', e => setNet('pw', e.target.value === '1')); line('Lignes électriques', '', '', s); }
     else line('Lignes électriques', 'par fichier GeoJSON (Zones › Lignes électriques)', '', null); }
