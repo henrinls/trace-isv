@@ -25,7 +25,7 @@
   function netOk(cat) { if (root.ISV_STANDALONE) return false; if (once[cat]) return true; return !!(current.net && current.net[cat]); }
   function netCat(url) { const h = url.hostname, p = url.pathname;
     if (h === 'server.arcgisonline.com' || h === 'data.geopf.fr' || /(^|\.)tile\.opentopomap\.org$/.test(h)) return 'bg'; /* v0.67.0 : + OpenTopoMap */ if (h === 's3.amazonaws.com') return 'alt';
-    if (h === 'api.open-meteo.com') return /\/elevation/.test(p) ? 'alt' : 'wx'; if (h === 'overpass-api.de') return 'pw'; if (h === 'nominatim.openstreetmap.org') return 'search'; return 'autre'; }
+    if (h === 'api.open-meteo.com') return /\/elevation/.test(p) ? 'alt' : 'wx'; if (h === 'historical-forecast-api.open-meteo.com') return 'wx'; /* v0.80.2 : archives des prévisions (dates anciennes) */ if (h === 'overpass-api.de') return 'pw'; if (h === 'nominatim.openstreetmap.org') return 'search'; return 'autre'; }
   async function withNet(cats, fn) { cats.forEach(c => { once[c] = (once[c] || 0) + 1; }); try { return await fn(); } finally { cats.forEach(c => { once[c]--; }); } }
 
   // ---------- État en mémoire de la zone ouverte ----------

@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.80.1';
+const VERSION = '0.80.2';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -61,9 +61,14 @@ const HLEV_MF = [10, 100, 200], HLEV_EC = [10, 100];
 const GRID_KM = 45; // demi-côté de la grille par défaut ; agrandie toute seule si la trace en sort
 function wxSource(date) {
   const days = Math.round((new Date(date + 'T12:00') - new Date(dayStr(new Date()) + 'T12:00')) / 864e5);
+  /* v0.80.2 (Henri, 21/12) : l'API de prévision d'Open-Meteo ne sert que de ~92 jours en arrière à 16 jours en avant ; au-delà dans le passé,
+     les ARCHIVES des prévisions (historical-forecast-api : ECMWF depuis février 2024, GFS depuis mars 2021) : mêmes variables. Saut ancien rejoué avec les vents du jour. */
+  if (days < -80) return { kind: 'hist', name: 'ECMWF IFS (archives Open-Meteo)', base: 'https://historical-forecast-api.open-meteo.com/v1/forecast', models: 'ecmwf_ifs025', hlev: HLEV_EC };
   if (days <= 3) return { kind: 'mf', name: 'Météo-France (AROME, puis ARPEGE)', base: 'https://api.open-meteo.com/v1/meteofrance', models: 'meteofrance_seamless', hlev: HLEV_MF };
   return { kind: 'ec', name: 'ECMWF IFS (mondial)', base: 'https://api.open-meteo.com/v1/forecast', models: 'ecmwf_ifs025', hlev: HLEV_EC };
 }
+/* v0.80.2 : une archive trop ancienne répond 200 mais VIDE (que des null) : pas de vent à 500 hPa = rien d'utilisable */
+function wxEmpty(js) { const a = Array.isArray(js) ? js[0] : js, h = a && a.hourly; return !h || !(h.wind_speed_500hPa || []).some(x => x != null); }
 function wxUrl(lats, lngs, date, src, minimal, lite) {
   const v = [];
   (minimal ? [10] : src.hlev).forEach(h => v.push(`wind_speed_${h}m`, `wind_direction_${h}m`));
@@ -94,12 +99,13 @@ async function wxFetch(z, date) {
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { lats.push(c.lat - dLat + i * dLat); lngs.push(c.lng - dLng + j * dLng); }
   let r = null, js = null, used = src;
   // Essais : modèle prévu, puis requête allégée, puis ECMWF (secours mondial)
-  const ec = wxSource('9999-12-31'), tries = [[src, false, false], [src, true, true]].concat(src.kind === 'mf' ? [[ec, false, false], [ec, true, true]] : []);
+  const ec = wxSource('9999-12-31'), old = Object.assign({}, src, { name: 'GFS (archives Open-Meteo)', models: 'gfs_seamless', hlev: HLEV_MF.slice(0, 2) }) /* archives ECMWF depuis février 2024 seulement ; avant, GFS (depuis mars 2021) */, tries = [[src, false, false], [src, true, true]].concat(src.kind === 'mf' ? [[ec, false, false], [ec, true, true]] : src.kind === 'hist' ? [[old, false, false], [old, true, true]] : []);
+  let why = '';
   for (const [s2, minimal, lite] of tries) {
-    try { r = await fetch(wxUrl(lats, lngs, date, s2, minimal, lite)); if (r.ok) { js = await r.json(); used = s2; break; } } catch (e) { r = null; if (navigator.onLine === false) break; }
+    try { r = await fetch(wxUrl(lats, lngs, date, s2, minimal, lite)); if (r.ok) { const j = await r.json(); if (wxEmpty(j)) { why = 'avant mars 2021'; continue; } js = j; used = s2; break; } try { const e = await r.json(); if (e && e.reason) why = e.reason; } catch (e2) {} } catch (e) { r = null; why = ''; if (navigator.onLine === false) break; }
   }
   const arr = Array.isArray(js) ? js : (js ? [js] : []);
-  if (arr.length !== 9 || !arr[0].hourly) throw new Error(r ? 'HTTP ' + r.status : 'réseau');
+  if (arr.length !== 9 || !arr[0].hourly) { const er = new Error(r ? 'HTTP ' + r.status : 'réseau'); er.why = why; er.http = !!r; throw er; }
   const slim = H => { const o = {}; Object.keys(H).forEach(k => { if (k !== 'time') o[k] = H[k].map(x => typeof x === 'number' ? Math.round(x * 10) / 10 : null); }); return o; };
   const rec = { date, fetched: Date.now(), model: used.name, rh: Object.keys(arr[0].hourly).some(k => /^relative_humidity/.test(k)), center: { lat: c.lat, lng: c.lng }, halfKm: w.halfKm, lat0: c.lat - dLat, lng0: c.lng - dLng, dLat, dLng, n: 3,
     time: arr[0].hourly.time, nodes: arr.map(a => ({ elev: typeof a.elevation === 'number' ? a.elevation : 0, h: slim(a.hourly) })) };
@@ -2338,14 +2344,19 @@ function syncJump() {
       H.slice(i0, i0 + 12).forEach(w => { const b = document.createElement('button'); b.textContent = fmtWhen(w); if (w === current.when) b.className = 'on'; b.onclick = () => setWhen(w); box.append(b); }); } }
 }
 const fmtFetched = ts => { const d = new Date(ts); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} à ${pad2(d.getHours())}h${pad2(d.getMinutes())}`; };
-const wxFailed = {}; // jour → dernier téléchargement raté
+const wxFailed = {}; // jour → dernier téléchargement raté ({ why } si Open-Meteo a refusé la demande, v0.80.2)
+/* raison d'un refus d'Open-Meteo, en clair : surtout la date hors de la période servie */
+function wxWhy(reason, date) { if (reason === 'avant mars 2021') return 'Date trop ancienne : Open-Meteo n\'a pas de vents archivés avant mars 2021. Calcul sans vent.'; const m = /from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})/.exec(reason || ''), fr = d => d.split('-').reverse().join('/');
+  if (m) return date > m[2] ? `Date trop loin dans le futur : la prévision en ligne va au plus jusqu'au ${fr(m[2])}. Calcul sans vent.` : `Date trop ancienne : pas de prévision archivée avant le ${fr(m[1])}. Calcul sans vent.`;
+  return `Prévision refusée par Open-Meteo (${reason}). Calcul sans vent.`; }
 function wxStatus(rec, when) {
   if (!rec && !ZF.netOk('wx')) return '⚠️ Aucune donnée météo pour ce jour : charge un fichier météo ou autorise Internet (☰ Zones › Fichiers de la zone). Calcul sans vent.';
   if (rec && rec.src === 'grib') { const hs = rec.exact.map(w => `${+w.slice(11, 13)}h`).join(', '), all = ZF.wxHours(), mx = ZF.wxInterp(rec, when); /* v0.64.0 : fichier météo ; v0.64.1 : interpolation entre deux heures */
     return `${esc(rec.model)} · run du ${fmtRun(rec.run)}${rec.net ? ' · complété par Internet' : ''} · ` + (rec.time.length ? `heures du fichier ce jour : ${hs || 'aucune'}${mx ? ` · <b>vents interpolés entre ${+mx[0].slice(11, 13)}h et ${+mx[1].slice(11, 13)}h</b>` : rec.time.includes(when) ? '' : ' <b class="warn">(pas de vent à cette heure : calcul sans vent)</b>'}` : `<b class="warn">le fichier ne couvre pas ce jour (il va du ${all.length ? fmtWhen(all[0]) : '?'} au ${all.length ? fmtWhen(all[all.length - 1]) : '?'}) : calcul sans vent</b>`); }
-  if (!rec) return navigator.onLine === false || wxFailed[when.slice(0, 10)] ? '⚠️ Pas de réseau et aucune prévision gardée pour ce jour.' : 'Prévision en cours de téléchargement…';
+  /* v0.80.2 (Henri) : le message disait « Pas de réseau » alors que le réseau marchait et que c'était la DATE qui était refusée */
+  if (!rec) { const f = wxFailed[when.slice(0, 10)]; if (f && f.why) return `⚠️ ${esc(wxWhy(f.why, when.slice(0, 10)))}`; return navigator.onLine === false || f ? '⚠️ Pas de réseau et aucune prévision gardée pour ce jour.' : 'Prévision en cours de téléchargement…'; }
   const ok = (rec.time || []).includes(when);
-  return `${rec.model.split(' (')[0]} · prévision du ${fmtFetched(rec.fetched)} · 9 points sur ${Math.round(rec.halfKm * 2)} km${Date.now() - rec.fetched > 3 * 3600e3 ? ' <b class="warn">(ancienne : mets à jour si tu as du réseau)</b>' : ''}${ok ? '' : ' <b class="warn">(pas de donnée à cette heure)</b>'}`;
+  return `${rec.model.split(' (')[0]} · prévision du ${fmtFetched(rec.fetched)} · 9 points sur ${Math.round(rec.halfKm * 2)} km${Date.now() - rec.fetched > 3 * 3600e3 && !/archives/.test(rec.model) ? ' <b class="warn">(ancienne : mets à jour si tu as du réseau)</b>' : ''}${/archives/.test(rec.model) ? ' · <b>vents archivés : rejeu d\'un saut passé</b>' : ''}${ok ? '' : ' <b class="warn">(pas de donnée à cette heure)</b>'}`;
 }
 let wxBusy = false;
 async function ensureWx(force, date) {
@@ -2362,7 +2373,7 @@ async function ensureWx(force, date) {
   if (!force && !isv().ptu && !current.zmt) return have; // rien à calculer tant qu'aucun point n'est placé
   if (wxBusy) return have; wxBusy = true; $('wxInfo').innerHTML = 'Téléchargement de la prévision…';
   try { const r = await wxFetch(current, date); delete wxFailed[date]; return r; }
-  catch (e) { wxFailed[date] = true; toast(have ? 'Pas de réseau : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : 'Prévision impossible à télécharger (réseau ?)'); return have; }
+  catch (e) { wxFailed[date] = e && e.why ? { why: e.why } : true; toast(e && e.why ? (have ? 'Prévision refusée : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : wxWhy(e.why, date)) : have ? 'Pas de réseau : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : 'Prévision impossible à télécharger (réseau ?)'); return have; }
   finally { wxBusy = false; fillInputs(); redraw(); }
 }
 function setWhen(w) { current.when = w; setTimeout(() => { try { syncTUse(); } catch (e) { } }, 0); const I = isv(); passTeams(I).forEach(x => { x.when = w; if (x.nameAuto) x.name = isvAutoName(x); }); { const L0 = passLead(I); if (L0) passRename(L0, isvAutoName(L0)); } /* v0.50.0 : date et heure communes au passage */ I.when = w; if (I.nameAuto) I.name = isvAutoName(I); persist(); fillInputs(); redraw(); ensureWx(false); }
@@ -2384,9 +2395,9 @@ let tWhen = null;
 /* Point choisi sur la carte pour le tableau (windpick.js, v0.6.0) : prévision d'un seul point, gardée en mémoire (pas sur le téléphone) */
 let windPt = null; const pickMem = {}, pickFailed = {};
 async function wxFetchPoint(p, date) {
-  const src = wxSource(date), ec = wxSource('9999-12-31'), tries = [[src, false, false], [src, true, true]].concat(src.kind === 'mf' ? [[ec, false, false], [ec, true, true]] : []);
+  const src = wxSource(date), ec = wxSource('9999-12-31'), old = Object.assign({}, src, { name: 'GFS (archives Open-Meteo)', models: 'gfs_seamless', hlev: HLEV_MF.slice(0, 2) }), tries = [[src, false, false], [src, true, true]].concat(src.kind === 'mf' ? [[ec, false, false], [ec, true, true]] : src.kind === 'hist' ? [[old, false, false], [old, true, true]] : []); /* v0.80.2 : archives aussi pour le tableau des vents */
   let js = null, used = src;
-  for (const [s2, minimal, lite] of tries) { try { const r = await fetch(wxUrl([p.lat], [p.lng], date, s2, minimal, lite)); if (r.ok) { js = await r.json(); used = s2; break; } } catch (e) { if (navigator.onLine === false) break; } }
+  for (const [s2, minimal, lite] of tries) { try { const r = await fetch(wxUrl([p.lat], [p.lng], date, s2, minimal, lite)); if (r.ok) { const j = await r.json(); if (wxEmpty(j)) continue; js = j; used = s2; break; } } catch (e) { if (navigator.onLine === false) break; } }
   const a = Array.isArray(js) ? js[0] : js; if (!a || !a.hourly) throw new Error('réseau');
   const slim = H => { const o = {}; Object.keys(H).forEach(k => { if (k !== 'time') o[k] = H[k].map(x => typeof x === 'number' ? Math.round(x * 10) / 10 : null); }); return o; };
   return { date, fetched: Date.now(), model: used.name, rh: true, center: { lat: p.lat, lng: p.lng }, halfKm: 0, lat0: p.lat, lng0: p.lng, dLat: 0.01, dLng: 0.01, n: 1, time: a.hourly.time,
