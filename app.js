@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.79.0';
+const VERSION = '0.80.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1629,6 +1629,46 @@ function aipAfter() { if (aipFast()) { aipDirty = true; draw(true); clearTimeout
 /* carte : zones à faire activer (trait plein bleu, une seule fois par contour), zones interdites traversées (rouge), parties hors zone (rouge
    sur la trace ou le largage), activités proches (petit rond jaune, appui = détail) */
 function aipGroups(r) { const G = new Map(); r.need.forEach(z => { const k = z.g.length + '|' + z.g[0] + '|' + z.g[1] + '|' + z.g[z.g.length - 2]; if (!G.has(k)) G.set(k, { g: z.g, b: z.b, L: [] }); G.get(k).L.push(z); }); return [...G.values()]; }
+/* ===== v0.80.0 (Henri, 21/12/2026) : NOMS DES ZONES LE LONG D'UN CONTOUR =====
+   Avant : nom au milieu de la zone (zone de l'AIP) ou à son centre (ZRT d'un SUP AIP). Voulu : le long d'un de ses contours VISIBLE à l'écran,
+   et si possible le plus loin du contour d'une autre zone visible. Comme les textes des pointillés du PTU (ptuLabels) : texte incliné comme
+   le contour, posé juste à l'intérieur de la zone, replacé à chaque déplacement, zoom ou rotation de la carte (moveend).
+   Choix de l'endroit : points tous les 16 px sur les morceaux de contour visibles (hors boutons, marge de la moitié du texte) ; note =
+   distance au contour visible des AUTRES zones (plafonnée à 220 px) ; fortement pénalisé à moins de 30 px de la trace ou du vecteur et à moins
+   de la largeur du texte d'une étiquette déjà posée. PIÈGE : les zones sont dessinées d'abord, les noms ensuite (edgeLabels à la fin) : sinon une
+   zone ne connaît pas encore le contour des suivantes. */
+let edgeLab = [];
+function edgeLabel(P, html, w) { edgeLab.push({ P: P.map(x => L.latLng(x)), html, w: w || 120, n: (html.match(/<br>/g) || []).length + 1, m: null }); }
+function edgeLabels() {
+  edgeLab.forEach(o => { if (o.m) { try { fig.removeLayer(o.m); } catch (e) {} o.m = null; } }); if (!edgeLab.length) return;
+  let R; try { R = Object.assign({}, freeRect()); } catch (e) { const z = map.getSize(); R = { l: 10, t: 10, r: z.x - 10, b: z.y - 10 }; }
+  /* bandeaux jaunes (en haut : avertissements ; en bas : étape du pas à pas) : pas de nom dessous */
+  { const c = map.getContainer().getBoundingClientRect(), vis = el => el && !el.classList.contains('hidden') && el.offsetHeight ? el.getBoundingClientRect() : null, bn = vis($('banner')), sb = vis($('stepBar'));
+    if (bn) R.t = Math.max(R.t, bn.bottom - c.top + 6); if (sb) R.b = Math.min(R.b, sb.top - c.top - 6); }
+  const S = edgeLab.map(o => o.P.map(p => map.latLngToContainerPoint(p)));
+  const busy = []; try { if (sol && sol.ok) { const T = sol.trace || []; for (let i = 0; i < T.length; i++) busy.push(map.latLngToContainerPoint(LL(T[i]))); if (sol.vec) [sol.vec.green, sol.vec.red].forEach(p => busy.push(map.latLngToContainerPoint(LL(p)))); } } catch (e) {}
+  const inR = (p, hw, hh) => p.x > R.l + hw && p.x < R.r - hw && p.y > R.t + hh && p.y < R.b - hh;
+  const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy; let t = l2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
+  const inside = (C, x, y) => { let c = false; for (let i = 0, j = C.length - 1; i < C.length; j = i++) { const a = C[i], b = C[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  const placed = [];
+  edgeLab.forEach((o, li) => { const C = S[li], N = C.length; if (N < 2) return; const hw = Math.min(o.w / 2, 110), hh = 7 * o.n + 4; let best = null;
+    /* segments visibles des AUTRES zones (au moins un bout à l'écran) */
+    const oth = []; S.forEach((D, k) => { if (k === li) return; for (let i = 0; i < D.length; i++) { const a = D[i], b = D[(i + 1) % D.length]; if (inR(a, 0, 0) || inR(b, 0, 0)) oth.push([a, b]); } });
+    for (let i = 0; i < N; i++) { const a = C[i], b = C[(i + 1) % N], L0 = a.distanceTo(b); if (L0 < 1) continue; const n = Math.max(1, Math.floor(L0 / 16));
+      const dx = b.x - a.x, dy = b.y - a.y; let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+      const r = ang * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r), ax = -uy, ay = ux, nx = -dy / L0, ny = dx / L0;
+      for (let k = 0; k <= n; k++) { const t = (k + 0.5) / (n + 1), p = L.point(a.x + dx * t, a.y + dy * t); if (!inR(p, hw, hh)) continue;
+        const inw = inside(C, p.x + nx * 6, p.y + ny * 6) ? 1 : -1, sgn = (ax * nx * inw + ay * ny * inw) >= 0 ? 1 : -1, off = sgn * (5 + 6.5 * o.n), cx = p.x + ax * off, cy = p.y + ay * off;
+        if (!inR(L.point(cx, cy), hw * Math.abs(ux) + hh * Math.abs(uy), hw * Math.abs(uy) + hh * Math.abs(ux))) continue; /* tout le texte à l'écran, hors bandeaux et boutons */
+        let d = 220; for (const q of oth) { const v = segD(p, q[0], q[1]); if (v < d) d = v; } let sc = d;
+        /* trace, vecteur et leurs étiquettes : aucun point sous le texte (cadre du texte élargi de 12 px) */
+        for (const q of busy) { const vx = q.x - cx, vy = q.y - cy; if (Math.abs(vx * ux + vy * uy) < hw + 12 && Math.abs(vx * ax + vy * ay) < hh + 12) { sc -= 500; break; } }
+        for (const q of placed) { if (Math.abs(q.x - cx) < (q.hw + hw) * 0.9 && Math.abs(q.y - cy) < q.hh + hh) sc -= 600; }
+        sc += Math.min(L0, 300) * 0.02; /* à égalité, un côté long plutôt qu'un petit bout */
+        if (!best || sc > best.sc) best = { sc, p, ang, off, cx, cy }; } }
+    if (!best) return; const { ang, off } = best;
+    placed.push({ x: best.cx, y: best.cy, hw, hh });
+    o.m = L.marker(map.containerPointToLatLng(best.p), { interactive: false, icon: L.divIcon({ className: 'zrtl zedge', iconSize: [0, 0], html: `<span style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg) translateY(${off.toFixed(1)}px)">${o.html}</span>` }) }).addTo(fig); }); }
 const aipLL = g => { const o = []; for (let i = 0; i < g.length; i += 2) o.push([g[i], g[i + 1]]); return o; };
 /* place de l'étiquette d'une zone (qui fait souvent plusieurs dizaines de km) : dans la partie de l'écran libre de boutons, un point
    à l'intérieur du contour, le plus loin possible de la trace, du vecteur et des étiquettes déjà posées. null si la zone n'est pas à l'écran. */
@@ -1641,11 +1681,11 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) retur
   if (!r) { if (!aipPend) scheduleAip(); r = aipRes && aipRes.ok && aipRes.zid === current.id && aipRes.fid === ((aipFile() || {}).id || '') ? aipRes : null; if (!r) return; old = true; }
   if (!r.ok || !SH.aip) return;
   const avoid = []; try { sol.trace.forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); [sol.vec.green, sol.vec.red].forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); } catch (e) {}
-  r.proh.forEach(z => { L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); const at = aipLabelAt(z.g, avoid); if (at) lbl(at, `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 'zrtl').addTo(fig); });
+  r.proh.forEach(z => { L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); edgeLabel(aipLL(z.g), `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 8 * (z.name.length + 3)); });
   { const kOf = z => z.g.length + '|' + z.g[0] + '|' + z.g[1], seen = new Set(r.need.map(kOf)), G = new Map(); (r.fam || []).forEach(z => { const k = kOf(z); if (seen.has(k)) return; if (!G.has(k)) G.set(k, { g: z.g, L: [] }); G.get(k).L.push(z); }); /* v0.78.0 (Henri) : zones des autres traces de la zone de relaxation, pour information : pointillé, pas de fond, une étiquette par contour */
-    G.forEach(g => { L.polygon(aipLL(g.g), { color: C_AIP, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig); const at = aipLabelAt(g.g, avoid); if (at) lbl(at, `<span style="opacity:.8">${g.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>')}<br><small>autres traces</small></span>`, 'zrtl').addTo(fig); }); }
+    G.forEach(g => { L.polygon(aipLL(g.g), { color: C_AIP, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig); edgeLabel(aipLL(g.g), `<span style="opacity:.8">${g.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>')}<br><small>autres traces</small></span>`, 7 * Math.max(...g.L.map(z => z.id.length + z.lim.length + 1))); }); }
   (r.pje || []).forEach(z => L.polygon(aipLL(z.g), { color: '#ffd54f', weight: 1.2, opacity: .8, dashArray: '2 5', fill: false, interactive: false }).addTo(fig));
-  aipGroups(r).forEach(G => { L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); const at = aipLabelAt(G.g, avoid); if (at) lbl(at, G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 'zrtl').addTo(fig); });
+  aipGroups(r).forEach(G => { L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); edgeLabel(aipLL(G.g), G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 7 * Math.max(...G.L.map(z => z.id.length + z.lim.length + 1))); });
   /* v0.77.0 (Henri) : zone de posé alternative pas couverte à sa verticale → texte orange, sans fond, juste à côté d'elle */
   if (SH.alt && !old) (r.alts || []).forEach(a => L.marker(LL(a), { interactive: false, icon: L.divIcon({ className: 'aipalt', iconSize: [0, 0], html: `<span>${esc(a.txt)}</span>` }) }).addTo(fig));
   if (old && !aipFast()) return; /* résultat d'avant : hors d'un déplacement, seuls les contours restent en attendant le nouveau calcul */
@@ -1872,11 +1912,11 @@ let ptuDragSnap = null;
 function draw(light) {
   compute();
   if (!light && typeof Photo !== 'undefined') Photo.sync(); /* v0.9.0 : manquait (photo calée pas suivie au changement de zone) */
-  const I = isv(), SH = current.show; fig.clearLayers(); /* SH (v0.45.0) : ce que le bouton Affichage laisse voir */
+  const I = isv(), SH = current.show; fig.clearLayers(); edgeLab = []; /* SH (v0.45.0) : ce que le bouton Affichage laisse voir */
   // ZRT : affichage seulement
   if (window.drawPower) drawPower(fig, !!SH.power); /* v0.52.0 : lignes électriques (masquées par défaut) */
   current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const kc = (LAYER_KINDS[ln.kd] || layerKind(z)).c; L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig);
-    if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ const B = L.latLngBounds(ln.p), a = map.latLngToContainerPoint(B.getNorthWest()), b = map.latLngToContainerPoint(B.getSouthEast()); if (Math.hypot(b.x - a.x, b.y - a.y) > 150) lbl(zrtCenter(ln.p), `<b style="color:${kc}">${esc(ln.n)}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 'zrtl').addTo(fig); } }); });
+    if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ /* v0.80.0 : le long d'un contour visible (edgeLabels) */ edgeLabel(ln.p, `<b style="color:${kc}">${esc(ln.n)}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 7.5 * Math.max(String(ln.n).length, ((ln.lo || '?') + ' / ' + (ln.hi || '?')).length)); } }); });
   // ZMT et PTU
   { const zc = SH.ptuc !== false && SH.ptu ? zmtOf(I) : null; /* v0.75.0 (Henri) : cercle repère très fin autour de la ZMT, pour poser le PTU à peu près dedans ; aucun contrôle, aucune alerte */ if (zc) L.circle(LL(zc), { radius: Math.max(1, +prm.ptuCircle || 300), color: '#ffd400', weight: 1, opacity: .7, dashArray: '3 6', fill: false, interactive: false }).addTo(fig); }
   keep('zmt', SH.ptu ? zmtOf(I) : null, zmtIcon, 300, ll => { const H = zmtHost(I); H.o[H.p] = ll; /* v0.51.0 : la ZMT est portée par l'équipe qui la tient (elle peut être partagée) */ passMem = {}; solKey = null; dragRecalc(); }, () => { solKey = null; persist(); refreshZmtElev(I); fillInputs(); redraw(); },
@@ -1936,6 +1976,7 @@ function draw(light) {
   }
   zxDraw(SH); /* v0.66.0 : ZDR et ZPN */
   try { aipDraw(SH); } catch (e) { console.error(e); } /* v0.75.0 : zones de l'AIP à faire activer, parties hors zone */
+  try { edgeLabels(); } catch (e) { console.error(e); } /* v0.80.0 : noms des zones le long d'un contour visible, une fois toutes les zones dessinées */
   /* v0.45.0 (Henri) : pointillés fléchés d'approche (avant le vert) et de dégagement (après le rouge), dans l'axe du vecteur */
   drawAppr();
   /* v0.45.0 (Henri) : zone de sécurité affichable (masquée par défaut) : tout ce que balaie le rectangle du vecteur le long de la dérive */
@@ -2740,7 +2781,8 @@ map.on('click', e => {
   fillInputs();
 });
 map.on('zoomend', redraw);
-map.on('moveend', () => { try { ptuLabels(); } catch (e) {} }); /* v0.51.0 : le texte des pointillés du PTU suit la partie visible du contour */
+map.on('moveend', () => { try { ptuLabels(); } catch (e) {} try { edgeLabels(); } catch (e) {} }); /* v0.80.0 : noms des zones aussi */
+{ let rlT = 0; map.on('rotate', () => { clearTimeout(rlT); rlT = setTimeout(() => { try { ptuLabels(); } catch (e) {} try { edgeLabels(); } catch (e) {} }, 150); }); } /* v0.80.0 : une rotation seule ne déclenche pas moveend : textes replacés 150 ms après la fin de la rotation */ /* v0.51.0 : le texte des pointillés du PTU suit la partie visible du contour */
 (function delayTouchRotate() {
   const TG = map.touchGestures; if (!TG || !TG._onTouchStart) return;
   const ROT_HOLD_MS = 300, ROT_TOL = 12; // doigts quasi immobiles pendant 0,3 s → la rotation s'active
