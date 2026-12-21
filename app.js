@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.80.0';
+const VERSION = '0.80.1';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2285,7 +2285,12 @@ function syncShowPop() {
     if (zrtOpen) { const all = document.createElement('button'); all.className = 'sub on'; all.innerHTML = '<span></span>'; all.querySelector('span').textContent = nOn === Z.length ? 'Tout masquer' : 'Tout afficher'; all.addEventListener('click', e => { e.stopPropagation(); const v = nOn !== Z.length; Z.forEach(z => { z.show = v; delete z.tmpShow; }); persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(all); Z.forEach(z => zrtOne(z, true)); } }
   SHOW_ITEMS.filter(([k]) => showAvail(k) /* v0.66.0 : ZPN et ZDR seulement si elles sont prévues ; v0.50.0 : seulement pour une équipe liée ; v0.51.0 : déjà posée (pendant la pose les pointillés sont toujours là) */).forEach(([k, label, svg]) => { if (k === 'ZRT') { zrtBtns(); return; } const x = document.createElement('button'); x.className = current.show[k] ? 'on' : ''; x.title = (current.show[k] ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24">${svg}</svg><span></span>`; x.querySelector('span').textContent = label;
-    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; if (k === 'relax') delete current.show.relaxTmp; if (k === 'aip') delete current.show.aipTmp; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
+    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; if (k === 'relax') delete current.show.relaxTmp; if (k === 'aip') delete current.show.aipTmp;
+      /* v0.80.1 (Henri : « une fois sur deux, ça les laisse ») : un choix à la main pendant une étape qui les affiche d'office est retenu pour
+         cette étape (show.man[k] = l'étape) ; sinon powerTmpSync les rallumait aussitôt */
+      if (k === 'power' || k === 'relax' || k === 'aip') { const S = current.show, c = tmpCtx()[k]; S.man = Object.assign({}, S.man); if (c) S.man[k] = c; else delete S.man[k]; }
+      if (k === 'power' && current.show.power && window.powerAuto) setTimeout(() => window.powerAuto(false), 0); /* allumées à la main : lignes de la zone téléchargées si elles manquent */
+      persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
   const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`;
   pop.scrollTop = sc0;
 }
@@ -4993,14 +4998,20 @@ window.pwZmtPlacing = pwZmtPlacing;
 map.on('moveend', () => { if (pwZmtPlacing() && current.show.power && window.powerAuto) window.powerAuto(false); }); /* pose de la ZMT : lignes de l'endroit regardé */
 /* v0.57.0 (Henri, 01/12) : à l'étape Vecteur, la zone de relaxation et chaque fichier ZRT / zone de danger s'affichent d'office (avec les
    lignes électriques), puis se remasquent en quittant l'étape, seulement s'ils étaient masqués avant. Marques : show.relaxTmp, z.tmpShow. */
+/* v0.80.1 : « contexte » qui affiche d'office (pose d'une zone de posé, pose de la ZMT, étape du pas à pas) ; null = aucun */
+function tmpCtx() { const pw = (placing && typeof placing === 'object' && placing.kind === 'alt') ? 'alt' : pwZmtPlacing() ? 'zmt' : (curStepId && PW_STEPS.has(curStepId)) ? 'step:' + curStepId : null, v = curStepId === 'vec' ? 'step:vec' : null;
+  return { power: pw, relax: v, aip: v }; }
 function powerTmpSync() { try {
-  const S = current.show, vec = curStepId === 'vec', want = !!((placing && typeof placing === 'object' && placing.kind === 'alt') || pwZmtPlacing() || (curStepId && PW_STEPS.has(curStepId)));
-  let ch = false;
+  const S = current.show, C = tmpCtx(), M = S.man || {};
+  /* PIÈGE (bug du 21/12, v0.80.1) : ne jamais rallumer ce qu'Henri vient d'éteindre à la main dans le même contexte ; le choix à la main
+     s'oublie dès qu'on change de contexte (étape suivante, fin de la pose) */
+  let ch = false; Object.keys(M).forEach(k => { if (M[k] !== C[k]) { delete M[k]; ch = true; } }); if (ch) S.man = Object.assign({}, M);
+  const vec = !!C.relax && M.relax !== C.relax, vecA = !!C.aip && M.aip !== C.aip, want = !!C.power && M.power !== C.power;
   if (want && !S.power) { S.power = true; S.pwTmp = true; ch = true; if (window.powerAuto) setTimeout(() => window.powerAuto(false), 300); }
   else if (!want && S.pwTmp) { S.power = false; delete S.pwTmp; ch = true; }
   if (vec && !S.relax) { S.relax = true; S.relaxTmp = true; ch = true; } else if (!vec && S.relaxTmp) { S.relax = false; delete S.relaxTmp; ch = true; }
-  if (vec && S.aip === false) { S.aip = true; S.aipTmp = true; ch = true; } else if (!vec && S.aipTmp) { S.aip = false; delete S.aipTmp; ch = true; } /* v0.76.0 : zones de l'AIP aussi */
-  (current.zrt || []).forEach(z => { if (vec && z.show === false) { z.show = true; z.tmpShow = true; ch = true; } else if (!vec && z.tmpShow) { z.show = false; delete z.tmpShow; ch = true; } });
+  if (vecA && S.aip === false) { S.aip = true; S.aipTmp = true; ch = true; } else if (!vecA && S.aipTmp) { S.aip = false; delete S.aipTmp; ch = true; } /* v0.76.0 : zones de l'AIP aussi */
+  const vz = curStepId === 'vec'; (current.zrt || []).forEach(z => { if (vz && z.show === false) { z.show = true; z.tmpShow = true; ch = true; } else if (!vz && z.tmpShow) { z.show = false; delete z.tmpShow; ch = true; } });
   if (ch) { persist(); redraw(); }
 } catch (e) {} }
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
