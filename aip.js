@@ -88,17 +88,18 @@
       pz.forEach(k => { if (p.lat < k.z.b[0] || p.lat > k.z.b[2] || p.lng < k.z.b[1] || p.lng > k.z.b[3] || !inPoly(k.z.g, p.lat, p.lng)) return; const zl = limZ(k.v.lo, ctx), zh = limZ(k.v.hi, ctx), a = Math.max(lo, zl), b = Math.min(hi, zh); if (b - a >= EPS) { k.S.push(i); k.parts[p.part] = 1; if (Math.min(hi, zh) - Math.max(zn, zl) >= EPS) k.Sn.push(i); } });
       const cuts = [lo, hi]; here.forEach(h => { cuts.push(h.a, h.b); }); cuts.sort((x, y) => x - y);
       for (let j = 1; j < cuts.length; j++) { const a = cuts[j - 1], b = cuts[j]; if (b - a < EPS) continue; const m = (a + b) / 2, by = here.filter(h => h.a <= m && h.b >= m);
+        if (by.some(h => h.k.z.free)) { by.filter(h => h.k.z.free).forEach(h => { h.k.used = true; }); continue; } /* v0.78.0 (Henri) : couvert par le parachutage d'un terrain (ENR 5.5) : rien à activer, pas de rouge */
         if (!by.length) { const L = p.hole[p.hole.length - 1]; if (L && Math.abs(L[1] - a) < EPS) L[1] = b; else p.hole.push([a, b]); if (b - Math.max(a, zn) >= EPS) p.hn = true; /* rien à la hauteur même de l'ISV */ } else pieces.push({ i, a, b, by }); } });
     /* plus petit ensemble : d'abord les tranches seules à couvrir un morceau, puis de proche en proche celle qui couvre le plus de ce qui reste */
     const chosen = new Set(), pref = k => (o.pref ? o.pref(k.z) : 0); let left = pieces;
     /* o.pre (Set de clés « id|n° de volume ») : tranches déjà retenues par un autre croisement (toutes les traces de la zone de relaxation) ;
        elles sont prises d'office là où elles couvrent, on n'en ajoute d'autres que pour ce qu'elles laissent découvert */
-    if (o.pre) left.forEach(q => q.by.forEach(h => { if (o.pre.has(h.k.z.id + '|' + h.k.i)) chosen.add(h.k); }));
     left.forEach(q => { if (q.by.length === 1) chosen.add(q.by[0].k); });
     for (let g = 0; g < 200; g++) { left = left.filter(q => !q.by.some(h => chosen.has(h.k))); if (!left.length) break;
       const sc = new Map(); left.forEach(q => q.by.forEach(h => sc.set(h.k, (sc.get(h.k) || 0) + (q.b - q.a)))); let best = null, bs = -1; sc.forEach((v, k) => { const x = v * (1 + 0.05 * pref(k)); if (x > bs) { bs = x; best = k; } }); if (!best) break; chosen.add(best); }
     /* ce que chaque tranche retenue couvre vraiment (un morceau couvert par deux tranches retenues compte pour les deux) */
     pieces.forEach(q => q.by.forEach(h => { if (!chosen.has(h.k)) return; const k = h.k, p = S[q.i]; k.n++; k.zmax = Math.max(k.zmax, q.b); k.zmin = Math.min(k.zmin, q.a); if (k.S[k.S.length - 1] !== q.i) k.S.push(q.i); k.parts[p.part] = 1; p.cov.push({ k, a: q.a, b: q.b }); }));
+    const free = sl.filter(k => k.used).map(k => ({ z: k.z, v: k.v }));
     const need = [...chosen].map(k => ({ key: k.z.id + '|' + k.i, z: k.z, v: k.v, zmin: k.zmin, zmax: k.zmax, S: k.S, parts: k.parts, full: !!k.full }));
     const proh = pz.filter(k => k.S.length).map(k => ({ z: k.z, v: k.v, S: k.Sn.length ? k.Sn : k.S, parts: k.parts, nom: k.Sn.length > 0 }));
     /* activités signalées (ENR 5.5) : un point (ou un petit contour) à moins de actKm d'un échantillon dont la colonne recoupe la tranche */
@@ -108,7 +109,7 @@
           const gnd = p.gnd != null ? p.gnd : (o.gnd0 != null ? o.gnd0 : 0), ctx = { gnd, fl: n => (o.fl ? o.fl(n, p) : n * 100 * FT) }, lo = isFinite(p.zb) ? p.zb : gnd;
           if (z.v.some(v => Math.min(p.zt, limZ(v.hi, ctx)) - Math.max(lo, limZ(v.lo, ctx)) >= EPS) && (!best || d < best.d)) best = { d }; });
         if (best) act.push({ z, d: best.d }); }); act.sort((a, b) => a.d - b.d); }
-    return { need, proh, act, S, nHole: S.filter(p => p.hole.length).length, n: S.length };
+    return { need, free, proh, act, S, nHole: S.filter(p => p.hole.length).length, n: S.length };
   }
 
   const api = { KEEP, TYPE_T, Parser, effEnd, limZ, limTxt, volTxt, parseLim, inPoly, distKm, near, cross, hor, FT };
