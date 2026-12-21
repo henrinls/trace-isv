@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.75.0';
+const VERSION = '0.76.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1387,6 +1387,17 @@ function aipFiles() { return (current.files || []).filter(f => f.type === 'aip' 
 /* le cycle en vigueur à la date du saut ; sinon le dernier entré en vigueur avant ; sinon le plus proche après */
 function aipFile() { const L = aipFiles().slice().sort((a, b) => (a.eff < b.eff ? 1 : -1)), d = current.when.slice(0, 10); return L.find(f => f.eff <= d && d <= f.end) || L.find(f => f.eff <= d) || L[L.length - 1] || null; }
 function aipStale(f) { const d = current.when.slice(0, 10); return !!f && (d < f.eff || d > f.end); }
+/* v0.76.0 (Henri, 21/12 : « à quel moment le pas à pas me demande de charger les AIP ? ») : le pas à pas réclame le fichier.
+   aipAsk = ni fichier AIP, ni ZRT, et Henri n'a pas répondu « Sans zones de l'AIP » pour cette zone (current.aipSkip, gardé avec la zone).
+   aipWant = l'étape 2 a déjà reçu quelque chose (fichiers ou Internet) mais pas l'AIP : c'est là qu'on le réclame. */
+function filesAny() { return current.files.length > 0 || current.zrt.length > 0 || Object.keys(current.net || {}).some(k => current.net[k]); }
+function aipAsk() { return !aipOff && !aipFiles().length && !(current.zrt || []).length && !current.aipSkip; }
+function aipWant() { return filesAny() && aipAsk(); }
+/* étape Vecteur : où en sont les zones aériennes, en une phrase (bulle ⓘ) */
+function aipVecT() { if (aipOff) return ''; if (aipAsk()) return 'Zones aériennes : aucun fichier AIP chargé, l\'appli ne peut pas te dire si le vecteur est dans une zone (bouton « ✈️ Fichier AIP »). ';
+  const r = aipNow(); if (!aipKey()) return ''; if (!r) return 'Zones aériennes : calcul en cours. '; if (!r.ok) return '';
+  const nh = r.holes.filter(h => h.nom).length, f = aipFile();
+  return 'Zones aériennes : ' + (r.need.length ? 'à faire activer ' + r.need.map(z => z.id).join(', ') : 'aucune zone à faire activer') + (r.holes.length ? ' ; ' + (nh ? 'HORS ZONE (rouge) : ' : 'sous l\'ISV seulement (pointillé rouge) : ') + r.holes.slice(0, 3).map(h => h.txt).join(' ; ') : ' ; toute l\'ISV est dans une zone') + (r.proh.length ? ' ; zone interdite : ' + r.proh.map(z => z.name).join(', ') : '') + (f && aipStale(f) ? ' ; attention, le fichier AIP n\'est pas en vigueur à la date du saut' : '') + '. '; }
 function aipForget() { aipData.clear(); aipRes = null; aipKeyMem.s = null; }
 async function aipLoad(f) { if (aipData.has(f.id)) return aipData.get(f.id); let d = null; try { d = await ZF.DB.get('data', 'f:' + f.id); } catch (e) { console.error(e); } d = d && Array.isArray(d.zones) ? d : null; aipData.set(f.id, d); return d; }
 /* ZRT importées (KML ou SUP AIP) qui comptent : couche de type ZRT, affichée, valable à la date du saut, contour fermé */
@@ -1461,14 +1472,21 @@ async function aipOf(S, I) {
   const cut = Q.filter(p => p.ln === 't0').map(p => ({ s: p.s, zt: p.zt - S.elev0, lo: (p.gnd != null ? p.gnd : S.elev0) - S.elev0, cov: p.cov.map(c2 => ({ id: c2.k.z.id, a: c2.a - S.elev0, b: c2.b - S.elev0 })), hole: p.hole.map(h => [h[0] - S.elev0, h[1] - S.elev0]) }));
   return { ok: true, file: f ? { id: f.id, eff: f.eff, end: f.end } : null, nZrt: ZR.length, nZ: zones.length, km, noGnd, noData: !!(f && !data), tot: C.tot, st, need, proh, act, holes, lines, cut, n: Q.length };
 }
-function scheduleAip() { clearTimeout(aipT); if (aipOff) return; aipPend = true; aipT = setTimeout(runAip, 600); }
+/* v0.76.0 (Henri : il règle le vecteur avec les zones sous les yeux) : pendant qu'un point ou le vecteur est déplacé (dragT = dernier
+   recalcul de déplacement), le résultat est recalculé à chaque geste au lieu d'attendre 600 ms, et l'ancien résultat reste dessiné en
+   attendant (sinon les zones clignotent). PIÈGE : l'ancien résultat n'est dessiné que pour la même zone et le même fichier (aipRes.zid, .fid),
+   et jamais utilisé ailleurs que sur la carte (Prépa ISV, Briefing, PDF et coupe passent par aipNow()). */
+const aipFast = () => performance.now() - dragT < 700;
+function scheduleAip() { clearTimeout(aipT); if (aipOff) return; aipPend = true; aipT = setTimeout(runAip, aipFast() ? 30 : 600); }
 async function runAip() {
   aipPend = false; if (aipOff || !sol || !sol.ok) return; const key = aipKey(); if (!key || (aipRes && aipRes.key === key)) return;
   const seq = ++aipSeq, S = sol, I = isv(); let r = null;
   try { r = await aipOf(S, I); } catch (e) { console.error(e); r = { ok: false, err: 'calc' }; }
   if (seq !== aipSeq) return; if (aipKey() !== key) { scheduleAip(); return; }
-  aipRes = Object.assign(r || { ok: false, err: 'calc' }, { key }); aipAfter(); }
-function aipAfter() { redraw(); try { aipFill(); } catch (e) { console.error(e); } if (cutData && cutData.mode === 'trace') drawCut(); if (lastTab === 'brief' && !$('sheet').classList.contains('hidden')) renderBrief(); }
+  aipRes = Object.assign(r || { ok: false, err: 'calc' }, { key, zid: current.id, fid: (aipFile() || {}).id || '' }); aipAfter(); }
+let aipDirty = false, aipLateT = 0; /* résultat calculé pendant un déplacement : Prépa ISV, coupe et Briefing rattrapés juste après */
+function aipLate() { try { aipFill(); } catch (e) { console.error(e); } if (cutData && cutData.mode === 'trace') drawCut(); if (lastTab === 'brief' && !$('sheet').classList.contains('hidden')) renderBrief(); }
+function aipAfter() { if (aipFast()) { aipDirty = true; draw(true); clearTimeout(aipLateT); aipLateT = setTimeout(() => { if (aipDirty) { aipDirty = false; aipLate(); } }, 900); return; } /* en plein déplacement : seulement la carte, le reste se met à jour au lâcher */ aipDirty = false; redraw(); aipLate(); }
 /* carte : zones à faire activer (trait plein bleu, une seule fois par contour), zones interdites traversées (rouge), parties hors zone (rouge
    sur la trace ou le largage), activités proches (petit rond jaune, appui = détail) */
 function aipGroups(r) { const G = new Map(); r.need.forEach(z => { const k = z.g.length + '|' + z.g[0] + '|' + z.g[1] + '|' + z.g[z.g.length - 2]; if (!G.has(k)) G.set(k, { g: z.g, b: z.b, L: [] }); G.get(k).L.push(z); }); return [...G.values()]; }
@@ -1480,11 +1498,13 @@ function aipLabelAt(g, avoid) { let R; try { R = freeRect(); } catch (e) { const
   for (let i = 0; i <= 6; i++) for (let j = 0; j <= 8; j++) { const x = x0 + (x1 - x0) * i / 6, y = y0 + (y1 - y0) * j / 8, ll = map.containerPointToLatLng([x, y]); if (!AIP.inPoly(g, ll.lat, ll.lng)) continue;
     let d = 1e9; avoid.forEach(q => { d = Math.min(d, Math.hypot((q.x - x) / (q.w || 1), q.y - y)); }); if (d > bs) { bs = d; best = { x, y, ll }; } }
   if (!best) return null; avoid.push({ x: best.x, y: best.y, w: 3 }); /* une étiquette est large : les suivantes s'en écartent surtout en hauteur */ return { lat: best.ll.lat, lng: best.ll.lng }; }
-function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) return; const r = aipNow();
-  if (!r) { if (!aipPend) scheduleAip(); return; } if (!r.ok || !SH.aip) return;
+function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) return; let r = aipNow(), old = false;
+  if (!r) { if (!aipPend) scheduleAip(); r = aipRes && aipRes.ok && aipRes.zid === current.id && aipRes.fid === ((aipFile() || {}).id || '') ? aipRes : null; if (!r) return; old = true; }
+  if (!r.ok || !SH.aip) return;
   const avoid = []; try { sol.trace.forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); [sol.vec.green, sol.vec.red].forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); } catch (e) {}
   r.proh.forEach(z => { L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); const at = aipLabelAt(z.g, avoid); if (at) lbl(at, `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 'zrtl').addTo(fig); });
   aipGroups(r).forEach(G => { L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); const at = aipLabelAt(G.g, avoid); if (at) lbl(at, G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 'zrtl').addTo(fig); });
+  if (old && !aipFast()) return; /* résultat d'avant : hors d'un déplacement, seuls les contours restent en attendant le nouveau calcul */
   /* hors zone à la hauteur même de l'ISV : rouge plein ; seulement en dessous : rouge fin en pointillé */
   r.lines.forEach(Ln => { const P = Ln.P; if (P.length > 1) L.polyline(P.map(LL), Ln.nom ? { color: C_HOLE, weight: 6, opacity: .9, interactive: false } : { color: C_HOLE, weight: 3, opacity: .85, dashArray: '2 7', interactive: false }).addTo(fig); else if (Ln.nom) L.circleMarker(LL(P[0]), { radius: 4, color: C_HOLE, weight: 2, fillColor: C_HOLE, fillOpacity: .9, interactive: false }).addTo(fig); });
   { const h = r.holes.find(x => x.nom && !x.part) || r.holes.find(x => x.nom); if (h && h.mid) L.marker(LL(h.mid), { interactive: false, icon: dotIcon(C_HOLE, 8, 'hors zone', 'rel') }).addTo(fig); }
@@ -2075,7 +2095,7 @@ function syncShowPop() {
     if (zrtOpen) { const all = document.createElement('button'); all.className = 'sub on'; all.innerHTML = '<span></span>'; all.querySelector('span').textContent = nOn === Z.length ? 'Tout masquer' : 'Tout afficher'; all.addEventListener('click', e => { e.stopPropagation(); const v = nOn !== Z.length; Z.forEach(z => { z.show = v; delete z.tmpShow; }); persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(all); Z.forEach(z => zrtOne(z, true)); } }
   SHOW_ITEMS.filter(([k]) => showAvail(k) /* v0.66.0 : ZPN et ZDR seulement si elles sont prévues ; v0.50.0 : seulement pour une équipe liée ; v0.51.0 : déjà posée (pendant la pose les pointillés sont toujours là) */).forEach(([k, label, svg]) => { if (k === 'ZRT') { zrtBtns(); return; } const x = document.createElement('button'); x.className = current.show[k] ? 'on' : ''; x.title = (current.show[k] ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24">${svg}</svg><span></span>`; x.querySelector('span').textContent = label;
-    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; if (k === 'relax') delete current.show.relaxTmp; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
+    x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; if (k === 'relax') delete current.show.relaxTmp; if (k === 'aip') delete current.show.aipTmp; persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
   const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`;
   pop.scrollTop = sc0;
 }
@@ -4702,9 +4722,10 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
   { id: 'zone', z: 1, t: 'Créer la zone', d: 'Crée la zone (☰ › ＋ Nouvelle zone) : ses documents et sa ZMT lui appartiennent. Ensuite le bouton vert s\'ouvre tout seul : date, heure et FL du saut (la trace sera calculée avec les vents de cette heure-là).', auto: () => !!current.id, go: () => { closeSheet(); $('btnNewZone').click(); } },
   /* v0.64.0 (Henri, 08/12) : fond de carte, altitudes, ZRT et météo = une seule étape. Deux boutons : charger d'un coup tous les fichiers
      de la zone, ou autoriser Internet pour tout. Faite dès qu'un fichier est là ou qu'un accès Internet est donné. */
-  { id: 'files', z: 1, t: 'Fichiers de la zone', d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP, zones de l\'AIP = le .zip « Données aéronautiques XML » du site du SIA) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
-    auto: () => current.files.length > 0 || current.zrt.length > 0 || Object.keys(current.net).some(k => current.net[k]),
-    btns: () => [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']]), go: () => goSec('zones', 'Fichiers de la zone') },
+  { id: 'files', z: 1, t: 'Fichiers de la zone', note: () => (aipWant() ? 'il manque le fichier AIP' : ''), pop: () => (aipWant() ? `Il manque le fichier des zones de l'AIP. Site du SIA, <a href="${AIP_URL}" target="_blank" rel="noopener">www.sia.aviation-civile.gouv.fr</a> : tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML », puis charge ici le .zip tel quel.` : ''), get own() { return aipWant(); }, d() { return aipWant() ? 'Il manque le fichier des zones de l\'AIP : sans lui, l\'appli ne peut pas te dire quelles zones aériennes faire activer pour cette ISV, ni te montrer si le vecteur de largage en sort. Sur le site du SIA (www.sia.aviation-civile.gouv.fr), tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML » du cycle en vigueur à la date du saut, puis charge le .zip tel quel. « Sans zones de l\'AIP » : l\'appli ne te le redemande plus pour cette zone ; tu peux toujours le charger plus tard dans ☰ Zones › Charger des fichiers.' : this._d; }, _d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP, zones de l\'AIP = le .zip « Données aéronautiques XML » du site du SIA) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
+    auto: () => filesAny() && !aipAsk(), /* v0.76.0 (Henri, 21/12) : l'étape ne se valide plus sans fichier AIP, sauf ZRT chargée ou « Sans zones de l'AIP » */
+    btns: () => (aipWant() ? [['✈️ Charger le fichier AIP', () => ZF.ui.pick(), 'go'], ['Sans zones de l\'AIP', () => { current.aipSkip = true; persist(); hideStepInfo(); syncSteps(); }]]
+      : [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']])), go: () => goSec('zones', 'Fichiers de la zone') },
   /* v0.72.0 (Henri, 10/12) : Équipe AVANT la ZMT et le PTU — la trace et le couloir de contrôle du relief sont justes dès la pose du PTU */
   { id: 'team', t: 'Équipe', d: 'Vérifie la composition et la configuration de l\'équipe (voiles, masses, temps de sortie) : la trace en dépend dès la pose du PTU.', go: () => goSec('isv', 'Équipe') },
   { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && current.zmt), go: () => startPlacing('Z') },
@@ -4715,7 +4736,7 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
   { id: 'tzmt', lk: 1, t: 'ZMT de l\'équipe', d: 'Pose la ZMT de cette équipe. Pour prendre la même zone qu\'une autre équipe, touche SA ZMT : son PTU est repris avec, et le passage est recalé.', auto: () => isv().zst !== 'todo', go: () => startTeamPlace(), goL: 'Poser' },
   { id: 'tptu', lk: 1, t: 'PTU de l\'équipe', d: 'Pose le PTU de cette équipe. Pointillé intérieur : possible sans rien bouger. Pointillé extérieur : possible en décalant le passage. Sa trace apparaît.', auto: () => teamPlaced(isv()), go: () => startTeamPlace(), goL: 'Poser' },
   { id: 'pall', pa: 1, t: 'Toutes les équipes du passage posées', d: 'Chaque équipe du passage doit avoir sa ZMT et son PTU avant de vérifier le vecteur et d\'arrondir le cap avion.', auto: () => passTeams().every(teamPlaced), go: () => { const X = passTeams().find(x => !teamPlaced(x)); if (X) { if (current.cur !== X.id) openIsv(X.id); setTimeout(startTeamPlace, 60); } }, goL: 'Poser' },
-  { id: 'vec', t: 'Vecteur de largage', tr: 1, mv: 'vec', need: () => !relBad(), /* v0.72.0 (Henri) : ne se valide pas tant que la trace passe trop près du relief */ /* v0.52.7 (Henri) : à revérifier seulement si le vecteur a bougé */ d: 'Vérifie sa position avec les points d\'ouverture (OUV = para sur la trace), les points d\'ouverture OSO et les points de posé OSO (point haut). Les points d\'ouverture et les projections du vert et du rouge après dérive sous RSE doivent rester dans la zone de relaxation. Appui long sur le vecteur ou sur un de ces points : déplacer ou rentrer le long de la trace, en gardant ou en changeant la hauteur d\'ouverture ; points vert et rouge : pivoter (la trace ne bouge pas). Relief : l\'étape ne se valide pas tant qu\'une portion de la trace est en orange (moins que la marge au-dessus du terrain) ; corrige à la main ou avec « Corriger ».', go: fitVec },
+  { id: 'vec', t: 'Vecteur de largage', tr: 1, mv: 'vec', note: () => (aipAsk() ? 'pas de fichier AIP' : ''), more: () => (aipAsk() ? [['✈️ Fichier AIP', () => ZF.ui.pick()]] : []), /* v0.76.0 (Henri) : rappel du fichier AIP, il sert à régler le vecteur */ need: () => !relBad(), /* v0.72.0 (Henri) : ne se valide pas tant que la trace passe trop près du relief */ /* v0.52.7 (Henri) : à revérifier seulement si le vecteur a bougé */ d: 'Vérifie sa position avec les points d\'ouverture (OUV = para sur la trace), les points d\'ouverture OSO et les points de posé OSO (point haut). Les points d\'ouverture et les projections du vert et du rouge après dérive sous RSE doivent rester dans la zone de relaxation. Appui long sur le vecteur ou sur un de ces points : déplacer ou rentrer le long de la trace, en gardant ou en changeant la hauteur d\'ouverture ; points vert et rouge : pivoter (la trace ne bouge pas). Relief : l\'étape ne se valide pas tant qu\'une portion de la trace est en orange (moins que la marge au-dessus du terrain) ; corrige à la main ou avec « Corriger ». Zones aériennes : les zones à faire activer sont en bleu, les parties de l\'ISV hors de toute zone en rouge ; elles se recalculent pendant que tu déplaces le vecteur.', go: fitVec },
   { id: 'caps', p: 1, t: () => (passInfo() ? 'Cap avion du passage' : 'Cap para et cap avion'), tr: 1, auto: capsRound, d: () => (passInfo() ? 'Arrondis le cap avion à la dizaine pour simplifier les consignes : le passage tourne autour de son milieu et rentre juste ce qu\'il faut pour que toutes les équipes restent dans leur zone. Ce n\'est jamais fait d\'office : « Passer » le laisse tel quel. Les caps para découlent de la position de chaque équipe ; ils sont donnés arrondis dans le Briefing.' : 'Arrondis-les à la dizaine pour simplifier les consignes ; tu peux ensuite forcer une autre valeur.'), go: roundCaps, goL: 'Arrondir' },
   { id: 'oso', t: 'Points OSO', tr: 1, noRt: 1, need: () => isv().points.some(q => q.kind === 'alt' && altPos(q).oso), /* v0.52.6 (Henri) : plus validée toute seule (on pose souvent 2 points OSO) : « Fait » à la main ; need = contrôle permanent */ d: 'Pose au moins une zone de posé alternative près des points de posé OSO (point haut) : elle se nomme OSO toute seule.', go: () => { fitOso(); placeAlt(); }, goL: 'Poser' },
   { id: 'cl', t: 'Point court et point long', tr: 1, pts: 1, auto: () => isv().points.some(q => q.kind === 'alt' && altPos(q).court) && isv().points.some(q => q.kind === 'alt' && altPos(q).long),
@@ -4786,6 +4807,7 @@ function powerTmpSync() { try {
   if (want && !S.power) { S.power = true; S.pwTmp = true; ch = true; if (window.powerAuto) setTimeout(() => window.powerAuto(false), 300); }
   else if (!want && S.pwTmp) { S.power = false; delete S.pwTmp; ch = true; }
   if (vec && !S.relax) { S.relax = true; S.relaxTmp = true; ch = true; } else if (!vec && S.relaxTmp) { S.relax = false; delete S.relaxTmp; ch = true; }
+  if (vec && S.aip === false) { S.aip = true; S.aipTmp = true; ch = true; } else if (!vec && S.aipTmp) { S.aip = false; delete S.aipTmp; ch = true; } /* v0.76.0 : zones de l'AIP aussi */
   (current.zrt || []).forEach(z => { if (vec && z.show === false) { z.show = true; z.tmpShow = true; ch = true; } else if (!vec && z.tmpShow) { z.show = false; delete z.tmpShow; ch = true; } });
   if (ch) { persist(); redraw(); }
 } catch (e) {} }
@@ -4798,7 +4820,7 @@ function syncSteps() {
   /* liste en tête de Prépa ISV */
   const ul = $('stepList');
   if (ul) { ul.innerHTML = ''; SL.forEach((st, k) => { const s = states[k], li = document.createElement('li'); li.className = 'st ' + s;
-      li.innerHTML = `<span class="si">${STEP_ICON[s]}</span><span class="sn">${k + 1}. ${esc(stepT(st))}${s === 'recheck' ? ' <small>à revérifier</small>' : s === 'skip' ? ' <small>passée</small>' : ''}</span>`;
+      li.innerHTML = `<span class="si">${STEP_ICON[s]}</span><span class="sn">${k + 1}. ${esc(stepT(st))}${s === 'recheck' ? ' <small>à revérifier</small>' : s === 'skip' ? ' <small>passée</small>' : ''}${s !== 'skip' && s !== 'done' && st.note && st.note() ? ` <small>${esc(st.note())}</small>` : ''}</span>`;
       li.querySelector('.sn').onclick = () => { if (st.go) { closeSheet(); st.go(); } };
       const b = document.createElement('button'); const can = !st.auto && !st.chk;
       if (s === 'done' && can || s === 'skip') { b.textContent = '↺'; b.title = 'Remettre à faire'; b.onclick = () => { stepSet(st.id, null); stepFocus = st.id; closeSheet(); syncSteps(); }; } /* v0.37.0 (Henri) : ↺ = remettre à faire ET retour à la carte, bandeau sur CETTE étape */
@@ -4808,22 +4830,25 @@ function syncSteps() {
   /* bandeau */
   const bar = $('stepBar'); if (!bar) return;
   if (i < 0) { bar.classList.add('hidden'); syncStepBar(); return; }
-  const st = SL[i], s = states[i], pr = st.chk ? stepProblems(st.chk) : [];
+  const st = SL[i], s = states[i], pr = st.chk ? stepProblems(st.chk) : [], nt = st.note ? st.note() : '', sub = st.id + (nt ? '+' + nt : '');
   /* v0.35.7 (Henri : bandeaux trop gros) : explication derrière un bouton ⓘ (bulle au-dessus du bandeau, ✕ pour fermer) ; seul un contrôle en défaut reste écrit */
-  bar.innerHTML = `<div class="sh">Étape ${i + 1}/${n} · ${esc(stepT(st))}${s === 'recheck' ? ' <span class="rc">à revérifier</span>' : ''} <button class="sinfo" title="Explication">i</button></div><div class="sb"></div>`; /* v0.35.11 (Henri) : plus la liste des défauts dans le bandeau (les points en défaut sont orange sur la carte) ; elle reste dans la bulle ⓘ */
-  bar.querySelector('.sinfo').onclick = () => !$('stepInfo').classList.contains('hidden') ? hideStepInfo() : showStepInfo( /* v0.35.13 (Henri) : réappui sur ⓘ = fermer */(s === 'recheck' ? 'À revérifier : la trace a bougé depuis que cette étape a été faite. ' : '') + (st.id === 'vec' && relBad() ? `Relief : il manque ${fmtInt(relNow().miss)} m sous la trace (portion orange, triangle orange sur le terrain le plus haut). ` : '') + stepD(st) + (pr.length ? ' En défaut (orange sur la carte) : ' + pr.map(x => x.txt).join(' ; ') : ''));
-  if (stepInfoFor !== st.id) hideStepInfo(); stepInfoFor = st.id;
+  bar.innerHTML = `<div class="sh">Étape ${i + 1}/${n} · ${esc(stepT(st))}${s === 'recheck' ? ' <span class="rc">à revérifier</span>' : ''}${nt ? ` <span class="rc">${esc(nt)}</span>` : ''} <button class="sinfo" title="Explication">i</button></div><div class="sb"></div>`; /* v0.35.11 (Henri) : plus la liste des défauts dans le bandeau (les points en défaut sont orange sur la carte) ; elle reste dans la bulle ⓘ */
+  bar.querySelector('.sinfo').onclick = () => !$('stepInfo').classList.contains('hidden') ? hideStepInfo() : showStepInfo( /* v0.35.13 (Henri) : réappui sur ⓘ = fermer */(s === 'recheck' ? 'À revérifier : la trace a bougé depuis que cette étape a été faite. ' : '') + (st.id === 'vec' ? aipVecT() : '') + (st.id === 'vec' && relBad() ? `Relief : il manque ${fmtInt(relNow().miss)} m sous la trace (portion orange, triangle orange sur le terrain le plus haut). ` : '') + stepD(st) + (pr.length ? ' En défaut (orange sur la carte) : ' + pr.map(x => x.txt).join(' ; ') : ''));
+  const subNew = stepInfoFor !== sub; if (subNew) hideStepInfo(); stepInfoFor = sub;
   const sb = bar.querySelector('.sb'), btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; sb.append(b); };
   if (pr.length) { btn('Reculer le point d\'alerte', () => miniBack(pr[0].k)); btn('Poser une zone', placeAlt); }
   else if (st.btns) st.btns().forEach(b => btn(b[0], b[1], b[2])); /* v0.64.0 : étape à plusieurs boutons */
   else if (st.go) btn(st.goL || 'Aller', () => st.go(), 'go');
+  if (st.more && !pr.length) st.more().forEach(b => btn(b[0], b[1], b[2])); /* v0.76.0 : bouton en plus (fichier AIP à l'étape Vecteur) */
   if (!st.own) { /* v0.66.0 : une étape « own » (ZDR, ZPN) apporte ses propres boutons */
   if ((!st.auto && !st.chk) || s === 'recheck') btn('✓ Fait', () => stepSet(st.id, 'done'), 'ok');
   btn('Passer', () => stepSet(st.id, 'skip')); }
   bar.classList.remove('hidden'); syncStepBar();
+  /* v0.76.0 (Henri : « une petite bulle comme ça, c'est très bien ») : la bulle s'ouvre toute seule, une fois, quand l'étape réclame le fichier AIP */
+  if (subNew && st.pop) { const h = st.pop(); if (h && !bar.classList.contains('off')) requestAnimationFrame(() => { if (stepInfoFor === sub && !bar.classList.contains('hidden') && !bar.classList.contains('off')) showStepInfo(h, true); }); }
 }
 let stepInfoFor = null;
-function showStepInfo(t) { const el = $('stepInfo'), bar = $('stepBar'); el.querySelector('span').textContent = t; el.classList.remove('hidden');
+function showStepInfo(t, html) { const el = $('stepInfo'), bar = $('stepBar'), sp = el.querySelector('span'); if (html) sp.innerHTML = t; /* html : seulement du texte écrit par l'appli (aide du fichier AIP, avec son lien) */ else sp.textContent = t; el.classList.remove('hidden');
   const r = bar.getBoundingClientRect(); Object.assign(el.style, { left: `${Math.round(r.left)}px`, width: `${Math.round(r.width)}px`, bottom: `${Math.round(innerHeight - r.top + 6)}px` }); }
 function hideStepInfo() { const el = $('stepInfo'); if (el) el.classList.add('hidden'); }
 /* v0.35.7 (Henri) : coche « bandeaux jaunes » à côté du titre Préparation pas à pas — cochée par défaut ; décochée = aucun bandeau de guidage, la liste continue de suivre ce qui est fait */
