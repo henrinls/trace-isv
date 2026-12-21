@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.78.0';
+const VERSION = '0.79.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1361,6 +1361,58 @@ async function relFixCap() {
   const k = await choose(`Cap para actuel ${hdg(sol.cap)}, trace ${fmt1(sol.length / 1000)} km. Caps ronds les plus proches qui passent le relief${found.L && found.R ? '' : found.L ? ' (aucun à droite)' : ' (aucun à gauche)'} ; le vecteur se replace tout seul :`, ['L', 'R'].filter(x => found[x]).map(x => [x, lab(found[x])]));
   if (!k || !found[k]) return; I.capManual = trueOf(found[k].c); I.manual = null; I.along = null; solKey = null; changed(true); toast(`CAP PARA ${hdg(I.capManual)} : contrôle du relief…`);
 }
+/* ===== v0.79.0 (Henri, 21/12/2026, 19h23-19h34) : TRACE COUVERTE =====
+   Troisième choix du bouton « Ajuster » (ex-« Vecteur ») : la trace la plus longue ENTIÈREMENT COUVERTE par les zones (zones de l'AIP, ZRT,
+   parachutage déclaré), sans rien changer avant « Appliquer ». Ordre voulu par Henri :
+   (1) caps para magnétiques RONDS de 10° en 10° (on arrondit ensuite), FL et hauteur d'ouverture gardés ; le vecteur se place tout seul ;
+   (2) en dernier recours, selon où reste le rouge (sur le meilleur cap) : rouge sur le LARGAGE → FL baissé de 5 en 5 (hauteur d'ouverture gardée :
+       le temps de chute est réduit d'autant) ; rouge sur la TRACE → hauteur d'ouverture baissée de 100 m en 100 m ; les deux si besoin ; à chaque
+       palier, de nouveau tous les caps ronds.
+   Le contrôle du relief doit passer (sinon la solution est écartée). Annonce : « entièrement couverte » (pas « sans rouge »). Pas dans un passage.
+   PIÈGE : la recherche ne touche ni sol ni aipRes ; elle ne recroise pas les autres traces (aipCover, léger). */
+async function aipCover(S, I, Z) {
+  const C = relCorr(S, I); if (!C) return null; const { Q } = aipSamples(S, I, C);
+  try { const el = await elevTiles(Q); Q.forEach((p, i) => { const v = el[i]; p.gnd = typeof v === 'number' && !isNaN(v) ? v : null; }); } catch (e) {}
+  const flc = new Map(), fl = (n, p) => { const k = n + '|' + Math.round(p.lat * 5) + '|' + Math.round(p.lng * 5); let v = flc.get(k); if (v == null) { v = Calc.flToAlt(F, p, n); flc.set(k, v); } return v; };
+  AIP.cross(Z.zones, Q, { fl, gnd0: S.elev0, actKm: 0, pref: aipPref });
+  const H = Q.filter(p => p.hole && p.hole.length), lg = H.filter(p => p.part === 'vec' || p.part === 'chute').length; return { lg, tr: H.length - lg, n: H.length }; }
+let coverBusy = false;
+async function coverSearch() {
+  if (coverBusy) return; const I = isv(); if (passInfo(I)) { choose('Dans un passage à plusieurs équipes, la recherche de la trace couverte n\'est pas disponible : règle le passage depuis la première équipe.', []); return; }
+  compute(); if (!sol || !sol.ok) { toast('Pas de trace calculée'); return; }
+  if (!aipKey()) { choose(`Pour chercher une trace couverte, il faut le fichier des zones de l'AIP (☰ Zones › Charger des fichiers) ou une ZRT.`, []); return; }
+  const f = aipFile(), data = f ? await aipLoad(f) : null, Z = aipZonesFor(I, data, aipZrtZones()); if (!Z.zones.length) { choose('Aucune zone aérienne autour de la ZMT.', []); return; }
+  const S0 = sol, e0 = elev0(), base = Object.assign(calcInput(I), { manual: null, keepH: false, along: null, vecHeading: null, reversed: false }), hP = Math.max(0, +I.hPtu || 0);
+  const fl0 = +S0.fl, H0 = +S0.hOpen, m0 = Math.round(magOf(S0.cap) / 10) * 10 % 360;
+  const solveOf = (c, fl, tF) => { try { const s2 = Calc.solve(Object.assign({}, base, { capManual: trueOf(c), fl, tFall: tF }), prm, F, e0); return s2 && s2.ok ? s2 : null; } catch (e) { return null; } };
+  /* temps de chute qui donne la hauteur d'ouverture H au FL fl (quelques itérations, environ 55 m/s en chute établie) */
+  /* PIÈGE (essai Lapalisse) : sans plancher, baisser le FL en gardant l'ouverture menait à 0 s de chute. Le temps de chute ne descend jamais
+     sous celui de l'équipe s'il est court (au plus 4 s de plancher) : au-delà, l'ouverture baisse avec le FL, et l'appli le dit. */
+  const tMin = Math.min(+I.tFall || 0, 4), tFor = (fl, H) => { let t = +I.tFall || 0; for (let k = 0; k < 5; k++) { const s2 = solveOf(m0, fl, t); if (!s2) return null; const d = s2.hOpen - H; if (Math.abs(d) < 8) break; t = Math.max(tMin, t + d / 55); if (t === tMin && d < 0) break; } return t; };
+  let lowH = false;
+  coverBusy = true; toast('Recherche de la trace entièrement couverte…', 60000); let best = null, fl = fl0, H = H0, tF = +I.tFall || 0, tries = 0, last = null;
+  try {
+    for (let it = 0; it < 60 && !best; it++) {
+      toast(`Recherche de la trace entièrement couverte… FL ${fl}, ouverture à ${fmtInt(Math.round(altiAt(S0.attachOuv, H) / 10) * 10)} m`);
+      const res = []; for (let k = 0; k < 36; k++) { const c = (m0 + k * 10) % 360, s2 = solveOf(c, fl, tF); if (!s2) continue; const v = await aipCover(s2, I, Z); tries++; if (v) res.push({ c, s: s2, v }); if (k % 6 === 5) await new Promise(r => setTimeout(r, 0)); }
+      if (!res.length) break; last = res.reduce((m, r) => (r.v.n < m.v.n || (r.v.n === m.v.n && r.s.length > m.s.length) ? r : m));
+      const dC = c => Math.abs(((c - Math.round(magOf(S0.cap)) + 540) % 360) - 180); /* longueurs égales à 100 m près : le cap le plus proche du cap actuel */
+      for (const r of res.filter(r => r.v.n === 0).sort((a, b) => (Math.round(b.s.length / 100) - Math.round(a.s.length / 100)) || (dC(a.c) - dC(b.c)))) { const rr = await reliefOf(r.s, I); if (rr && rr.ok && !rr.parts.length) { best = Object.assign({ fl, tF, H: r.s.hOpen }, r); break; } }
+      if (best) break;
+      let ch = false;
+      if (last.v.lg > 0 && fl - 5 >= 30) { const t2 = tFor(fl - 5, H); if (t2 != null) { fl -= 5; tF = t2; ch = true; const s2 = solveOf(m0, fl, tF); if (s2) H = Math.min(H, s2.hOpen); } }
+      if (last.v.tr > 0 && H - 100 > hP + 300) { const t2 = tFor(fl, H - 100); if (t2 != null) { const s2 = solveOf(m0, fl, t2); if (s2 && s2.hOpen < H - 50) { H = s2.hOpen; tF = t2; ch = true; lowH = true; } } }
+      if (!ch) break; }
+  } catch (e) { console.error(e); }
+  coverBusy = false;
+  const ouvT = s2 => fmtInt(Math.round(altiAt(s2.attachOuv || s2.ouv, s2.hOpen) / 10) * 10), capT = c => String(c).padStart(3, '0') + '° M';
+  if (!best) { choose(`Aucune trace entièrement couverte trouvée${last ? ` (la meilleure, cap para ${capT(last.c)}, FL ${last.s.fl}, ouverture à ${ouvT(last.s)} m, laisse encore une partie hors zone${last.v.lg && last.v.tr ? ' sur le largage et sur la trace' : last.v.lg ? ' sur le largage' : ' sur la trace'})` : ''}. Rien n'a été changé.`, []); return; }
+  const chg = []; if (best.c !== Math.round(magOf(S0.cap))) chg.push(`cap para ${capT(best.c)} au lieu de ${hdg(S0.cap)}`); if (best.s.fl !== fl0) chg.push(`FL ${best.s.fl} au lieu de FL ${fl0}`); if (Math.abs(best.s.hOpen - H0) > 30) chg.push(`ouverture à ${ouvT(best.s)} m au lieu de ${ouvT(S0)} m${lowH ? '' : ` (seulement parce que le FL est plus bas : temps de chute gardé à ${fmt1(best.tF)} s)`}`); else if (Math.abs(best.tF - (+I.tFall || 0)) > 0.4) chg.push(`temps de chute ${fmt1(best.tF)} s au lieu de ${fmt1(+I.tFall || 0)} s, pour garder la même ouverture`);
+  const txt = `Cap para ${capT(best.c)}, FL ${best.s.fl}, ouverture à ${ouvT(best.s)} m : trace de ${fmt1(best.s.length / 1000)} km, entièrement couverte (trace actuelle : ${fmt1(S0.length / 1000)} km).\n${chg.length ? 'Changé : ' + chg.join(' ; ') + '.' : 'Rien à changer : la trace actuelle est déjà entièrement couverte.'}${best.s.fl !== fl0 || Math.abs(best.s.hOpen - H0) > 30 ? ' Le FL ou l\'ouverture n\'ont été baissés qu\'en dernier recours : aucun cap rond ne suffisait.' : ''} Le vecteur se place tout seul. ↶ annule.`;
+  if (!chg.length) { choose(txt, []); return; }
+  const k = await choose(txt, [['ok', 'Appliquer']]); if (k !== 'ok') return;
+  I.capManual = trueOf(best.c); I.fl = best.s.fl; I.tFall = Math.round(best.tF * 10) / 10; I.manual = null; I.keepH = false; I.along = null; I.vecHeading = null; I.reversed = false; I.cdoRef = null; solKey = null; changed(true); toast(`Trace entièrement couverte : cap para ${capT(best.c)}, FL ${best.s.fl}`);
+}
 /* ===== v0.75.0 (Henri, 21/12/2026) : ZONES DE L'AIP À FAIRE ACTIVER =====
    Besoin d'Henri : en France, pour une ISV, on fait le plus souvent activer des zones PERMANENTES de l'AIP (ENR 5.1, 5.2, 5.5) plutôt que
    de créer des ZRT par SUP AIP. L'appli doit dire QUELLES zones il faut faire activer pour l'ISV en cours (pas l'inverse : aucun bouton
@@ -1472,9 +1524,10 @@ function aipFamily(S, I) {
     P0.forEach(q => { for (let j = 0; j <= m; j++) { const g = Calc.fromLocal(q, { x: -dr.x * j / m, y: -dr.y * j / m }); out.push({ lat: g.lat, lng: g.lng, zt: S.altRel, zb: e0 + hO, zn: e0 + hO, ln: 'fz', part: 'famv' }); } }); }
   return out; }
 let aipFam = { F: null, key: '', R: null, Q: null }; /* croisement de toutes les traces de la zone de relaxation : ne dépend pas de la place du vecteur */
-async function aipOf(S, I) {
-  const C = relCorr(S, I); if (!C) return null;
-  const f = aipFile(), data = f ? await aipLoad(f) : null, ZR = aipZrtZones(); if (f && !data && !ZR.length) return { ok: false, err: 'data' };
+/* zones de l'AIP retenues autour de la ZMT, ZRT, et parachutages déclarés (v0.78.0) comptés comme couverture : partagées par aipOf et la
+   recherche de la trace couverte (v0.79.0) */
+const aipPref = z => (z.t === 'ZRT' ? 3 : z.t === 'R' ? (/ISV|parachut/i.test((z.v[0] && z.v[0].act) || '') ? 2 : 1) : z.t === 'D' ? 0 : 1);
+function aipZonesFor(I, data, ZR) {
   const c = zmtOf(I) || I.ptu, km = Math.max(5, +prm.aipKm || 100), zones = (data ? AIP.near(data.zones, c, km) : []).concat(ZR);
   /* v0.78.0 (Henri : « le parachutage du terrain compte comme couverture ») : une activité de parachutage de l'ENR 5.5 (Pje) couvre l'ISV dans son
      volume (ses limites), sans rien à faire activer et sans rouge. Le fichier ne donne qu'un point pour presque toutes : on compte un cercle de
@@ -1483,10 +1536,15 @@ async function aipOf(S, I) {
       let g = z.g; if (g.length < 6) { g = []; for (let a = 0; a < 360; a += 15) { const q = Calc.fromLocal({ lat: z.g[0], lng: z.g[1] }, { x: R0 * Math.sin(a * Math.PI / 180), y: R0 * Math.cos(a * Math.PI / 180) }); g.push(q.lat, q.lng); } }
       let b0 = 90, b1 = 180, b2 = -90, b3 = -180; for (let i = 0; i < g.length; i += 2) { b0 = Math.min(b0, g[i]); b2 = Math.max(b2, g[i]); b1 = Math.min(b1, g[i + 1]); b3 = Math.max(b3, g[i + 1]); }
       zones.push(Object.assign({}, z, { k: 'C', free: true, g, b: [b0, b1, b2, b3], pt: g === z.g ? null : { lat: z.g[0], lng: z.g[1] } })); }); }
+  return { c, km, zones }; }
+async function aipOf(S, I) {
+  const C = relCorr(S, I); if (!C) return null;
+  const f = aipFile(), data = f ? await aipLoad(f) : null, ZR = aipZrtZones(); if (f && !data && !ZR.length) return { ok: false, err: 'data' };
+  const { c, km, zones } = aipZonesFor(I, data, ZR);
   const { Q, st } = aipSamples(S, I, C), e0a = S.elev0; let noGnd = false;
   try { const el = await elevTiles(Q); Q.forEach((p, i) => { const v = el[i]; p.gnd = typeof v === 'number' && !isNaN(v) ? v : null; }); noGnd = Q.every(p => p.gnd == null); } catch (e) { noGnd = true; }
   const flc = new Map(), fl = (n, p) => { const k = n + '|' + Math.round(p.lat * 5) + '|' + Math.round(p.lng * 5); let v = flc.get(k); if (v == null) { v = Calc.flToAlt(F, p, n); flc.set(k, v); } return v; };
-  const pref = z => (z.t === 'ZRT' ? 3 : z.t === 'R' ? (/ISV|parachut/i.test((z.v[0] && z.v[0].act) || '') ? 2 : 1) : z.t === 'D' ? 0 : 1);
+  const pref = aipPref;
   /* toutes les traces de la zone de relaxation : croisées une fois, tant que rien d'autre que la place du vecteur ne change */
   const hP = Math.max(0, +I.hPtu || 0), zo = S.zoneOuv, zc = zo ? (zo.z ? zo.z.c : zo.c) : null;
   const fkey = [f ? f.id : '', ZR.map(z => z.id + ':' + z.g.length).join(','), km, prm.aipPjeKm, prm.aipUp, current.when, Math.round(S.altRel), Math.round(Math.max(+S.hOpen || 0, +S.hOpenPlan || 0)), (+I.ptu.lat).toFixed(5), (+I.ptu.lng).toFixed(5), hP, S.wk || '', S.margin, JSON.stringify(I.sauts || 0), Math.round(S.elev0), c ? (+c.lat).toFixed(4) + ',' + (+c.lng).toFixed(4) : '', zc ? (+zc.lat).toFixed(4) + ',' + (+zc.lng).toFixed(4) + ',' + Math.round(zo.R) : ''].join('|');
@@ -2199,7 +2257,8 @@ function syncVecPop() { const p = $('vecPop'); p.classList.toggle('hidden', !vec
 function closeVecPop() { if (vecPopOpen) { vecPopOpen = false; syncVecPop(); } }
 $('qVec').addEventListener('click', () => { vecPopOpen = !vecPopOpen; fillInputs(); syncVecPop(); });
 document.addEventListener('pointerdown', e => { if (vecPopOpen && !$('vecPop').contains(e.target) && e.target !== $('qVec')) closeVecPop(); }, true);
-['qVecAuto', 'qRev'].forEach(id => $(id).addEventListener('click', () => setTimeout(closeVecPop, 0)));
+$('qCover').addEventListener('click', () => coverSearch()); /* v0.79.0 */
+['qVecAuto', 'qRev', 'qCover'].forEach(id => $(id).addEventListener('click', () => setTimeout(closeVecPop, 0)));
 if ($('v_acRev')) $('v_acRev').addEventListener('click', () => revClick());
 $('qRev').addEventListener('click', () => revClick());
 function revClick() { const I0 = isv(); if (passInfo(I0)) { const L = passLead(I0); L.prev = !(L.prev || L.reversed); L.reversed = false; L.pauto = L.vecHeading; passAutoUi('Sens du passage inversé'); return; } /* v0.51.0 */ flipVec(); }
