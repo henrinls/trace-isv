@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.78.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.79.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.78.0">
+<link rel="stylesheet" href="style.css?v=0.79.0">
 </head>
 <body>
 <div id="map"></div>
@@ -50,7 +50,7 @@
   <button id="qWinds" title="Tableau des vents">🌬</button>
   <button id="qIsv" title="Préparer l'ISV : PTU, équipe, données de vol, points">Prépa ISV</button>
   <button id="qBrief" title="Briefing : export, consignes, largage, navigation">Briefing</button>
-  <button id="qVec" title="Vecteur : automatique, ou inverser le sens">Vecteur</button>
+  <button id="qVec" title="Ajuster : vecteur automatique, inverser le sens, trace entièrement couverte">Ajuster</button>
   <button id="qShow" title="Choisir ce qui est affiché sur la carte">Affichage</button>
   <button id="qPoint" title="Ajouter une zone de posé alternative ou un point libre">＋ Point</button>
   <button id="qCut" title="Coupe du terrain le long de la trace (ou de la mesure affichée)">Coupe</button>
@@ -62,6 +62,7 @@
 <div id="vecPop" class="hidden"><!-- v0.52.12 (Henri) : bouton Vecteur → deux sous-boutons -->
   <button id="qVecAuto" title="Revenir au vecteur et au cap calculés, avec le temps de chute prévu">Vect. auto</button>
   <button id="qRev" title="Inverser le sens de vol de l'avion (rotation de 180° : rien ne bouge sur la trace)">⇅ Sens</button>
+  <button id="qCover" title="Chercher la trace la plus longue entièrement couverte par les zones aériennes (caps ronds, puis FL et ouverture en dernier recours)">Trace couverte</button>
 </div><!-- v0.45.0 : interrupteurs du bouton Affichage -->
 <div id="ptPop" class="hidden">
   <button id="ptAlt" title="Zone de posé alternative"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="7" fill="none" stroke="#000" stroke-width="5"/><circle cx="12" cy="12" r="7" fill="none" stroke="#ff2020" stroke-width="3"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="#ff2020" stroke-width="2.4"/></svg></button>
@@ -243,7 +244,7 @@
     <p class="zxst" id="x_zpnS"></p>
     <p class="hint">Cocher une zone la dessine avec les valeurs par défaut (Param. › ZDR et ZPN), recentre la carte sur son départ et ouvre son bandeau de réglage : départ, fin, côté, écart. La ZDR est toujours du côté opposé à la ZPN. Toucher une zone sur la carte rouvre son bandeau. Elles suivent la trace si elle bouge.</p>
 
-    <!-- v0.78.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
+    <!-- v0.79.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
     <h3>Zones aériennes à activer</h3>
     <div id="aipBox"></div>
     <p class="hint">L'appli croise l'ISV avec les zones permanentes de l'AIP (ENR 5.1, 5.2 et 5.5, fichier du SIA) et avec les ZRT importées (KML ou SUP AIP, affichées et valables à la date du saut), puis donne le plus petit ensemble de zones à faire activer. Les zones à faire activer sont celles de la trace affichée ; la carte montre en pointillé, pour information, celles des autres traces de la zone de relaxation. Le parachutage déclaré d'un terrain (ENR 5.5) compte comme couvert : rien à activer, pas de rouge. Le fichier de l'AIP est commun à toutes les zones : un seul par cycle. Volume compté : le vecteur de largage et la chute, puis la trace sous voile jusqu'au PTU (ZPN et ZDR comprises), sur la largeur du couloir du contrôle du relief, avec une marge au-dessus de la trace (Param. › Zones aériennes) ; rien en dessous. Une zone de posé alternative qui n'est pas couverte à sa verticale le dit en orange sur la carte. L'approche et le dégagement de l'avion ne sont pas comptés. Les horaires viennent du fichier du SIA, en abréviations de l'AIP ; l'activation elle-même (NOTAM, protocole) reste à demander au gestionnaire.</p>
@@ -516,30 +517,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.78.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.78.0"></script>
-<script src="vendor/mgrs.min.js?v=0.78.0"></script>
-<script src="geo.js?v=0.78.0"></script>
-<script src="undo.js?v=0.78.0"></script>
-<script src="clubs.js?v=0.78.0"></script>
-<script src="wmm.js?v=0.78.0"></script>
-<script src="calc.js?v=0.78.0"></script>
-<script src="canopy.js?v=0.78.0"></script>
-<script src="pass.js?v=0.78.0"></script>
-<script src="zpn.js?v=0.78.0"></script>
-<script src="aip.js?v=0.78.0"></script>
-<script src="terrain.js?v=0.78.0"></script>
-<script src="grib.js?v=0.78.0"></script>
-<script src="tiles.js?v=0.78.0"></script>
-<script src="supaip.js?v=0.78.0"></script>
-<script src="zfiles.js?v=0.78.0"></script>
-<script src="windpick.js?v=0.78.0"></script>
-<script src="pdfview.js?v=0.78.0"></script>
-<script src="lpmove.js?v=0.78.0"></script>
-<script src="fonds.js?v=0.78.0"></script>
-<script src="app.js?v=0.78.0"></script>
-<script src="mypos.js?v=0.78.0"></script>
-<script src="offline.js?v=0.78.0"></script>
-<script src="zfiles-ui.js?v=0.78.0"></script>
+<script src="vendor/leaflet.js?v=0.79.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.79.0"></script>
+<script src="vendor/mgrs.min.js?v=0.79.0"></script>
+<script src="geo.js?v=0.79.0"></script>
+<script src="undo.js?v=0.79.0"></script>
+<script src="clubs.js?v=0.79.0"></script>
+<script src="wmm.js?v=0.79.0"></script>
+<script src="calc.js?v=0.79.0"></script>
+<script src="canopy.js?v=0.79.0"></script>
+<script src="pass.js?v=0.79.0"></script>
+<script src="zpn.js?v=0.79.0"></script>
+<script src="aip.js?v=0.79.0"></script>
+<script src="terrain.js?v=0.79.0"></script>
+<script src="grib.js?v=0.79.0"></script>
+<script src="tiles.js?v=0.79.0"></script>
+<script src="supaip.js?v=0.79.0"></script>
+<script src="zfiles.js?v=0.79.0"></script>
+<script src="windpick.js?v=0.79.0"></script>
+<script src="pdfview.js?v=0.79.0"></script>
+<script src="lpmove.js?v=0.79.0"></script>
+<script src="fonds.js?v=0.79.0"></script>
+<script src="app.js?v=0.79.0"></script>
+<script src="mypos.js?v=0.79.0"></script>
+<script src="offline.js?v=0.79.0"></script>
+<script src="zfiles-ui.js?v=0.79.0"></script>
 </body>
 </html>
