@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.74.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.75.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.74.0">
+<link rel="stylesheet" href="style.css?v=0.75.0">
 </head>
 <body>
 <div id="map"></div>
@@ -121,7 +121,7 @@
     <input type="file" id="zfFile" multiple class="hidden">
     <div id="zfStatus"></div>
     <ul id="zfList"></ul>
-    <p class="hint">Sélectionne d'un coup tous les fichiers de la zone dans l'app Fichiers : l'appli les trie d'après leur contenu. Fond de carte : GeoTIFF (découpé sur le téléphone, écran gardé allumé en noir) ou MBTiles (prêt à l'emploi). Altitudes : .dem (USGS) ou DTED. Météo : GRIB2. ZRT : KML, KMZ, GPX, GeoJSON, ou le PDF d'un SUP AIP (zones à vérifier sur la carte avant d'être gardées). Les .zip sont ouverts. Plusieurs fichiers d'un même type se superposent : là où ils se recouvrent, le plus précis l'emporte (à précision égale pour la météo, le run le plus récent). Tu peux en recharger d'autres à tout moment. Sans case « Internet » cochée, l'appli ne va rien chercher sur Internet pour cette zone ; cochée, Internet ne fait que compléter ce que les fichiers ne couvrent pas.</p>
+    <p class="hint">Sélectionne d'un coup tous les fichiers de la zone dans l'app Fichiers : l'appli les trie d'après leur contenu. Fond de carte : GeoTIFF (découpé sur le téléphone, écran gardé allumé en noir) ou MBTiles (prêt à l'emploi). Altitudes : .dem (USGS) ou DTED. Météo : GRIB2. ZRT : KML, KMZ, GPX, GeoJSON, ou le PDF d'un SUP AIP (zones à vérifier sur la carte avant d'être gardées). Zones de l'AIP : le .zip « Données aéronautiques XML » du site du SIA (www.sia.aviation-civile.gouv.fr, taper « XML » dans la recherche), chargé tel quel ; il change tous les 28 jours. Les .zip sont ouverts. Plusieurs fichiers d'un même type se superposent : là où ils se recouvrent, le plus précis l'emporte (à précision égale pour la météo, le run le plus récent). Tu peux en recharger d'autres à tout moment. Sans case « Internet » cochée, l'appli ne va rien chercher sur Internet pour cette zone ; cochée, Internet ne fait que compléter ce que les fichiers ne couvrent pas.</p>
 
     <h3>Fond de carte</h3>
     <div id="bgList" class="bglist"></div>
@@ -243,6 +243,11 @@
     <p class="zxst" id="x_zpnS"></p>
     <p class="hint">Cocher une zone la dessine avec les valeurs par défaut (Param. › ZDR et ZPN), recentre la carte sur son départ et ouvre son bandeau de réglage : départ, fin, côté, écart. La ZDR est toujours du côté opposé à la ZPN. Toucher une zone sur la carte rouvre son bandeau. Elles suivent la trace si elle bouge.</p>
 
+    <!-- v0.75.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
+    <h3>Zones aériennes à activer</h3>
+    <div id="aipBox"></div>
+    <p class="hint">L'appli croise l'ISV avec les zones permanentes de l'AIP (ENR 5.1, 5.2 et 5.5, fichier du SIA) et avec les ZRT importées (KML ou SUP AIP, affichées et valables à la date du saut), puis donne le plus petit ensemble de zones à faire activer. Volume compté : le vecteur de largage et la chute, puis la trace sous voile jusqu'au PTU (ZPN et ZDR comprises), du sol jusqu'à la trace, avec une marge de chaque côté et au-dessus (Param. › Zones aériennes). L'approche et le dégagement de l'avion ne sont pas comptés. Les horaires viennent du fichier du SIA, en abréviations de l'AIP ; l'activation elle-même (NOTAM, protocole) reste à demander au gestionnaire.</p>
+
     <h3>Altimétrie</h3>
     <div class="grid2">
       <div><label>Sécurité avant / après le vecteur (m)</label><input id="a_long" inputmode="numeric"></div>
@@ -354,6 +359,21 @@
       <div><label>ZDR : longueur montrée par « Voir sur la carte » (m)</label><input id="p_zdrSeeM" inputmode="numeric"></div>
     </div>
     <p class="hint">Valeurs proposées quand tu prévois une ZDR ou une ZPN (Prépa ISV, ou les deux dernières étapes du pas à pas). Le départ, la fin, le côté et l'écart se changent ensuite pour chaque préparation ; l'étendue, le pas et l'angle se règlent ici pour toutes. La ZDR finit là où commence la ZPN quand elle est prévue. Dans une ZPN, chaque point est en face du point de même hauteur de la trace : le demi-tour n'est pas compté, le para l'anticipe.</p>
+
+    <h3>Zones aériennes</h3>
+    <div class="grid2">
+      <div><label>Zones de l'AIP : cherchées à moins de (km) de la ZMT</label><input id="p_aipKm" inputmode="numeric"></div>
+      <div><label>Marge de chaque côté de la trace (m)</label><input id="p_aipSide" inputmode="numeric"></div>
+      <div><label>Marge au-dessus de la trace (m)</label><input id="p_aipUp" inputmode="numeric"></div>
+      <div><label>Activités signalées : à moins de (km) de l'ISV</label><input id="p_aipActKm" inputmode="decimal"></div>
+    </div>
+    <p class="hint">Sert au calcul des zones à faire activer (Prépa ISV › Zones aériennes à activer). Le volume de l'ISV va du sol jusqu'à la trace, plus la marge au-dessus (sans dépasser l'altitude de largage), sur la largeur de la marge de chaque côté. Les activités de l'ENR 5.5 (parachutage, vol à voile, aéromodélisme…) proches de l'ISV sont seulement listées, pour information ; 0 = ne pas les lister.</p>
+
+    <h3>ZMT et PTU</h3>
+    <div class="grid2">
+      <div><label>Cercle PTU : rayon autour de la ZMT (m)</label><input id="p_ptuCircle" inputmode="numeric"></div>
+    </div>
+    <p class="hint">Cercle repère en pointillé très fin autour de la ZMT (Affichage › Cercle PTU), pour poser le PTU à peu près dedans. Simple repère : aucun contrôle, aucune alerte.</p>
 
     <h3>Zones de posé alternatives</h3>
     <div class="grid2">
@@ -496,29 +516,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.74.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.74.0"></script>
-<script src="vendor/mgrs.min.js?v=0.74.0"></script>
-<script src="geo.js?v=0.74.0"></script>
-<script src="undo.js?v=0.74.0"></script>
-<script src="clubs.js?v=0.74.0"></script>
-<script src="wmm.js?v=0.74.0"></script>
-<script src="calc.js?v=0.74.0"></script>
-<script src="canopy.js?v=0.74.0"></script>
-<script src="pass.js?v=0.74.0"></script>
-<script src="zpn.js?v=0.74.0"></script>
-<script src="terrain.js?v=0.74.0"></script>
-<script src="grib.js?v=0.74.0"></script>
-<script src="tiles.js?v=0.74.0"></script>
-<script src="supaip.js?v=0.74.0"></script>
-<script src="zfiles.js?v=0.74.0"></script>
-<script src="windpick.js?v=0.74.0"></script>
-<script src="pdfview.js?v=0.74.0"></script>
-<script src="lpmove.js?v=0.74.0"></script>
-<script src="fonds.js?v=0.74.0"></script>
-<script src="app.js?v=0.74.0"></script>
-<script src="mypos.js?v=0.74.0"></script>
-<script src="offline.js?v=0.74.0"></script>
-<script src="zfiles-ui.js?v=0.74.0"></script>
+<script src="vendor/leaflet.js?v=0.75.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.75.0"></script>
+<script src="vendor/mgrs.min.js?v=0.75.0"></script>
+<script src="geo.js?v=0.75.0"></script>
+<script src="undo.js?v=0.75.0"></script>
+<script src="clubs.js?v=0.75.0"></script>
+<script src="wmm.js?v=0.75.0"></script>
+<script src="calc.js?v=0.75.0"></script>
+<script src="canopy.js?v=0.75.0"></script>
+<script src="pass.js?v=0.75.0"></script>
+<script src="zpn.js?v=0.75.0"></script>
+<script src="aip.js?v=0.75.0"></script>
+<script src="terrain.js?v=0.75.0"></script>
+<script src="grib.js?v=0.75.0"></script>
+<script src="tiles.js?v=0.75.0"></script>
+<script src="supaip.js?v=0.75.0"></script>
+<script src="zfiles.js?v=0.75.0"></script>
+<script src="windpick.js?v=0.75.0"></script>
+<script src="pdfview.js?v=0.75.0"></script>
+<script src="lpmove.js?v=0.75.0"></script>
+<script src="fonds.js?v=0.75.0"></script>
+<script src="app.js?v=0.75.0"></script>
+<script src="mypos.js?v=0.75.0"></script>
+<script src="offline.js?v=0.75.0"></script>
+<script src="zfiles-ui.js?v=0.75.0"></script>
 </body>
 </html>
