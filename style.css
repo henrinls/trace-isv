@@ -462,3 +462,6 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #aipBox .aiph{margin:10px 0 4px;font-size:13px;font-weight:700;color:#ddd}#aipBox .aiph.bad{color:#ff6b81}
 #aipBox .aipz{margin:0 0 6px;padding:7px 10px;border-left:3px solid #3d8bff;background:rgba(61,139,255,.08);border-radius:0 8px 8px 0;font-size:13px;line-height:1.4;color:#ddd}#aipBox .aipz b{color:#fff}
 #aipBox .aipz.bad{border-left-color:#ff1744;background:rgba(255,23,68,.10)}#aipBox .aipz.inf{border-left-color:#ffd54f;background:rgba(255,213,79,.07)}#aipBox .aipr{color:#999;font-size:12px}
+
+/* v0.77.0 : zone de posé alternative pas couverte par les zones aériennes à sa verticale (texte orange, sans fond, à côté de la zone) */
+.aipalt span{position:absolute;left:19px;top:9px;white-space:nowrap;font-size:11px;font-weight:600;color:#ff8c00;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}
