@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.86.0';
+const VERSION = '0.87.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1635,7 +1635,7 @@ async function aipOf(S, I) {
   /* coupe : stations de l'axe de la trace, avec ce qui couvre et ce qui manque (hauteurs au-dessus du sol de la ZMT) */
   /* v0.77.0 : la tranche ENTIÈRE de chaque zone à faire activer sous la trace (du plancher, ou du sol, jusqu'au haut de la colonne), pour voir où la trace passe sous un plancher */
   const inZ = (z, p) => !(p.lat < z.b[0] || p.lat > z.b[2] || p.lng < z.b[1] || p.lng > z.b[3]) && AIP.inPoly(z.g, p.lat, p.lng);
-  const cut = Q.filter(p => p.ln === 't0').map(p => { const gd = g0(p), ctx = { gnd: gd, fl: n => fl(n, p) }, cov = []; need.map(z => ({ id: z.id, z: z.raw.z, v: z.raw.v })).concat((R.free || []).map(k => ({ id: k.z.id, z: k.z, v: k.v }))).forEach(z => { if (!inZ(z.z, p)) return; const a = Math.max(gd, AIP.limZ(z.v.lo, ctx)), b = Math.min(p.zt, AIP.limZ(z.v.hi, ctx)); if (b - a >= 1) cov.push({ id: z.id, a: a - S.elev0, b: b - S.elev0 }); });
+  const cut = Q.filter(p => p.ln === 't0').map(p => { const gd = g0(p), ctx = { gnd: gd, fl: n => fl(n, p) }, cov = []; need.map(z => ({ id: z.id, z: z.raw.z, v: z.raw.v })).concat((R.free || []).map(k => ({ id: k.z.id, z: k.z, v: k.v }))).forEach(z => { if (!inZ(z.z, p)) return; const a = Math.max(gd, AIP.limZ(z.v.lo, ctx)), hz = AIP.limZ(z.v.hi, ctx), b = Math.min(p.zt, hz); if (hz - a >= 1) cov.push({ id: z.id, a: a - S.elev0, b: b - S.elev0, c: hz - S.elev0 }); }); /* v0.87.0 : c = plafond réel (Infinity pour UNL), même au-dessus de la colonne */
     return { s: p.s, zt: p.zt - S.elev0, lo: gd - S.elev0, cov, hole: p.hole.map(h => [h[0] - S.elev0, h[1] - S.elev0]) }; });
   /* zones de posé alternatives : à la verticale de la zone, du sol jusqu'à la hauteur de la trace au plus près, ce que les zones à faire activer ne couvrent pas (lectures de l'Alpha) */
   const alts = []; { const AL = (I.points || []).filter(q => q.kind === 'alt'); let el = []; try { el = AL.length ? await elevTiles(AL) : []; } catch (e) { el = []; }
@@ -1813,27 +1813,40 @@ function aipPdfPage(doc) { const sc = briefSections().find(x => x.aip); if (!sc 
   y += 3; doc.setFontSize(7.5); doc.setTextColor(110); const f = aipNow() && aipNow().file;
   doc.text(doc.splitTextToSize(clean(`Zones à faire activer : celles de la trace affichée. Volume compté : le vecteur de largage et la chute, puis la trace sous voile jusqu'au PTU (ZPN comprise ; la ZDR est dans le couloir), sur la largeur du couloir du contrôle du relief et jusqu'à ${fmtInt(+prm.aipUp || 0)} m au-dessus de la trace ; pas en dessous. Approche et dégagement de l'avion non comptés. Le parachutage déclaré d'un terrain (ENR 5.5) compte comme couvert.${f ? ` Zones de l'AIP : cycle AIRAC du ${ZF.frDate(f.eff)} au ${ZF.frDate(f.end)} (source : SIA).` : ''} Les horaires sont ceux de l'AIP : l'activation reste à demander au gestionnaire.`), W), x0, y);
   doc.setTextColor(0); return true; }
-/* coupe de la trace : sous la trace, la tranche de chaque zone à activer (bleu très léger, plafond en pointillé, nom) et ce qui n'est couvert par rien (rouge) */
-function aipCut(g, G, c) { const r = aipNow(); if (!r || !r.ok || !current.show.aip || !r.cut.length) return; const { X, Y } = G, K = c.tot / Math.max(1, r.tot), St = r.cut, n = St.length, half = i => [i ? (St[i - 1].s + St[i].s) / 2 : St[i].s, i < n - 1 ? (St[i].s + St[i + 1].s) / 2 : St[i].s];
+/* coupe de la trace : la tranche de chaque zone à activer (bleu très léger, nom) et ce qui n'est couvert par rien (rouge).
+   v0.87.0 (Henri, 22/12/2026) : TOUT le volume de chaque zone, du plancher (ou du sol) au plafond (ou au haut de la coupe pour UNL), partout
+   où la coupe est dans son contour, même loin au-dessus ou au-dessous de la trace, avec son contour ; toucher son nom = bandeau, volume
+   souligné sur la coupe et contour souligné sur la carte (7 s). Avant : tranche coupée au haut de la colonne de la trace. */
+let cutLabs = [], cutHiZ = null, cutHiT = null;
+function aipCut(g, G, c) { cutLabs = []; const r = aipNow(); if (!r || !r.ok || !current.show.aip || !r.cut.length) return; const { X, Y } = G, K = c.tot / Math.max(1, r.tot), St = r.cut, n = St.length, half = i => [i ? (St[i - 1].s + St[i].s) / 2 : St[i].s, i < n - 1 ? (St[i].s + St[i + 1].s) / 2 : St[i].s];
   const ids = []; St.forEach(q => q.cov.forEach(v => { if (!ids.includes(v.id)) ids.push(v.id); }));
-  g.save();
+  const top = G.hi, ceil = v => { const c = v.c != null ? v.c : v.b; return c > top ? top + 60 : c; }, /* plafond au-dessus de la coupe (UNL…) : dessiné hors du cadre, donc pas de faux plafond */ flo = (v, q) => Math.max(G.lo, v.a);
+  g.save(); g.beginPath(); g.rect(G.pad.l, G.pad.t, G.W - G.pad.l - G.pad.r, G.H - G.pad.t - G.pad.b); g.clip();
   St.forEach((q, i) => { const [a, b] = half(i), x0 = X(a * K), x1 = X(b * K); if (x1 < G.pad.l - 2 || x0 > G.W) return;
     q.hole.forEach(h => { g.fillStyle = 'rgba(255,23,68,.30)'; g.fillRect(x0, Y(h[1]), Math.max(1, x1 - x0 + 0.6), Y(Math.max(G.lo, h[0])) - Y(h[1])); });
-    q.cov.forEach(v => { g.fillStyle = 'rgba(61,139,255,.10)'; g.fillRect(x0, Y(v.b), Math.max(1, x1 - x0 + 0.6), Y(Math.max(G.lo, v.a)) - Y(v.b)); }); });
+    q.cov.forEach(v => { if (ceil(v) <= flo(v, q)) return; g.fillStyle = 'rgba(61,139,255,.10)'; g.fillRect(x0, Y(ceil(v)), Math.max(1, x1 - x0 + 0.6), Y(flo(v, q)) - Y(ceil(v))); }); });
+  /* contour du volume de chaque zone : haut (plafond), bas (plancher, s'il n'est pas au sol), côtés aux entrées et sorties du contour */
+  const runsOf = id => { let run = null; const runs = []; St.forEach((q, i) => { const v = q.cov.find(x => x.id === id); if (v) { if (!run) runs.push(run = { i0: i, i1: i }); run.i1 = i; } else run = null; }); return runs; };
+  const outline = (id, R0) => { const P = []; for (let i = R0.i0; i <= R0.i1; i++) { const v = St[i].cov.find(x => x.id === id), [a, b] = half(i); P.push([X(a * K), Y(ceil(v))], [X(b * K), Y(ceil(v))]); }
+    const B = []; for (let i = R0.i1; i >= R0.i0; i--) { const v = St[i].cov.find(x => x.id === id), [a, b] = half(i); B.push([X(b * K), Y(flo(v, St[i]))], [X(a * K), Y(flo(v, St[i]))]); } return P.concat(B); };
+  const strokePoly = P => { g.beginPath(); P.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); };
+  ids.forEach(id => runsOf(id).forEach(R0 => { g.strokeStyle = 'rgba(61,139,255,.75)'; g.lineWidth = 1.1; strokePoly(outline(id, R0)); }));
+  if (cutHiZ && Date.now() < cutHiZ.until && ids.includes(cutHiZ.id)) runsOf(cutHiZ.id).forEach(R0 => { const P = outline(cutHiZ.id, R0); g.strokeStyle = '#fff'; g.lineWidth = 5; strokePoly(P); g.strokeStyle = C_AIP; g.lineWidth = 2.6; strokePoly(P); });
   g.font = 'bold 10px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
   const boxes = [];
-  ids.forEach(id => { let run = null; const runs = []; St.forEach((q, i) => { const v = q.cov.find(x => x.id === id); if (v) { if (!run) runs.push(run = { i0: i, i1: i, top: v.b, cut: false }); run.i1 = i; run.top = Math.max(run.top, v.b); if (v.b < q.zt - 2) run.cut = true; } else run = null; });
-    runs.forEach(R0 => { const x0 = X(half(R0.i0)[0] * K), x1 = X(half(R0.i1)[1] * K);
-      /* plafond de la tranche, là où la trace passe au-dessus : pointillé */
-      g.strokeStyle = C_AIP; g.lineWidth = 1.2; g.setLineDash([5, 4]); g.beginPath(); let pen = false; for (let i = R0.i0; i <= R0.i1; i++) { const v = St[i].cov.find(x => x.id === id), cutH = v && v.b < St[i].zt - 2; if (cutH) { const [a, b] = half(i); if (!pen) { g.moveTo(X(a * K), Y(v.b)); pen = true; } g.lineTo(X(b * K), Y(v.b)); } else pen = false; } g.stroke(); g.setLineDash([]);
+  ids.forEach(id => runsOf(id).forEach(R0 => { const x0 = X(half(R0.i0)[0] * K), x1 = X(half(R0.i1)[1] * K);
       /* nom : au début de la partie visible ; tranche posée sur une autre → juste au-dessus de son plancher, tranche qui part du sol → juste sous son plafond ;
          décalé vers la droite tant qu'il chevauche un nom déjà écrit, abandonné s'il ne tient pas dans sa tranche */
       const w = g.measureText(id).width, xs = Math.max(x0, G.pad.l) + 4; for (let xa = xs; xa + w + 4 <= x1; xa += 14) {
         const i = St.findIndex((q, j) => j >= R0.i0 && j <= R0.i1 && X(half(j)[1] * K) >= xa); if (i < 0) break; const v = St[i].cov.find(x => x.id === id); if (!v) break;
-        const y = v.a > St[i].lo + 2 ? Y(v.a) - 5 : Math.max(G.pad.t + 10, Y(v.b) + 12); if (y < Y(v.b) + 9 || y > Y(Math.max(G.lo, v.a)) - 1) continue; /* pas la place dans la hauteur de la tranche ici */
+        const y = v.a > St[i].lo + 2 ? Y(v.a) - 5 : Math.max(G.pad.t + 10, Y(ceil(v)) + 12); if (y < Y(ceil(v)) + 9 || y > Y(Math.max(G.lo, v.a)) - 1) continue; /* pas la place dans la hauteur de la tranche ici */
         if (boxes.some(q => xa < q.x + q.w + 6 && xa + w + 6 > q.x && Math.abs(q.y - y) < 12)) continue;
-        boxes.push({ x: xa, y, w }); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(id, xa, y); g.fillStyle = C_AIP; g.fillText(id, xa, y); break; } }); });
+        boxes.push({ x: xa, y, w }); cutLabs.push({ id, x: xa, y, w }); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(id, xa, y); g.fillStyle = C_AIP; g.fillText(id, xa, y); break; } }));
   g.restore(); g.font = '10px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; }
+/* toucher le nom d'une zone sur la coupe (marge de 8 px autour du texte) */
+function cutHitLab(clientX, clientY) { const r = $('cutCv').getBoundingClientRect(), x = clientX - r.left, y = clientY - r.top; const L0 = cutLabs.find(b => x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 16 && y <= b.y + 8); return L0 ? L0.id : null; }
+function cutZoneTap(id) { const r = aipNow(), z = r && r.all ? r.all.find(x => x.id === id) : null; toast(z ? aipInfo(z) : id, 7000); if (z && z.g) zoneHi(z.g);
+  cutHiZ = { id, until: Date.now() + 7000 }; clearTimeout(cutHiT); cutHiT = setTimeout(() => { cutHiZ = null; if (cutData) drawCut(); }, 7050); if (cutData) drawCut(); }
 /* ===== v0.73.0 (Henri, 10/12/2026) : SOMMETS PROPOSÉS =====
    Bouton « Proposer les sommets » de l'étape Coupe et sommets. Profil = terrain le plus haut du couloir de contrôle du relief (relief.stn,
    même couloir et même fin au point 500). Deux règles, toujours ensemble (Henri : pas de choix) :
@@ -3399,6 +3412,7 @@ function cutGeom() {
   let lo = Infinity, hi = -Infinity;
   c.pts.forEach(q => { const t = q.z - c.e0; lo = Math.min(lo, t); hi = Math.max(hi, t); if (q.h != null) { lo = Math.min(lo, q.h); hi = Math.max(hi, q.h); } });
   { const RL = c.mode === 'trace' ? relNow() : null; if (RL && RL.ok) RL.parts.forEach(P => { const d = P.top.s * c.tot / Math.max(1, RL.tot); if (d >= c.v0 - 1 && d <= c.v1 + 1) hi = Math.max(hi, P.top.z - c.e0 + 30); }); } /* v0.72.0 : le triangle orange du relief reste dans le cadre */
+  { const r = c.mode === 'trace' && current.show.aip ? aipNow() : null; if (r && r.ok && r.cut && r.cut.length && isFinite(hi)) { const cap = hi + 3000; let z = hi; r.cut.forEach(q => q.cov.forEach(v => { [v.a, v.c].forEach(t => { if (t != null && isFinite(t) && t > z && t <= cap) z = t; }); })); hi = z; } } /* v0.87.0 : planchers et plafonds des zones visibles (3 000 m au plus au-dessus de la trace) */
   const zoomed = c.v1 - c.v0 < c.tot - 1, m = Math.max(20, (hi - lo) * 0.12);
   if (c.mode === 'meas' || zoomed) { lo -= m; hi += m; } else { lo = Math.min(lo, 0) - 50; hi += 200; }
   const sp = c.v1 - c.v0;
@@ -3550,7 +3564,7 @@ function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $
     if (!cutData) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
     if (ptr.size === 2) { const [p1, p2] = [...ptr.values()]; pinchStart(p1.x, p2.x); return; }
     const hit = cutHitS(e.clientX, e.clientY); if (hit) { cutData.dragS = Object.assign(hit, { x0: e.clientX, t0: Date.now() }); /* v0.73.0 : appui bref = proposer de le supprimer */ down = null; cutData.lock = false; cutData.cur = cutNear(hit.d); drawCut(); cutText(cutData.cur); return; }
-    const mi = cutHitMini(e.clientX, e.clientY), rj = mi == null ? cutHitRej(e.clientX, e.clientY) : null; down = { x: e.clientX, y: e.clientY, t: Date.now(), mi, rj }; cutData.lock = false; const i = cutIndex(e.clientX); if (i != null) { cutData.cur = i; drawCut(); cutText(i); }
+    const mi = cutHitMini(e.clientX, e.clientY), rj = mi == null ? cutHitRej(e.clientX, e.clientY) : null, zl = mi == null && rj == null ? cutHitLab(e.clientX, e.clientY) : null; down = { x: e.clientX, y: e.clientY, t: Date.now(), mi, rj, zl }; cutData.lock = false; const i = cutIndex(e.clientX); if (i != null) { cutData.cur = i; drawCut(); cutText(i); }
   });
   cv.addEventListener('pointermove', e => {
     if (!cutData) return; if (ptr.has(e.pointerId)) ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -3567,6 +3581,7 @@ function cutIndex(clientX) { const c = cutData; if (!c) return null; const r = $
     if (pinch) { if (ptr.size < 2) pinch = null; down = null; return; }
     const d0 = down; down = null; if (!d0 || !cutData) return;
     if (d0.rj && Math.hypot(e.clientX - d0.x, e.clientY - d0.y) < 10 && Date.now() - d0.t < 700) { cutData.lock = true; drawCut(); sumRejTap(d0.rj); return; }
+    if (d0.zl && Math.hypot(e.clientX - d0.x, e.clientY - d0.y) < 10 && Date.now() - d0.t < 700) { cutData.lock = true; cutZoneTap(d0.zl); return; } /* v0.87.0 */
     if (d0.mi != null && Math.hypot(e.clientX - d0.x, e.clientY - d0.y) < 10 && Date.now() - d0.t < 700) { cutData.lock = true; drawCut(); miniBack(d0.mi).then(() => { if (cutData) drawCut(); }); return; }
     cutData.lock = true; drawCut(); /* doigt levé (ou clic) : le curseur reste là, avec la punaise pour aller sur la carte */
   };
