@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.5';
+const VERSION = '0.91.6';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1839,7 +1839,19 @@ function aipBrief() { const r = aipNow(), R = []; if (!r || !r.ok) return R; /* 
   { const PT = new Map((isv().points || []).map(q => [q.id, q])); (r.alts || []).forEach(a => R.push([`Zone de posé ${esc(PT.has(a.id) ? pointLabel(PT.get(a.id)) : '')}`, esc(a.txt)])); } /* v0.78.0 (Henri) : le texte orange de la carte, aussi dans le Briefing et le PDF */
   return R; }
 /* PDF : le paragraphe « Espace aérien » a sa propre page (la page 1 du Briefing est déjà pleine : une ligne de plus coupait les Points de l'ISV) */
-function aipPdfPage(doc) { const sc = briefSections().find(x => x.aip); if (!sc || !sc.rows.length) return false;
+/* v0.91.6 (Henri, 22/12) : page 2 au même format que la page 1 : la coupe de la trace en image à gauche (à la place de la carte), l'Espace aérien à droite */
+async function cutImage(wmm, hmm, PXMM) { const c = cutPath(); if (!c || c.mode !== 'trace') return null;
+  const pts = await cutSample(c, 0, c.tot, 300); if (!pts) return null; c.full = pts; c.pts = pts; c.v0 = 0; c.v1 = c.tot; c.e0 = elev0(); c.cur = null;
+  const w = 520, h = Math.round(w * hmm / wmm), cv = document.createElement('canvas'), old = cutData, sh = current.show.aip;
+  cutData = c; current.show.aip = true;
+  try { drawCut(cv, { w, h, s: wmm * PXMM / w }); } finally { cutData = old; current.show.aip = sh; if (old) try { drawCut(); } catch (e) {} }
+  return cv; }
+async function aipPdfPage(doc, mapW, PXMM) { const sc = briefSections().find(x => x.aip); if (!sc || !sc.rows.length) return false;
+  let cv = null; try { cv = await cutImage(mapW, 210, PXMM); } catch (e) { console.error(e); }
+  if (cv) { const f = aipNow() && aipNow().file, sc2 = { ...sc, rows: sc.rows.concat([['Calcul', `Zones à faire activer : celles de la trace affichée. Volume compté : le vecteur de largage et la chute, puis la trace sous voile jusqu'au PTU, sur la largeur du couloir du contrôle du relief et jusqu'à ${fmtInt(+prm.aipUp || 0)} m au-dessus de la trace. Approche et dégagement de l'avion non comptés. Le parachutage déclaré d'un terrain compte comme couvert.${f ? ` Cycle AIRAC du ${ZF.frDate(f.eff)} au ${ZF.frDate(f.end)} (SIA).` : ''} Coupe à gauche : la trace (début → PTU), le relief et le volume entier de chaque zone.`]]) };
+    doc.addPage('a4', 'landscape'); pdfBriefPage(doc, cv, mapW, [sc2], null, true); return true; }
+  return aipPdfPageText(doc); }
+function aipPdfPageText(doc) { const sc = briefSections().find(x => x.aip); if (!sc || !sc.rows.length) return false;
   const clean = t => String(t).replace(/[\u202f\u00a0\u2009]/g, ' ').replace(/−/g, '-').replace(/[⚠️⛔]/g, '').replace(/→/g, '->').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
   doc.addPage('a4', 'landscape'); const x0 = 14, W = 297 - 28, kW = 74, fs = 10, lh = fs * 0.36 + 0.9; let y = 16;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(0); doc.text(clean(`${current.name} - ${isv().name}`), x0, y); y += 8;
@@ -3456,8 +3468,8 @@ function cutView(v0, v1) {
 }
 function nearestZ(c, d) { let best = c.full[0]; c.full.forEach(q => { if (Math.abs(q.d - d) < Math.abs(best.d - d)) best = q; }); return best.z; }
 function cutZoomAt(f, dAt) { const c = cutData; if (!c) return; const s = (c.v1 - c.v0) / f; const r = (dAt - c.v0) / (c.v1 - c.v0); cutView(dAt - s * r, dAt - s * r + s); }
-function cutGeom() {
-  const cv = $('cutCv'), W = cv.clientWidth, H = cv.clientHeight, c = cutData, pad = { l: 46, r: 8, t: 10, b: 22 };
+function cutGeom(so) { /* so = { w, h } : rendu hors écran (PDF, v0.91.6) */
+  const cv = $('cutCv'), W = so ? so.w : cv.clientWidth, H = so ? so.h : cv.clientHeight, c = cutData, pad = { l: 46, r: 8, t: 10, b: 22 };
   let lo = Infinity, hi = -Infinity;
   c.pts.forEach(q => { const t = q.z - c.e0; lo = Math.min(lo, t); hi = Math.max(hi, t); if (q.h != null) { lo = Math.min(lo, q.h); hi = Math.max(hi, q.h); } });
   { const RL = c.mode === 'trace' ? relNow() : null; if (RL && RL.ok) RL.parts.forEach(P => { const d = P.top.s * c.tot / Math.max(1, RL.tot); if (d >= c.v0 - 1 && d <= c.v1 + 1) hi = Math.max(hi, P.top.z - c.e0 + 30); }); } /* v0.72.0 : le triangle orange du relief reste dans le cadre */
@@ -3468,11 +3480,12 @@ function cutGeom() {
   return { W, H, pad, lo, hi, X: d => pad.l + (W - pad.l - pad.r) * (d - c.v0) / sp, D: x => c.v0 + (x - pad.l) / (W - pad.l - pad.r) * sp, Y: v => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / (hi - lo)) };
 }
 function niceStep(r, n) { const s = r / n, p10 = Math.pow(10, Math.floor(Math.log10(s))), m = s / p10; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p10; }
-function drawCut() {
-  const cv = $('cutCv'), dpr = window.devicePixelRatio || 1; cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr);
+function drawCut(cvO, so) { /* v0.91.6 : cvO / so = canevas et taille hors écran (coupe de la page 2 du PDF) */
+  const cv = cvO || $('cutCv'), dpr = so ? so.s : (window.devicePixelRatio || 1); cv.width = Math.round((so ? so.w : cv.clientWidth) * dpr); cv.height = Math.round((so ? so.h : cv.clientHeight) * dpr);
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
   const c = cutData; $('cutReset').classList.toggle('hidden', !c || c.v1 - c.v0 >= c.tot - 1); if (!c) return;
-  const G = cutGeom(), { X, Y, W, H, pad } = G;
+  if (so) { g.fillStyle = '#141414'; g.fillRect(0, 0, so.w, so.h); }
+  const G = cutGeom(so), { X, Y, W, H, pad } = G;
   g.font = '10px -apple-system,system-ui,sans-serif'; g.fillStyle = '#999'; g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
   const sy = niceStep(G.hi - G.lo, 4); for (let v = Math.ceil(G.lo / sy) * sy; v <= G.hi; v += sy) { const y = Y(v); g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke(); g.textAlign = 'right'; g.fillText(fmtInt(Math.round(v) || 0) + ' m', pad.l - 4, y + 3); }
   /* v0.66.13 (Henri, coupe de 70 m sur iPhone : « 0,07 km » coupé à droite, étiquettes collées) : le pas grandit (1, 2, 5…) jusqu'à ce que les étiquettes tiennent
@@ -4731,18 +4744,18 @@ function briefSections() {
   });
   return out;
 }
-function pdfBriefPage(doc, mapCanvas, mapW, secs0, title0) { /* v0.51.0 : secs0 / title0 = sections et titre fournis (PDF du passage, pour l'équipage) */
+function pdfBriefPage(doc, mapCanvas, mapW, secs0, title0, noCredit) { /* v0.91.6 : noCredit = pas de mention du fond (page de la coupe) */ /* v0.51.0 : secs0 / title0 = sections et titre fournis (PDF du passage, pour l'équipage) */
   const I = isv(), clean = t => String(t).replace(/[   ]/g, ' ').replace(/−/g, '-').replace(/[⚠️]/g, '').replace(/→/g, '->').replace(/≈/g, '~').replace(/\s+/g, ' ').trim();
   doc.addImage(mapCanvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, mapW, 210);
   /* v0.67.0 (Henri) : mention des sources du fond, toute petite, en bas à droite de la carte (licences) ; rien dans les consignes */
-  try { const t = clean(bgCredit()).replace(/[–—]/g, '-'); doc.setFont('helvetica', 'normal'); doc.setFontSize(3.6); const tw = doc.getTextWidth(t) + 1.6, tw2 = Math.min(tw, mapW - 2);
+  if (!noCredit) try { const t = clean(bgCredit()).replace(/[–—]/g, '-'); doc.setFont('helvetica', 'normal'); doc.setFontSize(3.6); const tw = doc.getTextWidth(t) + 1.6, tw2 = Math.min(tw, mapW - 2);
     try { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.55 })); doc.setFillColor(0, 0, 0); doc.rect(mapW - tw2 - 0.5, 210 - 2.1, tw2, 1.9, 'F'); doc.restoreGraphicsState(); } catch (e) {}
     doc.setTextColor(235); doc.text(doc.splitTextToSize(t, mapW - 3)[0], mapW - 1.3, 210 - 0.75, { align: 'right' }); doc.setTextColor(0); } catch (e) { console.error(e); }
   const secs = secs0 || briefSections().filter(x => !x.aip) /* v0.75.0 : « Espace aérien » a sa page (aipPdfPage) */, x0 = mapW + 3, W = 297 - x0 - 3, kW = W * 0.40, vW = W - kW - 2;
   const draw = (fs, dry) => { /* fs = taille du texte (pt) ; dry = mesurer seulement */
     const lh = fs * 0.36 + 0.35; let y = 6;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(fs + 2.5); doc.setTextColor(0);
-    const t1 = doc.splitTextToSize(clean(title0 || `${current.name} - ${I.name}`), W); if (!dry) doc.text(t1, x0, y + 3); y += t1.length * (fs + 2.5) * 0.36 + 2.5;
+    const t1 = doc.splitTextToSize(clean(title0 || (String(I.name || '').startsWith(current.name || '\u0000') ? I.name : `${current.name} - ${I.name}`)), W); /* v0.91.6 : pas « Oloron - Oloron · … » (le nom de l'ISV commence par le lieu) */ if (!dry) doc.text(t1, x0, y + 3); y += t1.length * (fs + 2.5) * 0.36 + 2.5;
     secs.forEach(sc => {
       const yTop = y; y += 1.2;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(fs + 0.5); if (!dry) { doc.setTextColor(sc.para ? 200 : 90, sc.para ? 30 : 100, sc.para ? 30 : 110); doc.text(clean(sc.title).toUpperCase(), x0 + (sc.para ? 1.5 : 0), y + lh * 0.8); }
@@ -4780,7 +4793,7 @@ $('btnPdf').addEventListener('click', async () => {
     const mapW = 172, PXMM = 3508 / 297; /* carte 172 mm × 210 mm à la même résolution que l'ancienne pleine page */
     const { canvas, fails } = await renderPdfCanvas({ W: Math.round(mapW * PXMM), H: 2480, u: 3.508 });
     const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    window._pdfFs = pdfBriefPage(doc, canvas, mapW); try { aipPdfPage(doc); } catch (e) { console.error(e); } /* v0.75.0 : page 2 « Espace aérien », seulement s'il y a des zones à activer ou des parties hors zone */ /* v0.39.0 : une seule page (l'ancien PDF de 3 pages : pdfDataPages, gardé dans le code) */
+    window._pdfFs = pdfBriefPage(doc, canvas, mapW); try { await aipPdfPage(doc, mapW, PXMM); } catch (e) { console.error(e); } /* v0.75.0 : page 2 « Espace aérien », seulement s'il y a des zones à activer ou des parties hors zone */ /* v0.39.0 : une seule page (l'ancien PDF de 3 pages : pdfDataPages, gardé dans le code) */
     fileReady(new File([doc.output('blob')], `${dateStamp()}_Trace_ISV_${safeName(current.name)}_${safeName(isv().name)}.pdf`, { type: 'application/pdf' }), fails ? ` (${fails} morceaux de photo manquants)` : '');
   } catch (e) { console.error(e); toast('Échec du PDF : ' + (e && e.message ? e.message : 'erreur')); }
   finally { b.disabled = false; b.textContent = old; }
