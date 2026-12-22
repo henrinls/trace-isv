@@ -560,3 +560,8 @@ body.selOn #stepBar{visibility:hidden}
 #stepList.acc .stb h3{top:calc(var(--h3top,60px) + 36px);z-index:1}
 /* v0.91.4 (Henri) : un titre d'étape poussé par le suivant passe DERRIÈRE la barre des onglets, pas devant */
 #sheet .grab{z-index:6}#sheet .tabs{z-index:5}
+/* v0.91.7 : fichiers rangés sous leur ligne */
+ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #2a2a2a}ul.zfSub .zn{flex:1;min-width:0;padding:2px 0;font-size:12.5px;word-break:break-word}ul.zfSub button{min-width:38px;height:32px}
+@media (max-width:600px){ul.zfSub{margin-left:12px}}
+#pwBox.zfSub{margin-left:118px}#pwBox .row{margin-top:4px}@media (max-width:600px){#pwBox.zfSub{margin-left:12px}}
+#zrtList.zfSub{margin-left:118px}@media (max-width:600px){#zrtList.zfSub{margin-left:12px}}
