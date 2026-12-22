@@ -565,3 +565,7 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 @media (max-width:600px){ul.zfSub{margin-left:12px}}
 #pwBox.zfSub{margin-left:118px}#pwBox .row{margin-top:4px}@media (max-width:600px){#pwBox.zfSub{margin-left:12px}}
 #zrtList.zfSub{margin-left:118px}@media (max-width:600px){#zrtList.zfSub{margin-left:12px}}
+/* v0.91.9 : réglages ZDR / ZPN dans l'étape */
+.zxF{margin:6px 0 4px}.zxF.hidden{display:none}.zxF .zg{display:flex;flex-wrap:wrap;gap:8px 12px}.zxF .zg label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#aaa;min-width:110px}
+.zxF select,.zxF input{min-height:36px}.zxF .seg{display:flex;gap:0}.zxF .seg button{min-height:36px;padding:0 12px;border-radius:0;background:#2a2a2a;border:1px solid #555;color:#ddd}.zxF .seg button:first-child{border-radius:8px 0 0 8px}.zxF .seg button:last-child{border-radius:0 8px 8px 0}.zxF .seg button.on{background:#ffd400!important;color:#111!important;border-color:#ffd400!important;font-weight:700}
+.zxF .zmsg{font-size:12.5px;color:#ccc;margin:6px 0}.zxF .zmsg.warn{color:#ffb74d}.zxF .zb{margin-top:4px}

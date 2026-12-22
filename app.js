@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.8';
+const VERSION = '0.91.9';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -4269,7 +4269,7 @@ async function getTileBlob(url) {
    Deux dessins FACULTATIFS à côté de la trace (géométrie dans zpn.js), propres à chaque ISV (donc à chaque équipe d'un passage) :
    I.zx = { zpn: { h, off }, zdr: { h1, h2, off }, side } — une zone absente n'est pas prévue. zdr.h1 / h2 à null = valeur par défaut
    suivie (départ : premier point de passage au moins prm.zdrDrop m sous OUV ; fin : départ de la ZPN si elle est prévue, sinon
-   prm.zdrEnd). side = côté de la ZPN ('R' droite / 'L' gauche en regardant vers la ZMT) ; absent = celui de la main du PTU. La ZDR
+   prm.zdrEnd). side = côté de la ZPN ('R' droite / 'L' gauche en regardant vers la ZMT) ; absent = celui de la main de la PTU. La ZDR
    est TOUJOURS du côté opposé à la ZPN, même sans ZPN : un seul réglage pour les deux, modifiable depuis l'une ou l'autre.
    Elles se calculent à partir de la trace : elles la suivent si elle bouge, sans étape « à revérifier ».
    Prévue ET affichée (interrupteur d'Affichage) : carte, carte du PDF, ligne du Briefing. La liste du GPX les contient dès qu'elles
@@ -4310,17 +4310,36 @@ function zxDraw(SH) {
       r.pts.forEach((q, i) => { const c = map.latLngToContainerPoint(LL(q)), show = !last || c.distanceTo(last) >= (flat ? 26 : 20) || i === r.pts.length - 1; if (show) last = c;
         L.marker(LL(q), { interactive: false, icon: dotIcon(C_TRACE, 7, show ? fmtInt(q.h) : '', flat ? ' up' : '') }).addTo(fig); }); } }); }
 /* Prépa ISV : les deux cases et leur état */
-function zxFill() { const I = isv(), Z = zxCalc(); ['zdr', 'zpn'].forEach(k => { const c = $('x_' + k), on = !!(I.zx && I.zx[k]), r = Z[k]; if (!c) return; c.checked = on; $('x_' + k + 'E').classList.toggle('hidden', !on);
+function zxFill() { try { zxFormFill(); } catch (e) { console.error(e); } const I = isv(), Z = zxCalc(); ['zdr', 'zpn'].forEach(k => { const c = $('x_' + k), on = !!(I.zx && I.zx[k]), r = Z[k]; if (!c) return; c.checked = on; $('x_' + k + 'E').classList.add('hidden'); /* v0.91.9 : réglages dans l'étape, plus de bouton Régler */
     const st = $('x_' + k + 'S'); st.textContent = !on ? '' : !sol || !sol.ok ? 'en attente de la trace' : r && !r.ok ? '⚠️ ' + r.err : k === 'zdr' ? `à ${zxSideT(r.side)}, du point ${fmtInt(r.h1)} au point ${fmtInt(r.h2)}, à ${fmtInt(r.off)} m` : `à ${zxSideT(r.side)}, à partir du point ${fmtInt(r.h)}, à ${fmtInt(r.off)} m`;
     st.classList.toggle('warn', !!(on && r && !r.ok)); }); }
 /* Prévoir une zone : valeurs par défaut, côté par défaut, carte recentrée sur son départ SANS changer le zoom, bandeau de réglage ouvert */
 function zxPlan(k) { compute(); if (!sol || !sol.ok) { fillInputs(); return toast('Pose d\'abord la ZMT et le PTU : la ZDR et la ZPN se calculent à partir de la trace.'); }
   const I = isv(); I.zx = I.zx || {};
   if (!I.zx[k]) I.zx[k] = k === 'zpn' ? { h: +prm.zpnH || 1500, off: +prm.zpnOff || 400 } : { h1: null, h2: null, off: +prm.zdrOff || 200 };
-  current.show[k] = true; persist(); zxEdit(k, true); }
-function zxEdit(k, center) { const I = isv(); if (!I.zx || !I.zx[k]) return; closeSheet(); closeShowPop(); zxOpen = k; const r = zxCalc()[k];
+  current.show[k] = true; persist(); zxEdit(k, true); } /* v0.91.9 : ouvre l'étape dépliée avec ses réglages */
+/* v0.91.9 (Henri, 22/12) : plus de bandeau de réglage (#zxBar) : départ, fin, côté et écart sont DANS l'étape ZDR / ZPN de Prépa ISV ;
+   « Régler » ouvre l'étape dépliée et recentre la carte sur le départ ; la feuille se réduit (poignée) pour voir la carte en même temps. */
+function zxEdit(k, center) { const I = isv(); if (!I.zx || !I.zx[k]) return; closeShowPop(); const r = zxCalc()[k];
   if (center && r && r.ok) map.panTo(LL(r.start), { animate: false });
-  redraw(); zxSync(); syncStepBar(); }
+  redraw(); fillInputs(); stepOpenTo(k); }
+function zxFormBuild() { ['zdr', 'zpn'].forEach(k => { const st = $('x_' + k + 'S'); if (!st || document.getElementById('zxF_' + k)) return; const f = document.createElement('div'); f.id = 'zxF_' + k; f.className = 'zxF hidden';
+    f.innerHTML = `<div class="zg"><label>Départ<select class="h1"></select></label>${k === 'zdr' ? '<label>Fin<select class="h2"></select></label>' : ''}<label class="zside">Côté<span class="seg"><button data-s="1">Droite</button><button data-s="-1">Gauche</button></span></label><label class="zoff">Écart (m)<input class="off" inputmode="numeric"></label></div><p class="zmsg"></p><div class="zb"><button class="zdel danger">Supprimer la ${ZX_T[k][0]}</button></div>`;
+    st.after(f);
+    const set = fn => { const I = isv(), z = I.zx && I.zx[k]; if (!z) return; fn(z, I); persist(); redraw(); fillInputs(); syncSteps(); };
+    f.querySelector('.h1').addEventListener('change', e => { const v = +e.target.value; set(z => { if (k === 'zpn') z.h = v; else { z.h1 = v; if (z.h2 != null && z.h2 >= v) z.h2 = null; } }); });
+    if (k === 'zdr') f.querySelector('.h2').addEventListener('change', e => { const v = +e.target.value; set(z => { z.h2 = v; }); });
+    f.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { const v = +b.dataset.s, I = isv(); if (!I.zx || !sol || !sol.ok) return; const cur = zpnSide(I, sol) * (k === 'zpn' ? 1 : -1); if (cur === v) return; set((z, I2) => { I2.zx.side = (k === 'zpn' ? v : -v) > 0 ? 'R' : 'L'; }); }));
+    f.querySelector('.off').addEventListener('change', e => { const v = Math.round(+String(e.target.value).replace(',', '.')); set(z => { if (v >= 10 && v <= 5000) z.off = v; }); });
+    f.querySelector('.zdel').addEventListener('click', () => zxDel(k)); }); }
+function zxFormFill() { zxFormBuild(); const I = isv(), Z = zxCalc(), ok = sol && sol.ok;
+  ['zdr', 'zpn'].forEach(k => { const f = document.getElementById('zxF_' + k); if (!f) return; const z = I.zx && I.zx[k]; f.classList.toggle('hidden', !z || !ok); if (!z || !ok) return;
+    const r = Z[k], M = zxMarks(sol), top = pha(sol.trace[0]), step = +prm.zpnStep || 100, o = k === 'zpn' ? 'zdr' : 'zpn', sd = zpnSide(I, sol) * (k === 'zpn' ? 1 : -1);
+    const fill = (el, L, v) => { if (document.activeElement === el) return; el.textContent = ''; const all = L.slice(); if (v != null && !all.some(h => Math.abs(h - v) < 0.5)) all.push(v); all.sort((a, b) => b - a).forEach(h => { const op = document.createElement('option'); op.value = h; op.textContent = fmtInt(h) + (L.some(x => Math.abs(x - h) < 0.5) ? '' : ' (hors trace)'); el.append(op); }); if (v != null) el.value = String(all.find(h => Math.abs(h - v) < 0.5)); };
+    if (k === 'zpn') fill(f.querySelector('.h1'), M.filter(h => h + step <= top + 1e-6), +z.h);
+    else if (r) { fill(f.querySelector('.h1'), M, r.h1e); fill(f.querySelector('.h2'), M.filter(h => r.h1e == null || h < r.h1e - 0.5), r.h2e); }
+    f.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', +b.dataset.s === sd)); const off = f.querySelector('.off'); if (document.activeElement !== off) off.value = Math.round(+z.off);
+    const m = f.querySelector('.zmsg'), other = I.zx[o] && Z[o] && Z[o].ok; m.textContent = r && !r.ok ? '⚠️ ' + r.err : other ? `La ${ZX_T[o][0]} est à ${zxSideT(-sd)} (changer le côté de l'une bascule l'autre).` : ''; m.classList.toggle('warn', !!(r && !r.ok)); }); }
 function zxClose() { if (!zxOpen) return; zxOpen = null; $('zxBar').classList.add('hidden'); redraw(); fillInputs(); syncSteps(); }
 function zxDel(k) { const I = isv(); if (I.zx) { delete I.zx[k]; if (!I.zx.zpn && !I.zx.zdr) delete I.zx; } persist(); if (zxOpen === k) zxClose(); else { redraw(); fillInputs(); syncSteps(); } }
 /* Bandeau de réglage en bas de l'écran (pas une fenêtre : la carte reste visible et manipulable). Départ et fin : listes des points de
@@ -4349,7 +4368,7 @@ $('zxOk').addEventListener('click', () => { const k = zxOpen; if (!k) return; zx
 ['zdr', 'zpn'].forEach(k => { $('x_' + k).addEventListener('change', e => { if (e.target.checked) zxPlan(k); else zxDel(k); }); $('x_' + k + 'E').addEventListener('click', () => zxEdit(k, true)); });
 /* boutons du pas à pas : la zone est facultative → « Prévoir » ou « Sans » ; une fois prévue : « Régler » et « Fait » */
 function zxStepBtns(k) { const on = !!(isv().zx && isv().zx[k]), T = ZX_T[k][0];
-  return on ? [['Régler', () => zxEdit(k, true), 'go'], ['✓ Fait', () => stepSet(k, 'done'), 'ok']] : [[`Prévoir la ${T}`, () => zxPlan(k), 'go'], [`Sans ${T}`, () => stepSet(k, 'done')]]; }
+  return on ? [['Aller', () => { const r = zxCalc()[k]; if (r && r.ok) map.panTo(LL(r.start), { animate: false }); }, 'go'], ['✓ Fait', () => stepSet(k, 'done'), 'ok']] : [[`Prévoir la ${T}`, () => zxPlan(k), 'go'], [`Sans ${T}`, () => stepSet(k, 'done')]]; }
 
 /* v0.65.0 (Henri, 08/12/2026) : « Export GPX » ouvre la liste de TOUT ce que contient le fichier, élément par élément, tout coché à
    chaque ouverture ; ce qui est décoché n'est pas écrit. gpxItems() est la SEULE source : la liste affichée et le fichier en sortent
@@ -5186,7 +5205,7 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
      Zones facultatives : own = l'étape a ses propres boutons (« Prévoir » / « Sans », puis « Régler » / « Fait ») à la place de « Fait » et
      « Passer ». noRt : les zones suivent la trace toutes seules, jamais « à revérifier ». */
   { id: 'zdr', t: 'ZDR (zone de descente rapide)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Ligne où prendre les oreilles à l'écart de la trace : elle la quitte à ${fmtInt(+prm.zdrAng || 30)}° au premier point de passage au moins ${fmtInt(+prm.zdrDrop || 0)} m sous le point OUV, la longe à ${fmtInt(+prm.zdrOff || 200)} m et y revient là où commence la ZPN. « Prévoir » la dessine avec ces valeurs, du côté opposé à la ZPN, et recentre la carte sur son départ ; le bandeau du bas règle le départ, la fin, le côté et l'écart. « Sans ZDR » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zdr'), go: () => (isv().zx && isv().zx.zdr ? zxEdit('zdr', true) : zxPlan('zdr')) },
-  { id: 'zpn', t: 'ZPN (zone de perte de niveau)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Circuit d'attente du para arrivé trop haut au point ${fmtInt(+prm.zpnH || 1500)} de la trace : un segment perpendiculaire de ${fmtInt(+prm.zpnOff || 400)} m, puis une ligne parallèle à la trace, en sens inverse, avec un point tous les ${fmtInt(+prm.zpnStep || 100)} m de hauteur, chacun en face du point de même hauteur de la trace. Côté par défaut : celui de la main du PTU ; le changer bascule la ZDR de l'autre côté. « Sans ZPN » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zpn'), go: () => (isv().zx && isv().zx.zpn ? zxEdit('zpn', true) : zxPlan('zpn')) },
+  { id: 'zpn', t: 'ZPN (zone de perte de niveau)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Circuit d'attente du para arrivé trop haut au point ${fmtInt(+prm.zpnH || 1500)} de la trace : un segment perpendiculaire de ${fmtInt(+prm.zpnOff || 400)} m, puis une ligne parallèle à la trace, en sens inverse, avec un point tous les ${fmtInt(+prm.zpnStep || 100)} m de hauteur, chacun en face du point de même hauteur de la trace. Côté par défaut : celui de la main de la PTU ; le changer bascule la ZDR de l'autre côté. « Sans ZPN » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zpn'), go: () => (isv().zx && isv().zx.zpn ? zxEdit('zpn', true) : zxPlan('zpn')) },
 ];
 const stepT = st => (typeof st.t === 'function' ? st.t() : st.t), stepD = st => (typeof st.d === 'function' ? st.d() : st.d);
 const stepHost = st => (st.z ? current : (st.p && passInfo() ? passLead(isv()) : isv())); /* v0.51.0 : étape commune au passage → gardée par la première équipe */
@@ -5546,7 +5565,7 @@ function selWp(i) { const MI = traceMini(); return { key: 'wp:' + i, alive: () =
     menu: sol.trace[i].saut === 1 ? () => [{ label: '🗑 Supprimer ce SAUT…', fn: () => sautTap(sol.trace[i]) }] : MI[i] != null ? () => [{ label: '⇄ Reculer / avancer le -MINI…', fn: () => miniBack(i) }] : null }; }
 function selZx(k) { return { key: 'zx:' + k, alive: () => { const r = zxCalc()[k]; return !!(r && r.ok); }, label: k === 'zdr' ? 'ZDR' : 'ZPN', col: C_TRACE, geo: () => ({ line: zxCalc()[k].line }),
     info: () => { const r = zxCalc()[k]; return k === 'zdr' ? `Zone de descente rapide · du point ${fmtInt(r.h1)} au point ${fmtInt(r.h2)} · ${fmtDist(shpLen(r.line))}` : `Zone de perte de niveau · ${r.pts.length} points · ${fmtDist(shpLen(r.line))}`; },
-    menu: () => [{ label: '⚙ Régler…', fn: () => zxEdit(k) }] }; }
+    menu: () => [{ label: '⚙ Régler (Prépa ISV)', fn: () => zxEdit(k) }] }; }
 function selAip(t, g, col) { return { key: 'aip:' + (g ? g.length + '|' + g[0] + '|' + g[1] : t), label: () => String(t).split(' · ').slice(0, 2).join(' · '), info: () => String(t).split(' · ').slice(2).join(' · '), col, geo: () => (g ? { line: aipLL(g).map(q => ({ lat: q[0] !== undefined ? q[0] : q.lat, lng: q[1] !== undefined ? q[1] : q.lng })), closed: true } : null) }; }
 function selPower(l) { return { key: 'pw:' + (l.id || l.p[0].join(',')), label: 'Ligne électrique', col: '#ffc400', geo: () => ({ line: l.p.map(a => ({ lat: a[0], lng: a[1] })) }), info: () => `${l.k === 'minor' ? 'Ligne de distribution' : 'Ligne de transport'}${l.v ? ` · ${String(l.v).split(';').map(v => (+v >= 1000 ? `${Math.round(+v / 1000)} kV` : v)).join(', ')}` : ''} · ${fmtDist(shpLen(l.p.map(a => ({ lat: a[0], lng: a[1] }))))}` }; }
 window.selPower = l => selSet(selPower(l));
@@ -5581,7 +5600,7 @@ function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return
   { const zg = groups.find(x => x.name.startsWith('Zones aériennes à activer')); if (zg) { const hold = document.createElement('div'); hold.id = 'aipHold'; hold.hidden = true; zg.els.forEach(e => hold.append(e)); document.body.append(hold); } }
   /* ZDR / ZPN : une case chacune */
   { const zx = groups.find(x => x.name.startsWith('ZDR et ZPN')); if (zx) { const zr = stepAccLi.zdr.querySelector('.ssec'), zp = stepAccLi.zpn.querySelector('.ssec');
-      zx.els.forEach(e => { if (e.tagName === 'H3') { e.remove(); return; } const isZpn = !!(e.querySelector && e.querySelector('#x_zpn')) || e.id === 'x_zpnS'; (isZpn ? zp : zr).append(e); }); } }
+      zx.els.forEach(e => { if (e.tagName === 'H3') { e.remove(); return; } const isZpn = !!(e.querySelector && e.querySelector('#x_zpn')) || e.id === 'x_zpnS' || e.id === 'zxF_zpn'; /* v0.91.9 : réglages de la ZPN (construits avant le pas-à-pas) */ (isZpn ? zp : zr).append(e); }); } }
   /* v0.91.2 (Henri, 22/12 : « les mêmes champs, modifiables, rangés dans le pas-à-pas ») : CAP PARA et cap avion à l'étape 6 ; liste des points concernés aux étapes 7 à 12 */
   { const box = stepAccLi.caps.querySelector('.ssec'); ['v_cap', 'v_acH'].forEach(id => { const st = $(id) && $(id).parentNode, lb = st && st.previousElementSibling; if (lb && lb.tagName === 'LABEL') box.append(lb); if (st) box.append(st); }); }
   /* v0.91.7 : réglages des lignes électriques regroupés (#pwBox), rangés sous la ligne « Lignes électriques » de l'état des fichiers (zfiles-ui) */
