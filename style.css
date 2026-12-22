@@ -548,3 +548,9 @@ body.selOn #stepBar{visibility:hidden}
 #stepList.acc .sbtn button.go{background:#ffd400;color:#111;border-color:#ffd400}#stepList.acc .sbtn button.ok{background:#1f5e2c;border-color:#3ad25a}
 #stepList.acc .stb h3{font-size:12.5px;margin:12px 0 4px}#stepList.acc .stb h3.dup{display:none}
 #stepList.acc .stb button{max-width:100%}
+/* v0.91.2 : points de l'étape (7 à 12) */
+#stepList.acc .spts{list-style:none;margin:4px 0;padding:0}
+#stepList.acc .spts li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid #262626}
+#stepList.acc .spts .zn{flex:1;cursor:pointer;padding:4px 0}
+#stepList.acc .spts .pic{width:20px;text-align:center}
+#stepList.acc .spts button{min-width:38px;height:32px}
