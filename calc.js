@@ -571,6 +571,10 @@
     out.vec = { heading: acHeading, length: L, green: shift(eO[0]), red: shift(eO[1]), attach: shift(oAtt),
       exits: ex.te.map((t, i) => Object.assign(shift(fromLocal(oAtt, { x: a.x * vg * (t - ex.te[idx]), y: a.y * vg * (t - ex.te[idx]) })), { t, i })) };
     out.ex = ex;
+    /* v0.82.0 (Henri, 22/12) : paras dont le point d'ouverture sort de la zone de relaxation (tous doivent s'y ouvrir, du vert au rouge) ;
+       sert à l'alerte rouge, à l'étape Vecteur et à « Trace couverte » */
+    { const oP = i => fromLocal(oAtt, { x: a.x * vg * (ex.te[i] - ex.te[idx]), y: a.y * vg * (ex.te[i] - ex.te[idx]) });
+      out.outIdx = []; out.outMax = 0; if (circ.R > 0) ex.te.forEach((t, i) => { const d = zoneOut(circ, oP(i)); if (d > 2) { out.outIdx.push(i); out.outMax = Math.max(out.outMax, d); } }); }
 
     // Point de relaxation et temps de largage « −5 s / +10 s »
     const ref = isv.relaxRef === 'red' ? ex.total : (typeof isv.relaxRef === 'number' && isv.relaxRef < n ? ex.te[isv.relaxRef] : 0);
