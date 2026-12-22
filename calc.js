@@ -376,10 +376,12 @@
   /* (v0.42.0 : fracThrough et la « descente rapide » calculée sont supprimés — voir le bloc keepH de solve.) */
 
   // ---------- Temps de sortie ----------
-  // team[i].dt = intervalle avec le para d'avant (le premier sort tGreen après le vert) ; rouge tRed après le dernier
+  // v0.92.0 (Henri, 22/12/2026) : team[i].dt = TEMPS DE SORTIE du para (selon sa configuration), compté AVANT sa sortie ;
+  // le 1er sort à tGreen (marge) + son temps de sortie après le vert, chaque suivant son temps de sortie après celui d'avant ; rouge tRed (marge) après le dernier.
+  // Avant : intervalle avec le para d'avant, le 1er sortant à tGreen tout rond (son dt ne servait pas).
   function exitTimes(team, tGreen, tRed) {
     const te = []; let t = +tGreen || 0;
-    team.forEach((p, i) => { if (i > 0) t += Math.max(0, +p.dt || 0); te.push(t); });
+    team.forEach(p => { t += Math.max(0, +p.dt || 0); te.push(t); });
     return { te, total: t + (+tRed || 0) };
   }
   const defaultDropIdx = n => Math.floor(n / 2); // celui du milieu ; nombre pair : le second des deux du milieu

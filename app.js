@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.9';
+const VERSION = '0.92.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3017,7 +3017,7 @@ function openSheet(tab) {
   TABS.forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
   closeIsvMenu(); syncTabBar(); fillInputs();
 }
-function closeSheet() { $('sheet').classList.add('hidden'); applyFrom = null; syncTabBar(); }
+function closeSheet() { $('sheet').classList.add('hidden'); applyVal = null; syncTabBar(); }
 function syncTabBar() { const open = !$('sheet').classList.contains('hidden'); document.querySelectorAll('#tabBar [data-t]').forEach(b => b.classList.toggle('on', open && b.dataset.t === lastTab)); }
 function toggleTab(t) { if (!$('sheet').classList.contains('hidden') && lastTab === t) closeSheet(); else openSheet(t); }
 $('btnParams').addEventListener('click', () => toggleTab('params'));
@@ -3060,42 +3060,38 @@ function dragReorder(li, handle, onEnd) {
 }
 
 // ---------- Onglet ISV : équipe ----------
-let applyFrom = null; // id du para dont on recopie l'intervalle sur d'autres
+let applyVal = null; // v0.92.0 : temps de sortie à donner aux paras touchés (« Choisir… »)
 function canOpts(sel) { return prm.canopies.map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join(''); }
 function renderIsvTab() {
   const I = isv(), ul = $('teamList'); $('teamCount').textContent = `(${I.team.length})`;
   if (ul.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return; // saisie en cours : on ne reconstruit pas la liste
   ul.innerHTML = '';
-  const src = applyFrom && I.team.find(p => p.id === applyFrom);
-  $('applyHint').innerHTML = src ? `<b class="warn">Touche les paras qui doivent prendre ${fmt1(+src.dt)} s d'intervalle, puis « Terminé ».</b>` : 'Intervalle = temps entre un para et celui qui sort avant lui. ⧉ : recopier l\'intervalle d\'un para sur d\'autres. Tiens ≡ et glisse pour changer l\'ordre de sortie.';
+  const src = applyVal != null ? { dt: applyVal } : null;
+  $('applyHint').innerHTML = src ? `<b class="warn">Touche les paras qui sortent en ${fmt1(+src.dt)} s, puis « Terminé ».</b>` : 'Temps de sortie = temps que met le para à sortir (selon sa configuration), compté AVANT sa sortie : le 1er sort à marge après le vert + son temps de sortie ; chaque suivant, son temps de sortie après celui d\'avant ; le rouge, marge après le dernier. Tiens ≡ et glisse pour changer l\'ordre de sortie.';
   I.team.forEach((p, i) => {
     const li = document.createElement('li'); li.dataset.id = p.id; li.className = 'para' + (src ? ' pick' : '') + (src && p.id === src.id ? ' src' : '');
     if (src) {
-      li.innerHTML = `<span class="pn">${i + 1}</span><span class="pnm">${esc(p.name || 'Para ' + (i + 1))}</span><span class="pdt">${i === 0 ? '1er' : fmt1(+p.dt) + ' s'}</span>`;
-      if (i > 0 && p.id !== src.id) li.onclick = () => { p.dt = +src.dt; persist(); draw(); renderIsvTab(); };
+      li.innerHTML = `<span class="pn">${i + 1}</span><span class="pnm">${esc(p.name || 'Para ' + (i + 1))}</span><span class="pdt">${fmt1(+p.dt)} s</span>`; li.classList.toggle('src', Math.abs(+p.dt - +src.dt) < 0.05);
+      li.onclick = () => { p.dt = +src.dt; persist(); draw(); renderIsvTab(); };
     } else {
       li.innerHTML = `<div class="pr1"><span class="zhandle" title="Glisser pour changer l'ordre">≡</span><span class="pn">${i + 1}</span><input class="pname" placeholder="Nom" value="${esc(p.name || '')}"><select class="pcan">${canOpts(p.canopy)}</select><button class="pdel" title="Retirer ce para">🗑</button></div>` +
         `<div class="pr2"><label>MTE (kg)</label><input class="pmte" inputmode="numeric" value="${esc(String(+p.mte > 0 ? +p.mte : MTE_DEF))}">` +
-        (i === 0 ? `<span class="mut first">Sort en premier</span>` : `<label>Intervalle (s)</label><input class="pdtin" inputmode="decimal" value="${fmt1(+p.dt)}"><button class="pcopy" title="Recopier cet intervalle sur d'autres paras">⧉</button>`) + `</div>` +
+        `<label>Temps de sortie (s)</label><input class="pdtin" inputmode="decimal" value="${fmt1(+p.dt)}">` + `</div>` +
         `<div class="pr2"><label>Ouvreur de sécurité (ft)</label><input class="poso" inputmode="numeric" value="${esc(String(paraOso(p)))}"></div>`; /* v0.45.0 (Henri) : hauteur de déclenchement par para */
       li.querySelector('.pname').addEventListener('change', e => { p.name = e.target.value.trim(); persist(); draw(); });
       li.querySelector('.pcan').addEventListener('change', e => { p.canopy = e.target.value; changed(); });
       li.querySelector('.pmte').addEventListener('change', e => { const t = e.target.value.trim().replace(',', '.'); if (t !== '' && !(+t >= 30 && +t <= 400)) { toast('MTE refusée (30 à 400 kg)'); e.target.value = p.mte; return; } p.mte = t === '' ? MTE_DEF : +t; e.target.value = p.mte; changed(); });
       li.querySelector('.poso').addEventListener('change', e => { const t = e.target.value.trim().replace(',', '.'); if (t !== '' && !(+t >= 0 && +t <= 20000)) { toast('Valeur refusée (0 à 20 000 ft)'); e.target.value = paraOso(p); return; } p.osoFt = t === '' ? osoDef() : Math.round(+t); e.target.value = p.osoFt; changed(); });
       li.querySelector('.pdel').addEventListener('click', async () => { if (I.team.length < 2) return toast('Il faut au moins un para'); if (!(await ask(`Retirer le para ${pName(i)} ?`))) return; I.team = I.team.filter(x => x.id !== p.id); changed(); });
-      if (i > 0) {
-        li.querySelector('.pdtin').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v) || v < 0 || v > 120) { toast('Valeur refusée'); e.target.value = fmt1(+p.dt); return; } p.dt = v; persist(); draw(); });
-        li.querySelector('.pcopy').addEventListener('click', () => { applyFrom = p.id; renderIsvTab(); });
-      }
+      li.querySelector('.pdtin').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v) || v < 0 || v > 120) { toast('Valeur refusée'); e.target.value = fmt1(+p.dt); return; } p.dt = v; changed(); });
       dragReorder(li, li.querySelector('.zhandle'), order => { I.team.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); changed(); });
     }
     ul.append(li);
   });
   if (src) {
     const li = document.createElement('li'); li.className = 'applybar';
-    li.innerHTML = '<button class="aall">Appliquer à tous</button><button class="adone primary">Terminé</button>'; ul.append(li);
-    li.querySelector('.aall').onclick = () => { I.team.forEach((p, i) => { if (i > 0) p.dt = +src.dt; }); applyFrom = null; changed(); };
-    li.querySelector('.adone').onclick = () => { applyFrom = null; changed(); };
+    li.innerHTML = '<button class="adone primary">Terminé</button>'; ul.append(li);
+    li.querySelector('.adone').onclick = () => { applyVal = null; changed(); };
   }
 }
 $('btnAddPara').addEventListener('click', () => { const I = isv(), last = I.team[I.team.length - 1]; const p = newPara(last && last.canopy); if (last) { p.dt = +last.dt || 3; p.osoFt = paraOso(last); } I.team.push(p); changed(); });
@@ -3106,7 +3102,8 @@ $('btnAddN').addEventListener('click', async () => {
   if (I.team.length > n) { if (!(await ask(`Garder seulement les ${n} premiers paras ?`))) return; I.team.length = n; }
   changed();
 });
-$('btnDtAll').addEventListener('click', () => { const v = numIn($('i_dtAll')); if (isNaN(v) || v < 0 || v > 120) return toast('Saisis un intervalle en secondes'); isv().team.forEach((p, i) => { if (i > 0) p.dt = v; }); applyFrom = null; changed(); toast(`Intervalle de ${fmt1(v)} s pour tous`); });
+$('btnDtAll').addEventListener('click', () => { const v = numIn($('i_dtAll')); if (isNaN(v) || v < 0 || v > 120) return toast('Saisis un temps de sortie en secondes'); isv().team.forEach(p => { p.dt = v; }); applyVal = null; changed(); toast(`Temps de sortie de ${fmt1(v)} s pour tous`); });
+$('btnDtPick').addEventListener('click', () => { const v = numIn($('i_dtAll')); if (isNaN(v) || v < 0 || v > 120) return toast('Saisis un temps de sortie en secondes'); applyVal = v; renderIsvTab(); }); /* v0.92.0 : choisir les paras concernés */
 onNum('i_hPtu', v => { isv().hPtu = Math.round(v); isv().manual = null; }, 0, 5000);
 $('i_hand').addEventListener('change', e => { const I = isv(), v = e.target.value; if (v === 'droite' || v === 'gauche') I.handManual = v; else delete I.handManual; e.target.blur(); changed(); }); /* v0.58.0 : le calcul ne change pas, seulement la consigne affichée */
 onNum('i_tGreen', v => { isv().tGreen = v; }, 0, 120);
@@ -3144,8 +3141,8 @@ function passRelax(X) { const I = X || isv(), PI = passInfo(I); if (!PI) return 
   const me = PT.find(p => p.I === I) || PT[0];
   return { t, pt, label: lab, before: me.green - t, after: me.red != null ? me.red - t : null, slots: PT.map(p => ({ n: p.n, I: p.I, sol: p.sol, a: p.green - t, b: p.red != null ? p.red - t : null })) }; }
 function relOf() { const P = passRelax(); return P ? { pt: P.pt, before: P.before, after: P.after, label: P.label, pass: P } : { pt: sol.relax.pt, before: sol.relax.before, after: sol.relax.after, label: null, pass: null }; }
-/* Dessin des sorties d'une équipe : • (marge de début) · intervalle · … · (marge de fin) • — chaque valeur est l'intervalle à cet endroit */
-function sortiesOf(I, html) { const sx = v => `${fmt1(v)}s`, parts = [`(${sx(+I.tGreen)})`].concat(I.team.slice(1).map(p => sx(+p.dt))).concat([`(${sx(+I.tRed)})`]);
+/* Dessin des sorties d'une équipe : • (marge) · temps de sortie de chaque para (1er compris, v0.92.0) · (marge) • */
+function sortiesOf(I, html) { const sx = v => `${fmt1(v)}s`, parts = [`(${sx(+I.tGreen)})`].concat(I.team.map(p => sx(+p.dt))).concat([`(${sx(+I.tRed)})`]);
   return html ? `<span style="color:${C_GREEN_DOT}">•</span> ${parts.join(' · ')} <span style="color:${C_RED_DOT}">•</span>` : `• ${parts.join(' · ')} •`; }
 /* … et d'un passage : les équipes à la suite, avec entre CROCHETS le délai entre le rouge d'une équipe et le vert de la suivante */
 function sortiesPass(I, html) { return passTeams(I).map((X, k) => (k ? `[${fmt1(+X.link.delay || 0)}s] ` : '') + sortiesOf(X, html)).join(' '); }
@@ -4324,14 +4321,14 @@ function zxEdit(k, center) { const I = isv(); if (!I.zx || !I.zx[k]) return; clo
   if (center && r && r.ok) map.panTo(LL(r.start), { animate: false });
   redraw(); fillInputs(); stepOpenTo(k); }
 function zxFormBuild() { ['zdr', 'zpn'].forEach(k => { const st = $('x_' + k + 'S'); if (!st || document.getElementById('zxF_' + k)) return; const f = document.createElement('div'); f.id = 'zxF_' + k; f.className = 'zxF hidden';
-    f.innerHTML = `<div class="zg"><label>Départ<select class="h1"></select></label>${k === 'zdr' ? '<label>Fin<select class="h2"></select></label>' : ''}<label class="zside">Côté<span class="seg"><button data-s="1">Droite</button><button data-s="-1">Gauche</button></span></label><label class="zoff">Écart (m)<input class="off" inputmode="numeric"></label></div><p class="zmsg"></p><div class="zb"><button class="zdel danger">Supprimer la ${ZX_T[k][0]}</button></div>`;
+    f.innerHTML = `<div class="zg"><label>Départ<select class="h1"></select></label>${k === 'zdr' ? '<label>Fin<select class="h2"></select></label>' : ''}<label class="zside">Côté<span class="seg"><button data-s="1">Droite</button><button data-s="-1">Gauche</button></span></label><label class="zoff">Écart (m)<input class="off" inputmode="numeric"></label></div><p class="zmsg"></p>`; /* v0.92.0 (Henri) : pas de Supprimer, décocher suffit */
     st.after(f);
     const set = fn => { const I = isv(), z = I.zx && I.zx[k]; if (!z) return; fn(z, I); persist(); redraw(); fillInputs(); syncSteps(); };
     f.querySelector('.h1').addEventListener('change', e => { const v = +e.target.value; set(z => { if (k === 'zpn') z.h = v; else { z.h1 = v; if (z.h2 != null && z.h2 >= v) z.h2 = null; } }); });
     if (k === 'zdr') f.querySelector('.h2').addEventListener('change', e => { const v = +e.target.value; set(z => { z.h2 = v; }); });
     f.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { const v = +b.dataset.s, I = isv(); if (!I.zx || !sol || !sol.ok) return; const cur = zpnSide(I, sol) * (k === 'zpn' ? 1 : -1); if (cur === v) return; set((z, I2) => { I2.zx.side = (k === 'zpn' ? v : -v) > 0 ? 'R' : 'L'; }); }));
     f.querySelector('.off').addEventListener('change', e => { const v = Math.round(+String(e.target.value).replace(',', '.')); set(z => { if (v >= 10 && v <= 5000) z.off = v; }); });
-    f.querySelector('.zdel').addEventListener('click', () => zxDel(k)); }); }
+  }); }
 function zxFormFill() { zxFormBuild(); const I = isv(), Z = zxCalc(), ok = sol && sol.ok;
   ['zdr', 'zpn'].forEach(k => { const f = document.getElementById('zxF_' + k); if (!f) return; const z = I.zx && I.zx[k]; f.classList.toggle('hidden', !z || !ok); if (!z || !ok) return;
     const r = Z[k], M = zxMarks(sol), top = pha(sol.trace[0]), step = +prm.zpnStep || 100, o = k === 'zpn' ? 'zdr' : 'zpn', sd = zpnSide(I, sol) * (k === 'zpn' ? 1 : -1);
@@ -4837,7 +4834,7 @@ function passPdfSecs(D) { const L = D.L, s0 = D.s0, R = D.relax, secs = [], nb =
   secs.push({ title: 'Point de relaxation', rows: [['Point de relaxation', `${R.label}`, true], ['Coordonnées', fmtPos(R.pt), true]] });
   secs.push({ title: 'Créneaux de vert (cumulés)', para: true, rows: R.slots.map(p => [`Équipe ${tl(p.n)} · ${p.I.team.length} para${p.I.team.length > 1 ? 's' : ''}`, p.sol && p.sol.ex ? `vert ${sg2(p.a)}  →  rouge ${sg2(p.b)}` : 'pas de solution', true]) });
   if (D.P.length > 1) secs.push({ title: 'Délais entre équipes', rows: D.P.slice(1).map((p, k) => [`Rouge de l'équipe ${tl(k + 1)} → vert de l'équipe ${tl(k + 2)}`, `${fmt1(+p.I.link.delay || 0)} s`, false]) });
-  secs.push({ title: 'Sorties (intervalles)', rows: [['(marge) · intervalle entre paras · (marge) [délai entre équipes]', sortiesPass(L, false), false]] });
+  secs.push({ title: 'Sorties (temps de sortie)', rows: [['(marge) · temps de sortie de chaque para · (marge) [délai entre équipes]', sortiesPass(L, false), false]] });
   secs.push({ title: 'ZMT et PTU', rows: D.G.map(x => { const z = zmtOf(x.I); return [`Équipe${x.n.length > 1 ? 's' : ''} ${x.n.map(tl).join(', ')}`, `ZMT ${z ? fmtPos(z) : '-'} · PTU ${x.I.ptu ? fmtPos(x.I.ptu) : '-'} (${fmtInt(x.I.hPtu)} m)`, false]; }).concat(D.P.filter(p => !teamPlaced(p.I)).map(p => [`Équipe ${tl(D.P.indexOf(p) + 1)}`, 'ZMT et PTU à poser', false])) });
   return secs; }
 $('btnPassPdf').addEventListener('click', async () => {
@@ -5582,6 +5579,8 @@ window.selPower = l => selSet(selPower(l));
 const STEP_SEC = { files: ['Fichiers du lieu', 'SUP AIP', 'Lignes électriques'], team: ['Équipe', '#linkBox'], zmt: ['Point ZMT'], ptu: ['Point d\'entrée PTU'],
   vec: ['Données de vol', 'Avion : approche', 'Marges de largage', 'Altimétrie'] };
 /* v0.91.4 (Henri, 22/12) : « Zones aériennes à activer » retiré de Prépa ISV : rien à y définir, c'est une info déduite, donnée dans le Briefing (Espace aérien). Le bloc est gardé caché (aipFill y écrit toujours). */
+/* v0.92.0 (Henri) : étapes dont les boutons du pas-à-pas doublent ceux de leurs réglages (Charger des fichiers / Internet pour tout, Toucher la carte) */
+const ACC_NOBTN = new Set(['files', 'zmt', 'ptu', 'tzmt', 'tptu']);
 const STEP_DUP = new Set(['Fichiers du lieu', 'SUP AIP', 'Lignes électriques', 'Équipe', 'Point ZMT', 'Point d\'entrée PTU']); /* v0.91.7 : « SUP AIP » apparaissait deux fois (ligne de l'état + titre) */ /* sous-titre identique au titre de l'étape : masqué */
 var stepOpenIds = new Set(), stepOpenCur = undefined, stepAccLi = {};
 function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return; tab._acc = 1;
@@ -5597,6 +5596,7 @@ function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return
     ul.append(li); stepAccLi[st.id] = li; });
   Object.keys(STEP_SEC).forEach(id => { const box = stepAccLi[id].querySelector('.ssec');
     STEP_SEC[id].forEach(nm => groups.filter(x => x.name === nm || (nm[0] !== '#' && x.name.startsWith(nm))).forEach(x => x.els.forEach(e => { if (e.tagName === 'H3' && STEP_DUP.has(nm)) e.classList.add('dup'); box.append(e); }))); });
+  { const pg = groups.find(x => x.name.startsWith('Points de cette ISV')); if (pg) { const hold = document.createElement('div'); hold.id = 'ptHold'; hold.hidden = true; pg.els.forEach(e => hold.append(e)); document.body.append(hold); } } /* v0.92.0 (Henri) : les points sont dans les étapes 7 à 12, les points libres dans les calques */
   { const zg = groups.find(x => x.name.startsWith('Zones aériennes à activer')); if (zg) { const hold = document.createElement('div'); hold.id = 'aipHold'; hold.hidden = true; zg.els.forEach(e => hold.append(e)); document.body.append(hold); } }
   /* ZDR / ZPN : une case chacune */
   { const zx = groups.find(x => x.name.startsWith('ZDR et ZPN')); if (zx) { const zr = stepAccLi.zdr.querySelector('.ssec'), zp = stepAccLi.zpn.querySelector('.ssec');
@@ -5607,7 +5607,7 @@ function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return
   { const h = [...stepAccLi.files.querySelectorAll('h3')].find(x => x.textContent.startsWith('Lignes électriques')); if (h) { const bx = document.createElement('div'); bx.id = 'pwBox'; let e = h.nextElementSibling; const L0 = []; while (e && e.tagName !== 'H3') { L0.push(e); e = e.nextElementSibling; } h.after(bx); L0.forEach(x => bx.append(x)); } }
   ['oso', 'cl', 'zd', 'cut', 'sumz', 'inter'].forEach(id => { const ul2 = document.createElement('ul'); ul2.className = 'spts'; stepAccLi[id].querySelector('.ssec').append(ul2); });
   /* en-tête : Tout déplier / Tout replier ; ancienne aide de la liste remplacée */
-  { const hint = ul.nextElementSibling; if (hint && hint.classList.contains('hint')) hint.textContent = 'Touche le titre d\'une étape pour la déplier ou la replier. Couleur du titre : jaune = à faire, vert = faite, orange = à revérifier (la trace a bougé), gris = passée. « Aller » : la carte, au bon endroit ; ✓ Fait ; Passer ; ↺ remettre à faire.';
+  { const hint = ul.nextElementSibling; if (hint && hint.classList.contains('hint')) hint.textContent = 'Touche le titre d\'une étape pour la déplier ou la replier. Couleur du titre : jaune = à faire, vert = faite, orange = à revérifier (la trace a bougé), gris = passée.';
     const row = document.createElement('div'); row.className = 'accAll'; row.innerHTML = '<button id="stepAllOpen">Tout déplier</button><button id="stepAllClose">Tout replier</button>'; ul.parentNode.insertBefore(row, ul);
     $('stepAllOpen').onclick = () => { stepOpenIds = new Set(stepList().map(s => s.id)); stepAccOpen(); }; $('stepAllClose').onclick = () => { stepOpenIds = new Set(); stepAccOpen(); }; }
 }
@@ -5639,11 +5639,10 @@ function renderStepAcc(SL, states, cur) { if (!window._accReady) return; /* sync
     const sb = li.querySelector('.sbtn'); sb.innerHTML = ''; const btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = e => { e.stopPropagation(); f(); }; sb.append(b); };
     const pr = st.chk ? stepProblems(st.chk) : [], can = !st.auto && !st.chk;
     if (pr.length) { btn('Reculer le point d\'alerte', () => { closeSheet(); miniBack(pr[0].k); }); btn('Poser une zone', () => { closeSheet(); placeAlt(); }); }
-    else if (st.btns) st.btns().forEach(b => btn(b[0], () => { if (b[2] === 'go') closeSheet(); b[1](); }, b[2]));
-    else if (st.go) btn(st.goL || 'Aller', () => { closeSheet(); st.go(); }, 'go');
+    else if (st.btns && !ACC_NOBTN.has(st.id)) st.btns().forEach(b => btn(b[0], () => { if (b[2] === 'go') closeSheet(); b[1](); }, b[2]));
+    else if (st.go && !ACC_NOBTN.has(st.id)) btn(st.goL || 'Aller', () => { closeSheet(); st.go(); }, 'go');
     if (st.more && !pr.length) st.more().forEach(b => btn(b[0], b[1], b[2]));
-    if (!st.own) { if (s === 'done' && can || s === 'skip') btn('↺ Remettre à faire', () => { stepSet(st.id, null); stepFocus = st.id; syncSteps(); });
-      else { if (can || s === 'recheck') btn('✓ Fait', () => stepSet(st.id, 'done'), 'ok'); if (s !== 'done') btn('Passer', () => stepSet(st.id, 'skip')); } }
+    if (!st.own && s !== 'done' && s !== 'skip') { if (can || s === 'recheck') btn('✓ Fait', () => stepSet(st.id, 'done'), 'ok'); btn('Passer', () => stepSet(st.id, 'skip')); } /* v0.92.0 (Henri) : plus de « ↺ Remettre à faire » : les réglages sont juste dessous */
     sb.style.display = sb.children.length ? '' : 'none'; });
   try { stepPtsFill(); } catch (e) { console.error(e); }
   stepAccOpen(); }
