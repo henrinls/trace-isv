@@ -82,7 +82,7 @@
   /* v0.85.0 : fichiers glissés dans la fenêtre (voir dropFiles dans app.js) : même import que le choix de fichiers ; la lecture part
      tout de suite (comme à la sélection), le nom de la zone n'est demandé qu'ensuite si la zone n'en a pas */
   window.ZFbusy = () => busy;
-  window.ZFdrop = L => { if (busy) return toast('Un import est déjà en cours'); resumeFor = null; memUsed = 0; const S = L.map(secure); askZoneName().then(ok => { if (ok) importFiles(L, S); }); };
+  window.ZFdrop = L => { if (busy) return toast('Un import est déjà en cours'); resumeFor = null; memUsed = 0; const S = L.map(secure); busy = true; /* v0.89.0 : occupé dès le glisser (le nom du lieu peut être demandé avant l'import) */ askZoneName().then(ok => { busy = false; if (ok) importFiles(L, S); }, () => { busy = false; }); };
   $('zfFile').addEventListener('change', e => { const L = [...(e.target.files || [])]; if (!L.length) return; if (resumeFor) { const id = resumeFor; resumeFor = null; resumeWith(id, L[0]); } else { memUsed = 0; importFiles(L, L.map(secure)); } });
   const UNREAD = { ecw: 'format ECW (fermé) : illisible ici. Dans Global Mapper, exporte en GeoTIFF ou en MBTiles.', jp2: 'JPEG 2000 : illisible ici. Exporte en GeoTIFF ou en MBTiles.', sid: 'MrSID : illisible ici. Exporte en GeoTIFF ou en MBTiles.',
     photo: 'simple image, sans géoréférencement (un GeoTIFF envoyé comme photo est converti par le téléphone : envoie le fichier .tif lui-même). Pour caler une photo à la main : Zones › Fond de carte › Carte géoréf.', vide: 'fichier vide', inconnu: 'format non reconnu', aixm: 'export AIXM 4.5 du SIA : l\'appli lit l\'autre fichier du même .zip (XML_SIA_….xml). Charge le .zip du SIA tel quel.' };
@@ -125,8 +125,7 @@
         if (!raw.length) { rep.push({ name: f.name, ok: false, txt: 'aucun contour dans ce fichier' }); continue; } if (n > 50000) { rep.push({ name: f.name, ok: false, txt: 'trop lourd (plus de 50 000 points)' }); continue; }
         good.push({ f, raw, n }); } catch (e) { console.error(e); rep.push({ name: f.name, ok: false, txt: 'fichier illisible' }); } }
     if (!good.length) return;
-    const kind = await choose(`${good.length > 1 ? `${good.length} fichiers de contours` : `« ${good[0].f.name} »`} : quel type de couche ?`, [['autre', 'Autre'], ['danger', 'Zone de danger'], ['zrt', 'ZRT']]);
-    if (!kind) { good.forEach(g => rep.push({ name: g.f.name, ok: false, txt: 'pas importé (type non choisi)' })); return; }
+    const kind = 'autre'; /* v0.89.0 (Henri, 22/12/2026) : un KML, GPX ou GeoJSON n'est qu'un calque d'affichage : plus de question de type (seuls le fichier AIP et les SUP AIP comptent) */
     good.forEach(g => { const z = { id: uid('r'), kind, name: g.f.name.replace(/\.(kml|kmz|gpx|geojson|json)$/i, ''), show: true, lines: g.raw.map(l => ({ c: !!l.closed, p: Array.from(l) })) }; current.zrt.push(z);
       const P = [].concat(...z.lines.map(l => l.p)), la = P.map(q => q[0]), lo = P.map(q => q[1]); rep.push({ name: g.f.name, ok: true, type: 'zrt', bounds: { s: Math.min(...la), n: Math.max(...la), w: Math.min(...lo), e: Math.max(...lo) }, txt: `${LAYER_KINDS[kind].t} · ${z.lines.length} contour${z.lines.length > 1 ? 's' : ''} (sans plancher ni plafond : le fichier n'en donne pas)` }); }); }
   async function impDem(f, k, rep) { try { const d = k === 'dted' ? Terrain.parseDted(await f.arrayBuffer()) : await Terrain.parseUsgs(f, p => { $('zbS').textContent = `${f.name} · ${Math.round(p * 50)} %`; });
@@ -202,7 +201,7 @@
     { const A = aipFiles(), cur = typeof aipFile === 'function' ? aipFile() : null, d = current.when.slice(0, 10), out = cur && (d < cur.eff || d > cur.end); /* v0.75.0 : zones de l'AIP, avec la bulle qui dit où trouver le fichier (Henri) */
       line('Zones de l\'AIP', cur ? `cycle du ${Z.frDate(cur.eff)} au ${Z.frDate(cur.end)}${A.length > 1 ? ` (${A.length} fichiers)` : ''}, commun à toutes les zones` : 'aucun fichier', out ? `⚠️ pas en vigueur le ${Z.frDate(d)} : charge le cycle de cette date` : '', null);
       if (!cur || out) { const b = el('div', 'bulle'); b.innerHTML = 'ⓘ ' + (typeof aipHelp === 'function' ? aipHelp() : ''); box.append(b); } }
-    line('ZRT', current.zrt.length ? `${current.zrt.length} couche${current.zrt.length > 1 ? 's' : ''}` : 'aucune (fichiers seulement : KML ou PDF de SUP AIP)', '', null);
+    { const ns = current.zrt.filter(z => z.sup).length, nc = current.zrt.length - ns; line('SUP AIP', ns ? `${ns} PDF` : 'aucun', '', null); line('Calques', nc ? `${nc} fichier${nc > 1 ? 's' : ''} (affichage seulement)` : 'aucun (KML, KMZ, GPX, GeoJSON)', '', null); }
     if (!SA) { const s = el('select'); s.innerHTML = '<option value="0">Ne pas afficher</option><option value="1">Par Internet</option>'; s.value = N.pw ? '1' : '0'; s.addEventListener('change', e => setNet('pw', e.target.value === '1')); line('Lignes électriques', '', '', s); }
     else line('Lignes électriques', 'par fichier GeoJSON (Zones › Lignes électriques)', '', null); }
   function setNet(k, v) { current.net[k] = !!v; if (k === 'pw' && !v) { current.show.power = false; delete current.show.pwTmp; }
@@ -219,13 +218,13 @@
 
   // ---------- onglet Zones : « Fichiers de la zone » ----------
   function render() { const box = $('zfStatus'), ul = $('zfList'); if (!box || !ul) return; status(box); ul.innerHTML = '';
-    $('btnZfNet').classList.toggle('hidden', SA); const F = Z.files().concat(aipFiles()); if (!F.length) ul.innerHTML = '<li class="mut">Aucun fichier chargé pour cette zone.</li>';
+    $('btnZfNet').classList.toggle('hidden', SA); const F = Z.files().concat(aipFiles()); if (!F.length) ul.innerHTML = '<li class="mut">Aucun fichier chargé pour ce lieu.</li>';
     F.forEach(m => { const li = el('li'), part = m.state === 'part', miss = !part && Z.MEM.missing.has(m.id);
       li.innerHTML = `<span class="zn">${ICON[m.type] || ''} <b>${esc(m.name)}</b> <small class="mut">${mo(m.size)} · ${esc(descr(m))}${part ? ' · <b class="warn">découpage interrompu</b>' : ''}${miss ? ' · <b class="warn">données absentes de ce téléphone : recharge le fichier</b>' : ''}</small></span>`;
       if (part) { const b = el('button', '', '▶'); b.title = 'Reprendre le découpage'; b.onclick = () => resume(m.id); li.append(b); }
       const d = el('button', '', '🗑'); d.title = m.type === 'aip' ? 'Retirer ce fichier de toutes les zones' : 'Retirer ce fichier de la zone'; d.onclick = async () => { if (m.type === 'aip') { if (!(await ask(`Retirer « ${m.name} » ? Il est commun à toutes les zones : il sera retiré partout.`))) return; await aipRemove(m.id); render(); return; } if (!(await ask(`Retirer « ${m.name} » de la zone ?`))) return; await Z.removeFile(m.id); render(); }; li.append(d); ul.append(li); }); }
   $('btnZf').addEventListener('click', pick);
-  $('btnZfNet').addEventListener('click', async () => { if (await ask('Autoriser Internet pour tout dans cette zone (fond de carte, altitudes, météo, lignes électriques) ? Ce qui vient d\'un fichier reste prioritaire ; Internet ne fait que compléter.', undefined, null, 'Autoriser')) netAll(); });
+  $('btnZfNet').addEventListener('click', async () => { if (await ask('Autoriser Internet pour tout dans ce lieu (fond de carte, altitudes, météo, lignes électriques) ? Ce qui vient d\'un fichier reste prioritaire ; Internet ne fait que compléter.', undefined, null, 'Autoriser')) netAll(); });
 
   // ====================================================================================================================
   // SUP AIP : lecture, vérification sur la carte, correction

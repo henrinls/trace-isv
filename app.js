@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.88.0';
+const VERSION = '0.89.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -29,15 +29,18 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, sumProm: 300, sumGlide: 20, sumDup: 600, /* v0.73.0 : sommets proposés — domination minimale, finesse en moins pour le tri (%), distance sous laquelle un sommet déjà posé n'est pas doublé */ relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, aipKm: 100, aipPjeNm: 2, aipUp: 300, aipActKm: 3, /* v0.75.0 : zones de l'AIP (rayon de recherche autour de la ZMT, marges de chaque côté et au-dessus de la trace, distance des activités signalées) */ ptuCircle: 300, /* v0.75.0 (Henri) : rayon du cercle repère autour de la ZMT pour poser le PTU */ /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { lieuKm: 50, /* v0.89.0 (Henri) : lieux proposés pour une nouvelle ZMT à moins de 50 km */ canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, sumProm: 300, sumGlide: 20, sumDup: 600, /* v0.73.0 : sommets proposés — domination minimale, finesse en moins pour le tri (%), distance sous laquelle un sommet déjà posé n'est pas doublé */ relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, aipKm: 100, aipPjeNm: 2, aipUp: 300, aipActKm: 3, /* v0.75.0 : zones de l'AIP (rayon de recherche autour de la ZMT, marges de chaque côté et au-dessus de la trace, distance des activités signalées) */ ptuCircle: 300, /* v0.75.0 (Henri) : rayon du cercle repère autour de la ZMT pour poser le PTU */ /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
 const dayStr = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 function nowWhen() { const d = new Date(); return `${dayStr(d)}T${pad2(d.getHours())}:00`; }
 function shiftWhen(w, hours) { const d = new Date(w + ':00'); d.setHours(d.getHours() + hours); return `${dayStr(d)}T${pad2(d.getHours())}:00`; }
-const isvAutoBase = I => `${I.when.slice(0, 10).replace(/-/g, '')}-${I.when.slice(11, 16)}`; /* « 20261122-20:00 » (v0.17.0 : date collée, Henri) */
-const isvAutoName = I => isvAutoBase(I) + (I.autoSuf ? '-' + I.autoSuf : ''); /* v0.26.0 : ISV dupliquées « 20261122-20:00-1 », « -2 »… */
+/* v0.89.0 (Henri, 22/12/2026) : nom par défaut « Lieu · 23/12/26 10 h · FL 295 » (lieu, date, heure, FL : la H1 et la H2 d'un même créneau
+   se suivent) ; mis à jour tout seul (autoNames, à chaque enregistrement). zn = nom du lieu (à passer quand current n'existe pas encore). */
+const fmtWhenS = w => `${w.slice(8, 10)}/${w.slice(5, 7)}/${w.slice(2, 4)} ${w.slice(11, 13)} h`;
+const isvAutoBase = (I, zn) => `${(zn !== undefined ? zn : current.name) || 'ISV'} · ${fmtWhenS(I.when)} · FL ${Math.round(+I.fl || 0)}`;
+const isvAutoName = (I, zn) => isvAutoBase(I, zn) + (I.autoSuf ? ` (${I.autoSuf})` : ''); /* v0.26.0 : ISV dupliquées « … (1) », « (2) »… */
 function fmtWhenY(w) { const d = new Date(w + ':00'); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} à ${pad2(d.getHours())}h`; }
 function fmtWhen(w) { const d = new Date(w + ':00'); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}h`; }
 const fmt1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
@@ -173,6 +176,10 @@ function upgrade(z) {
   if (z.zmt === undefined) { const c = z.isvs.find(i => i.id === z.cur && i.zmt) || z.isvs.find(i => i.zmt); z.zmt = c ? c.zmt : null; }
   z.isvs.forEach(i => { delete i.zmt; });
   z.isvs = z.isvs.map(upIsv);
+  /* v0.89.0 (Henri, 22/12/2026) : la ZMT appartient à l'ISV (le lieu ne garde que les fichiers communs) : celle de la zone est recopiée une fois
+     dans chaque ISV qui n'avait pas la sienne (une équipe qui reprend la ZMT d'une autre, zsrc, la suit toujours) */
+  if (z.zmt) { z.isvs.forEach(i => { if (!i.ozmt && !i.zsrc && !(i.link && i.zst === 'todo')) { i.ozmt = { lat: z.zmt.lat, lng: z.zmt.lng }; i.ozmtElev = z.zmtElev; i.ozmtElevKey = z.zmtElevKey; } }); }
+  z.zmt = null; delete z.zmtElev; delete z.zmtElevKey;
   /* v0.51.0 : passages créés en v0.50.0 → équipes déjà posées ; même PTU que la première équipe et pas de ZMT propre = même zone qu'elle */
   z.isvs.forEach(x => { if (x.link && x.zst === undefined) { const L = z.isvs.find(q => q.id === x.link.to && !q.link); x.zst = x.ptu ? 'ok' : 'todo'; if (L && L.ptu && x.ptu && !x.ozmt && Math.abs(L.ptu.lat - x.ptu.lat) < 1e-5 && Math.abs(L.ptu.lng - x.ptu.lng) < 1e-5) x.zsrc = L.id; } });
   if (!z.isvs.some(i => i.id === z.cur)) z.cur = z.isvs[0].id;
@@ -184,7 +191,7 @@ function upgrade(z) {
   if (!z.reachV) { z.show.reach = false; z.reachV = 1; } /* v0.51.0 : les pointillés du PTU s'affichent pendant la pose, puis seulement par l'interrupteur */
   if (typeof z.when !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:00$/.test(z.when)) z.when = nowWhen(); // date et heure du saut
   /* v0.14.0 : chaque ISV a sa date et son heure (current.when = copie de celle de l'ISV ouverte) */
-  z.isvs.forEach(i => { if (typeof i.when !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:00$/.test(i.when)) i.when = z.when; if (i.nameAuto) i.name = isvAutoName(i); });
+  z.isvs.forEach(i => { if (typeof i.when !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:00$/.test(i.when)) i.when = z.when; if (i.nameAuto) i.name = isvAutoName(i, z.name || ''); });
   { const c = z.isvs.find(i => i.id === z.cur) || z.isvs[0]; z.when = c.when; }
   return z;
 }
@@ -225,15 +232,21 @@ canDeriveAll();
 function openLossNow() { const I = isv(), v = I.team.map(p => { const c = prm.canopies.find(q => q.id === p.canopy) || prm.canopies[0], r = Calc.canOpenRef(c); return r == null ? null : r * Math.sqrt((+p.mte > 0 ? +p.mte : MTE_DEF) / Calc.MTE_REF); }).filter(x => x != null); return v.length ? Math.max(...v) : +prm.openLoss || 0; } /* la plus forte perte de l'équipe (choix validé par Henri : sécurité), MTE de chaque para comprise */ /* v0.31.0 : anciennes voiles = mesure de référence (1 000 m, 150 kg) */
 { const f0 = window.fetch.bind(window);
   window.fetch = (u, o) => { /* v0.64.0 : rien vers Internet sans l'accord de la zone, par type de donnée (fond, altitudes, météo, lignes électriques) ; la recherche de lieu seulement par son bouton ; version autonome : jamais */
-    try { const url = new URL(typeof u === 'string' ? u : u.url, location.href); if (url.origin !== location.origin && /^https?:$/.test(url.protocol) && !ZF.netOk(ZF.netCat(url))) return Promise.reject(new Error('Internet non autorisé pour cette zone')); } catch (e) {}
+    try { const url = new URL(typeof u === 'string' ? u : u.url, location.href); if (url.origin !== location.origin && /^https?:$/.test(url.protocol) && !ZF.netOk(ZF.netCat(url))) return Promise.reject(new Error('Internet non autorisé pour ce lieu')); } catch (e) {}
     return f0(u, o); }; }
 saveProfile();
-function newZone(center) { return upgrade({ id: null, name: 'Nouvelle zone', center: center || { lat: 46.6, lng: 2.4 }, zoom: center ? 12 : 6, net: ZF.NET_NONE(), files: [] }); } /* v0.64.0 : une nouvelle zone n'a droit à aucun accès Internet tant qu'on ne le lui donne pas */
+function newZone(center) { return upgrade({ id: null, name: 'Nouveau lieu', center: center || { lat: 46.6, lng: 2.4 }, zoom: center ? 12 : 6, net: ZF.NET_NONE(), files: [] }); } /* v0.64.0 : une nouvelle zone n'a droit à aucun accès Internet tant qu'on ne le lui donne pas */
 let zones = store.get('isv.zones', []).map(upgrade);
 let current = upgrade(store.get('isv.current', null)) || newZone(null);
 function isv() { return current.isvs.find(i => i.id === current.cur) || current.isvs[0]; }
 let stepRaf = 0;
+function autoNames() { if (!current || !current.isvs) return;
+  /* v0.89.0 : deux ISV au nom automatique identique (même lieu, date, heure et FL) → « (1) », « (2) » ; seule → sans numéro */
+  const G = {}; current.isvs.filter(x => !x.link && x.nameAuto).forEach((L, i) => { const b = isvAutoBase(L, current.name); (G[b] = G[b] || []).push([L, i]); });
+  Object.values(G).forEach(g => { if (g.length < 2) { g[0][0].autoSuf = 0; return; } g.sort((a, b) => ((a[0].autoSuf || 99) - (b[0].autoSuf || 99)) || a[1] - b[1]).forEach(([L], k) => { L.autoSuf = k + 1; }); });
+  current.isvs.filter(x => !x.link && x.nameAuto).forEach(L => { const n = isvAutoName(L, current.name); if (passTeams(L).length > 1) passRename(L, n); else L.name = n; }); }
 function persist() {
+  try { autoNames(); } catch (e) { console.error(e); }
   if (window._stepsReady && !stepRaf) stepRaf = requestAnimationFrame(() => { stepRaf = 0; syncSteps(); }); /* v0.28.0 : étapes à jour après chaque changement */
   current.center = map.getCenter(); current.zoom = map.getZoom(); current.updated = Date.now();
   store.set('isv.current', current); if (window.onPersist) try { window.onPersist(); } catch (e) { console.error(e); } /* v0.52.0 : archive automatique */
@@ -342,8 +355,8 @@ async function refreshPtuElev() {
 let zmtElevBusy = null;
 /* v0.50.0 (lot 3) : une ISV liée peut avoir SA zone de posé (I.ozmt, avec I.ozmtElev / I.ozmtElevKey) ; sinon c'est celle de la zone.
    zmtOf(I) = la ZMT qui vaut pour cette ISV ; zmtHost(I) = l'objet qui la porte et le nom de ses champs. */
-function zmtOf(X) { X = X || isv(); if (X && (X.link || X.zsrc)) { if (X.link && X.zst === 'todo') return null; const R = zRoot(X); if (R !== X) return zmtOf(R); } /* v0.51.0 : équipe sans ZMT encore, ou qui a repris celle d'une autre */ return (X && X.ozmt) || current.zmt || null; }
-function zmtHost(X) { X = X || isv(); if (X && X.zsrc) { const R = zRoot(X); if (R !== X) return zmtHost(R); } return X && X.ozmt ? { o: X, p: 'ozmt', e: 'ozmtElev', k: 'ozmtElevKey' } : { o: current, p: 'zmt', e: 'zmtElev', k: 'zmtElevKey' }; }
+function zmtOf(X) { X = X || isv(); if (X && (X.link || X.zsrc)) { if (X.link && X.zst === 'todo') return null; const R = zRoot(X); if (R !== X) return zmtOf(R); } /* v0.51.0 : équipe sans ZMT encore, ou qui a repris celle d'une autre */ return (X && X.ozmt) || null; } /* v0.89.0 : plus de ZMT de zone */
+function zmtHost(X) { X = X || isv(); if (X && X.zsrc) { const R = zRoot(X); if (R !== X) return zmtHost(R); } return X && X.ozmt ? { o: X, p: 'ozmt', e: 'ozmtElev', k: 'ozmtElevKey' } : { o: X, p: 'ozmt', e: 'ozmtElev', k: 'ozmtElevKey' }; } /* v0.89.0 : toujours dans l'ISV */
 async function refreshZmtElev(X) {
   const z = current, H = zmtHost(X), c = H.o[H.p]; if (!c) return;
   /* v0.81.0 (Henri, 22/12) : ZMT posée ou déplacée → vents cherchés tout de suite (pour la barbule à côté de la ZMT) ; avant, seulement à
@@ -1164,7 +1177,7 @@ function zdPairs() { const P = isv().points; return P.filter(q => q.kind === 'zd
    l'altimètre affiche plus que la hauteur vraie). Le calcul (trace, relief, marges) reste en hauteurs VRAIES ; seules les valeurs
    affichées et annoncées au para sont converties. Points de passage : placés là où l'Alpha lit 500, 1 000… (Calc.trace, champ ha).
    PIÈGE : ne jamais afficher p.h d'un point de la trace (hauteur vraie, non ronde) : pha(p). */
-function alphaRef() { const I = isv(), r = (I && I.ptu) || current.zmt; return r ? Calc.pOfZ(F, r.lat, r.lng, elev0()) : null; }
+function alphaRef() { const I = isv(), r = (I && I.ptu) || zmtOf(I); return r ? Calc.pOfZ(F, r.lat, r.lng, elev0()) : null; }
 function altiAt(pt, h) { const pr = alphaRef(); pt = pt || (sol && sol.ok && sol.trace[0]) || null; return pr == null || !pt ? h : Calc.altInd(F, pt, elev0() + h, pr); } /* hauteur vraie au-dessus du sol de la ZMT → lecture de l'Alpha */
 const pha = p => (!p ? 0 : p.ha != null ? p.ha : p.h);
 function cdoA(s) { return s.hCmdA != null ? s.hCmdA : Math.ceil(altiAt(s.attachOuv || (s.trace && s.trace[0]) || isv().ptu, s.hCmd) / 100 - 1e-6) * 100; }
@@ -1394,7 +1407,7 @@ let coverBusy = false;
 async function coverSearch() {
   if (coverBusy) return; const I = isv(); if (passInfo(I)) { choose('Dans un passage à plusieurs équipes, la recherche de la trace couverte n\'est pas disponible : règle le passage depuis la première équipe.', []); return; }
   compute(); if (!sol || !sol.ok) { toast('Pas de trace calculée'); return; }
-  if (!aipKey()) { choose(`Pour chercher une trace couverte, il faut le fichier des zones de l'AIP (☰ Zones › Charger des fichiers) ou une ZRT.`, []); return; }
+  if (!aipKey()) { choose(`Pour chercher une trace couverte, il faut le fichier des zones de l'AIP (Prépa ISV › Fichiers du lieu) ou une ZRT.`, []); return; }
   const f = aipFile(), data = f ? await aipLoad(f) : null, Z = aipZonesFor(I, data, aipZrtZones()); if (!Z.zones.length) { choose('Aucune zone aérienne autour de la ZMT.', []); return; }
   /* v0.82.0 (Henri, 22/12) : cap avion fixé à la main (pas par une recherche précédente) → gardé, jamais tourné */
   const hand = I.vecHeading != null && !(I.vecAutoH != null && Math.abs(I.vecHeading - I.vecAutoH) < 0.01);
@@ -1507,7 +1520,7 @@ function aipStale(f) { const d = current.when.slice(0, 10); return !!f && (d < f
    aipAsk = ni fichier AIP, ni ZRT, et Henri n'a pas répondu « Sans zones de l'AIP » pour cette zone (current.aipSkip, gardé avec la zone).
    aipWant = l'étape 2 a déjà reçu quelque chose (fichiers ou Internet) mais pas l'AIP : c'est là qu'on le réclame. */
 function filesAny() { return current.files.length > 0 || current.zrt.length > 0 || Object.keys(current.net || {}).some(k => current.net[k]); }
-function aipAsk() { return !aipOff && !aipFiles().length && !(current.zrt || []).length && !current.aipSkip; }
+function aipAsk() { return !aipOff && !aipFiles().length && !(current.zrt || []).some(z => z.sup) && !current.aipSkip; } /* v0.89.0 : un calque KML ne remplace pas le fichier AIP ; un SUP AIP oui */
 function aipWant() { return filesAny() && aipAsk(); }
 /* étape Vecteur : où en sont les zones aériennes, en une phrase (bulle ⓘ) */
 function aipVecT() { if (aipOff) return ''; if (aipAsk()) return 'Zones aériennes : aucun fichier AIP chargé, l\'appli ne peut pas te dire si le vecteur est dans une zone (bouton « ✈️ Fichier AIP »). ';
@@ -1518,14 +1531,16 @@ function aipForget() { aipData.clear(); aipRes = null; aipKeyMem.s = null; }
 async function aipLoad(f) { if (aipData.has(f.id)) return aipData.get(f.id); let d = null; try { d = await ZF.DB.get('data', 'f:' + f.id); } catch (e) { console.error(e); } d = d && Array.isArray(d.zones) ? d : null; aipData.set(f.id, d); return d; }
 /* ZRT importées (KML ou SUP AIP) qui comptent : couche de type ZRT, affichée, valable à la date du saut, contour fermé */
 function aipZrtZones() { const d = current.when.slice(0, 10), out = [];
-  (current.zrt || []).forEach(z => { if (z.show === false) return; if (z.sup && ((z.sup.from && d < z.sup.from) || (z.sup.to && d > z.sup.to))) return;
+  /* v0.89.0 (Henri, 22/12/2026) : seules les zones d'un SUP AIP comptent (avec le fichier AIP) ; un KML / GPX / GeoJSON importé, même typé ZRT
+     ou zone de danger, n'est qu'un calque d'affichage (dessiné à la main, sans hauteur : on se croyait couvert sans l'être) */
+  (current.zrt || []).forEach(z => { if (z.show === false || !z.sup) return; if (z.sup && ((z.sup.from && d < z.sup.from) || (z.sup.to && d > z.sup.to))) return;
     (z.lines || []).forEach(ln => { if ((ln.kd || z.kind || 'zrt') !== 'zrt' || !ln.c || !ln.p || ln.p.length < 3) return; const g = []; let s = 90, n = -90, w = 180, e = -180;
       ln.p.forEach(a => { g.push(a[0], a[1]); s = Math.min(s, a[0]); n = Math.max(n, a[0]); w = Math.min(w, a[1]); e = Math.max(e, a[1]); });
       const lo = AIP.parseLim(ln.lo), hi = AIP.parseLim(ln.hi);
       out.push({ id: ln.n || z.name || 'ZRT', t: 'ZRT', k: 'C', nm: z.sup ? `SUP AIP ${z.sup.num || ''}`.trim() : '', g, b: [s, w, n, e], v: [{ lo: lo || ['SFC', 0], hi: hi || ['UNL', 0], nolim: !lo || !hi, hc: '', ht: z.sup ? `valable ${ZF.supPeriod(z.sup)}` : '' }] }); }); });
   return out; }
 function aipKey() {
-  const rk = relKey(); if (!rk) return ''; const I = isv(), f = aipFile(), zs = (current.zrt || []).map(z => z.id + (z.show === false ? 0 : 1) + (z.lines || []).length).join(','); if (!f && !zs) return '';
+  const rk = relKey(); if (!rk) return ''; const I = isv(), f = aipFile(), zs = (current.zrt || []).filter(z => z.sup).map(z => z.id + (z.show === false ? 0 : 1) + (z.lines || []).length).join(','); if (!f && !zs) return '';
   let dem = ''; try { dem = (ZF.MEM.demList || []).length + '/' + (ZF.netOk('alt') ? 1 : 0); } catch (e) {}
   const al = (I.points || []).filter(q => q.kind === 'alt').map(q => [q.id, (+q.lat).toFixed(5), (+q.lng).toFixed(5), typeof q.elev === 'number' ? Math.round(q.elev) : ''].join(':')).join(',');
   const x = [f ? f.id : '', zs, prm.aipKm, prm.aipPjeNm, prm.aipUp, prm.aipActKm, current.when, Math.round(sol.altRel), JSON.stringify(I.zx || 0), prm.zpnSpan, dem, wxRec ? 1 : 0, al].join('|');
@@ -1723,8 +1738,24 @@ function aipLabelAt(g, avoid) { let R; try { R = freeRect(); } catch (e) { const
   for (let i = 0; i <= 6; i++) for (let j = 0; j <= 8; j++) { const x = x0 + (x1 - x0) * i / 6, y = y0 + (y1 - y0) * j / 8, ll = map.containerPointToLatLng([x, y]); if (!AIP.inPoly(g, ll.lat, ll.lng)) continue;
     let d = 1e9; avoid.forEach(q => { d = Math.min(d, Math.hypot((q.x - x) / (q.w || 1), q.y - y)); }); if (d > bs) { bs = d; best = { x, y, ll }; } }
   if (!best) return null; avoid.push({ x: best.x, y: best.y, w: 3 }); /* une étiquette est large : les suivantes s'en écartent surtout en hauteur */ return { lat: best.ll.lat, lng: best.ll.lng }; }
-function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) return; let r = aipNow(), old = false;
-  if (!r) { if (!aipPend) scheduleAip(); r = aipRes && aipRes.ok && aipRes.zid === current.id && aipRes.fid === ((aipFile() || {}).id || '') ? aipRes : null; if (!r) return; old = true; }
+/* v0.89.0 (Henri, 22/12/2026) : les zones du fichier AIP se voient dès que le fichier est chargé, AVANT la ZMT et la trace (pour choisir où poser
+   la ZMT) : toutes celles à moins de prm.aipKm du centre de la carte (ou de la ZMT, ou du PTU), en pointillé, touchables (bandeau + contour souligné).
+   Les traits pleins et les zones à faire activer viennent quand la trace est calculée (aipDraw). Recalé quand la carte s'éloigne de 30 km. */
+let aipLooseAt = null;
+function aipDrawLoose(SH) { aipLooseAt = null; if (aipOff || !SH.aip) return; const f = aipFile(); if (!f) return; const data = aipData.get(f.id);
+  if (data === undefined) { aipLoad(f).then(d => { if (d) redraw(); }); return; } if (!data) return;
+  const I = isv(), c = zmtOf(I) || I.ptu || (() => { const m = map.getCenter(); return { lat: m.lat, lng: m.lng }; })(); aipLooseAt = c;
+  const Z = aipZonesFor({ ptu: c }, data, aipZrtZones()).zones.filter(z => z.k !== 'A' || z.free), kOf = g => g.length + '|' + g[0] + '|' + g[1], byG = new Map();
+  Z.forEach(z => { if (!z.g || z.g.length < 6) return; const k = kOf(z.g); if (!byG.has(k)) byG.set(k, []); if (!byG.get(k).some(q => q.id === z.id)) byG.get(k).push(z); });
+  const clk = (t, g, col) => e => { let pl = null; try { pl = placing; } catch (x) {} if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; }
+    if (Date.now() < suppressClickUntil || !t) return; toast(t, 7000); zoneHi(g, col); };
+  byG.forEach(Zs => { const z0 = Zs[0], P0 = Zs.every(z => z.k === 'P'), col = P0 ? C_HOLE : C_AIP, t = Zs.map(aipInfo).join(' — '), P = aipLL(z0.g);
+    L.polygon(P, { color: col, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig);
+    L.polyline(P.concat([P[0]]), { aipHit: true, opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, z0.g, col)).bringToBack();
+    Zs.filter(z => z.pt).forEach(z => L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .6, opacity: .8, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, z0.g, col))); }); }
+map.on('moveend', () => { if (!aipLooseAt || (sol && sol.ok)) return; const m = map.getCenter(); if (!zmtOf() && !isv().ptu && Calc.dist(aipLooseAt, { lat: m.lat, lng: m.lng }) > 30000) redraw(); });
+function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) { aipDrawLoose(SH); return; } let r = aipNow(), old = false;
+  if (!r) { if (!aipPend) scheduleAip(); r = aipRes && aipRes.ok && aipRes.zid === current.id && aipRes.fid === ((aipFile() || {}).id || '') ? aipRes : null; if (!r) { aipDrawLoose(SH); return; } old = true; }
   if (!r.ok || !SH.aip) return;
   const avoid = []; try { sol.trace.forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); [sol.vec.green, sol.vec.red].forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); } catch (e) {}
   /* v0.83.0 (Henri, 22/12) : toucher le contour, le texte ou le point du centre d'une zone = bandeau noir avec son type, son nom et ses limites
@@ -2009,7 +2040,7 @@ function draw(light) {
     if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ /* v0.80.0 : le long d'un contour visible (edgeLabels) */ edgeLabel(ln.p, `<b style="color:${kc}">${esc(ln.n)}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 7.5 * Math.max(String(ln.n).length, ((ln.lo || '?') + ' / ' + (ln.hi || '?')).length)); } }); });
   // ZMT et PTU
   { const zc = SH.ptuc !== false && SH.ptu ? zmtOf(I) : null; /* v0.75.0 (Henri) : cercle repère très fin autour de la ZMT, pour poser le PTU à peu près dedans ; aucun contrôle, aucune alerte */ if (zc) L.circle(LL(zc), { radius: Math.max(1, +prm.ptuCircle || 300), color: '#ffd400', weight: 1, opacity: .7, dashArray: '3 6', fill: false, interactive: false }).addTo(fig); }
-  keep('zmt', SH.ptu ? zmtOf(I) : null, zmtIcon, 300, ll => { const H = zmtHost(I); H.o[H.p] = ll; /* v0.51.0 : la ZMT est portée par l'équipe qui la tient (elle peut être partagée) */ passMem = {}; solKey = null; dragRecalc(); }, () => { solKey = null; persist(); refreshZmtElev(I); fillInputs(); redraw(); },
+  keep('zmt', SH.ptu ? zmtOf(I) : null, zmtIcon, 300, ll => { const H = zmtHost(I); H.o[H.p] = ll; /* v0.51.0 : la ZMT est portée par l'équipe qui la tient (elle peut être partagée) */ passMem = {}; solKey = null; dragRecalc(); }, () => { solKey = null; persist(); refreshZmtElev(I); fillInputs(); redraw(); const z = zmtOf(I); if (z) lieuCheck(I, z); },
     () => { if (placing === 'TP' && I.ozmt) { placing = 'TM'; placeBanner(); redraw(); } });
   if (mk.zmt && mk.zmt._icon) mk.zmt._icon.style.pointerEvents = placing === 'TM' ? 'none' : ''; /* en déplacement, la ZMT ne capte plus l'appui : on peut toucher juste à côté */ /* pendant la pose du PTU, toucher la ZMT de l'équipe permet de la déplacer sans quitter la pose (Henri, point 5) */
   drawBarb(); /* v0.35.3 : après la ZMT (on lit la position de son étiquette) */
@@ -2030,6 +2061,7 @@ function draw(light) {
 
   if (!sol || !sol.ok) { noVecHandles(); ouvHandles(null, 'ouvP'); ouvHandles(null, 'ouvE'); ouvHandles(null, 'osoL'); ouvHandles(null, 'osoP');
     ptuLab = []; if (sol && sol.pend) { drawOthers(I, light); drawAppr(); drawPtuZones(light); drawPending(I); } /* v0.51.0 : équipe du passage pas encore posée */
+    try { aipDrawLoose(SH); } catch (e) { console.error(e); } /* v0.89.0 : zones de l'AIP avant la trace */
     if (!light) updateInfo(); capInfo(); if (!light && window._stepsReady) { syncSteps(); requestAnimationFrame(syncStepBar); } return; }
   // Cercle de relaxation (points de largage)
   if (SH.relax && sol.circleOuv.R > 0) { const zp = L.polygon(Calc.zonePts(sol.circleOuv, Math.max(0.25, Math.min(4, 14 * mPerPx(sol.circleOuv.c) / Math.max(1, Calc.zoneSpan(sol.circleOuv).max) * 180 / Math.PI)) /* un sommet tous les 14 px environ : lisse à toutes les échelles */).map(LL), { /* v0.47.0 (Henri) : la VRAIE zone de relaxation (bouts de trace de tous les caps), plus le cercle inscrit */ /* v0.46.0 (Henri) : cercle des points d'OUVERTURE, fixe — avant : celui des points de largage, qui glissait avec le cap avion */ color: C_RELAX, weight: 2.4, fill: false, interactive: false, smoothFactor: 0.15 /* sinon Leaflet simplifie le contour à 1 px près : il paraît anguleux */ });
@@ -2293,7 +2325,7 @@ function fillInputs() {
   passNames(); if (window.offlineFill) try { offlineFill(); } catch (e) { console.error(e); } { const e = document.getElementById('i_teamName'); if (e && document.activeElement !== e) e.value = isv().teamName || ''; }
   compute(); // les champs affichent toujours le dernier calcul
   const I = isv();
-  $('zoneName').textContent = current.id ? current.name : 'Nouvelle zone'; $('isvName').textContent = ' · ' + I.name;
+  { const nm = String(I.name || ''), k = nm.indexOf(' · '), e = $('isvName'); e.textContent = ''; if (k > 0) { const a = document.createElement('span'), sp = document.createElement('span'), b = document.createElement('span'); a.className = 'n1'; a.textContent = nm.slice(0, k); sp.className = 'nsep'; sp.textContent = ' · '; b.className = 'n2'; b.textContent = nm.slice(k + 3); const c = document.createElement('span'); c.className = 'n2s'; c.textContent = nm.slice(k + 3).replace(/^(\d\d\/\d\d)\/\d\d (\d+) h · /, '$1 $2h · '); e.append(a, sp, b, c); } else e.textContent = nm; } /* v0.89.0 : sur téléphone, lieu sur la 1re ligne, date heure FL sur la 2e */ $('zoneName').textContent = current.id && !String(I.name).startsWith(current.name) ? ' · ' + current.name : ''; if ($('lieuName')) $('lieuName').textContent = current.id ? current.name : '';
   $('ver').textContent = VERSION;
   { const PI = passInfo(I); $('linkBox').classList.toggle('hidden', !PI); /* v0.50.0 (lot 3) : passage commun ; v0.51.0 : affiché pour toutes ses équipes, la première aussi */
     $('btnAddTeam').textContent = `＋ Équipe ${tl(PI ? PI.teams.length + 1 : 2)} sur le même passage`; $('btnPassPdf').classList.toggle('hidden', !PI);
@@ -2306,17 +2338,17 @@ function fillInputs() {
     ['v_fl', 'v_ac', 'v_acKt', 'v_acH', 'v_acM', 'v_acP', 'v_acAuto', 'v_cap', 'v_capM', 'v_capP', 'v_capAuto'].forEach(id => { const el = $(id); if (el) el.disabled = !!I.link; }); }
   setVal('i_hPtu', I.hPtu); { const hs = $('i_hand'), au = sol && sol.ok ? sol.hand : null; hs.options[0].textContent = au ? `Proposé : main ${au}` : 'Proposé (ZMT et PTU à poser)'; hs.value = (I.handManual === 'droite' || I.handManual === 'gauche') ? I.handManual : ''; } setVal('i_tGreen', I.tGreen); setVal('i_tRed', I.tRed); { const LA = passLead(I) || I; setVal('i_apprNm', LA.apprNm); setVal('i_exitNm', LA.exitNm); } /* v0.51.2 : valeurs de l'avion, portées par la première équipe */
   DEF_FIELDS.forEach(([k]) => setVal('d_' + k, prm.def[k]));
-  $('zmtInfo').textContent = current.zmt ? fmtPos(current.zmt) : 'Pas encore placée.';
+  $('zmtInfo').textContent = zmtOf() ? fmtPos(zmtOf()) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
-  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_relRound', prm.relRound); setVal('p_sumProm', prm.sumProm); setVal('p_sumGlide', prm.sumGlide); setVal('p_relCapMax', prm.relCapMax); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM', 'aipKm', 'aipPjeNm', 'aipUp', 'aipActKm', 'ptuCircle'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); try { aipFill(); } catch (e) { console.error(e); } setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
+  setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_relRound', prm.relRound); setVal('p_sumProm', prm.sumProm); setVal('p_sumGlide', prm.sumGlide); setVal('p_relCapMax', prm.relCapMax); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM', 'aipKm', 'aipPjeNm', 'aipUp', 'aipActKm', 'ptuCircle', 'lieuKm'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); try { aipFill(); } catch (e) { console.error(e); } setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
   const open = !$('sheet').classList.contains('hidden');
-  if (open && lastTab === 'isv') { renderIsvList(); renderPtList(); renderIsvTab(); renderVol(); } /* v0.6.2 : onglet Vol fusionné dans ISV ; v0.6.3 : liste des ISV en tête */
+  if (open && lastTab === 'isv') { renderPtList(); renderIsvTab(); renderVol(); renderZrt(); ZF.render(); } /* v0.89.0 : fichiers du lieu et calques dans Prépa ISV */ /* v0.6.2 : onglet Vol fusionné dans ISV ; v0.6.3 : liste des ISV en tête */
   if (open && lastTab === 'brief') renderBrief();
   if (open && lastTab === 'params') renderCans();
-  if (open && lastTab === 'zones') { renderZones(); renderZrt(); ZF.render(); }
+  if (isvMenuOpen) renderIsvTree();
   syncBase(); ZF.load(); if (ZF.ui) ZF.ui.syncWarn(); /* v0.64.0 : fond Internet selon les droits de la zone, fichiers de la zone en mémoire, avertissement de validité des SUP AIP affichés */
 }
 function syncQuick() {
@@ -2362,18 +2394,18 @@ function syncShowPop() {
   pop.classList.toggle('hidden', !showOpen); b.classList.toggle('on', showOpen);
   b.classList.toggle('part', SHOW_ITEMS.some(([k, , , d]) => d && !current.show[k] && showAvail(k))); /* quelque chose d'habituellement affiché est masqué */
   syncStepBar(); /* v0.45.1 (photo d'Henri) : le bandeau jaune d'étape passait par-dessus le menu → masqué tant que le menu est ouvert */
-  if (!showOpen) { pop._was = false; return; }
+  if (!showOpen) { pop._was = false; $('bgHold').appendChild($('bgBox')); return; }
   const sc0 = pop._was ? pop.scrollTop : 0; pop._was = true; /* v0.75.0 (Henri) : le menu défile ; un appui sur un interrupteur le reconstruit sans le ramener en haut */
-  pop.textContent = '';
+  $('bgHold').appendChild($('bgBox')); pop.textContent = '';
   { const h = document.createElement('div'); h.className = 'sph'; h.innerHTML = '<b>Affichage</b><button class="spx" title="Fermer">✕</button>'; h.querySelector('button').addEventListener('click', e => { e.stopPropagation(); closeShowPop(); }); pop.appendChild(h); } /* v0.45.1 (Henri) : croix pour refermer, en plus du toucher sur la carte */
   /* v0.64.0 (Henri, 08/12) : un bouton par fichier (SUP AIP : « ZRT 250/26 ») ; au-delà de prm.zrtBtnMax couches, un seul bouton « ZRT » qui déplie la liste */
-  const zrtLabel = z => (z.sup ? `${layerKind(z).t} ${z.sup.num}` : `${layerKind(z).t} : ${z.name}`);
+  const zrtLabel = z => (z.sup ? `SUP AIP ${z.sup.num}` : z.name); /* v0.89.0 : « SUP AIP 250/26 », ou le nom du calque */
   function zrtOne(z, sub) { const on = z.show !== false, kc = layerKind(z).c, x = document.createElement('button'); x.className = (on ? 'on' : '') + (sub ? ' sub' : ''); const label = zrtLabel(z); x.title = (on ? 'Masquer : ' : 'Afficher : ') + (z.sup ? `${label} — ${z.sup.title || z.name}` : label);
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="${kc}" fill-opacity=".12" stroke="${kc}" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>`; x.querySelector('span').textContent = label;
     x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; delete z.tmpShow; persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }
   function zrtBtns() { const Z = current.zrt, max = Math.max(1, Math.round(+prm.zrtBtnMax || 4)); if (Z.length <= max) { Z.forEach(z => zrtOne(z)); return; }
-    const nOn = Z.filter(z => z.show !== false).length, x = document.createElement('button'); x.className = nOn ? 'on' : ''; x.title = 'Choisir les couches ZRT affichées';
-    x.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="#ff2020" fill-opacity=".12" stroke="#ff2020" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>'; x.querySelector('span').textContent = `ZRT et zones (${nOn}/${Z.length}) ${zrtOpen ? '▾' : '▸'}`; x.querySelector('span').style.textDecoration = 'none';
+    const nOn = Z.filter(z => z.show !== false).length, x = document.createElement('button'); x.className = nOn ? 'on' : ''; x.title = 'Choisir les SUP AIP et calques affichés';
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="#ff2020" fill-opacity=".12" stroke="#ff2020" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>'; x.querySelector('span').textContent = `SUP AIP et calques (${nOn}/${Z.length}) ${zrtOpen ? '▾' : '▸'}`; x.querySelector('span').style.textDecoration = 'none';
     x.addEventListener('click', e => { e.stopPropagation(); zrtOpen = !zrtOpen; syncShowPop(); }); pop.appendChild(x);
     if (zrtOpen) { const all = document.createElement('button'); all.className = 'sub on'; all.innerHTML = '<span></span>'; all.querySelector('span').textContent = nOn === Z.length ? 'Tout masquer' : 'Tout afficher'; all.addEventListener('click', e => { e.stopPropagation(); const v = nOn !== Z.length; Z.forEach(z => { z.show = v; delete z.tmpShow; }); persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(all); Z.forEach(z => zrtOne(z, true)); } }
   SHOW_ITEMS.filter(([k]) => showAvail(k) /* v0.66.0 : ZPN et ZDR seulement si elles sont prévues ; v0.50.0 : seulement pour une équipe liée ; v0.51.0 : déjà posée (pendant la pose les pointillés sont toujours là) */).forEach(([k, label, svg]) => { if (k === 'ZRT') { zrtBtns(); return; } const x = document.createElement('button'); x.className = current.show[k] ? 'on' : ''; x.title = (current.show[k] ? 'Masquer : ' : 'Afficher : ') + label;
@@ -2384,6 +2416,7 @@ function syncShowPop() {
       if (k === 'power' || k === 'relax' || k === 'aip') { const S = current.show, c = tmpCtx()[k]; S.man = Object.assign({}, S.man); if (c) S.man[k] = c; else delete S.man[k]; }
       if (k === 'power' && current.show.power && window.powerAuto) setTimeout(() => window.powerAuto(false), 0); /* allumées à la main : lignes de la zone téléchargées si elles manquent */
       persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
+  pop.appendChild($('bgBox')); /* v0.89.0 : fond de carte et photos géoréférencées (venus de l'onglet Zones), en bas du menu */
   const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`;
   pop.scrollTop = sc0;
 }
@@ -2441,7 +2474,7 @@ function wxWhy(reason, date) { if (reason === 'avant mars 2021') return 'Date tr
   if (m) return date > m[2] ? `Date trop loin dans le futur : la prévision en ligne va au plus jusqu'au ${fr(m[2])}. Calcul sans vent.` : `Date trop ancienne : pas de prévision archivée avant le ${fr(m[1])}. Calcul sans vent.`;
   return `Prévision refusée par Open-Meteo (${reason}). Calcul sans vent.`; }
 function wxStatus(rec, when) {
-  if (!rec && !ZF.netOk('wx')) return '⚠️ Aucune donnée météo pour ce jour : charge un fichier météo ou autorise Internet (☰ Zones › Fichiers de la zone). Calcul sans vent.';
+  if (!rec && !ZF.netOk('wx')) return '⚠️ Aucune donnée météo pour ce jour : charge un fichier météo ou autorise Internet (Prépa ISV › Fichiers du lieu). Calcul sans vent.';
   if (rec && rec.src === 'grib') { const hs = rec.exact.map(w => `${+w.slice(11, 13)}h`).join(', '), all = ZF.wxHours(), mx = ZF.wxInterp(rec, when); /* v0.64.0 : fichier météo ; v0.64.1 : interpolation entre deux heures */
     return `${esc(rec.model)} · run du ${fmtRun(rec.run)}${rec.net ? ' · complété par Internet' : ''} · ` + (rec.time.length ? `heures du fichier ce jour : ${hs || 'aucune'}${mx ? ` · <b>vents interpolés entre ${+mx[0].slice(11, 13)}h et ${+mx[1].slice(11, 13)}h</b>` : rec.time.includes(when) ? '' : ' <b class="warn">(pas de vent à cette heure : calcul sans vent)</b>'}` : `<b class="warn">le fichier ne couvre pas ce jour (il va du ${all.length ? fmtWhen(all[0]) : '?'} au ${all.length ? fmtWhen(all[all.length - 1]) : '?'}) : calcul sans vent</b>`); }
   /* v0.80.2 (Henri) : le message disait « Pas de réseau » alors que le réseau marchait et que c'était la DATE qui était refusée */
@@ -2513,7 +2546,7 @@ function renderWinds() {
   if (windPt && (pickLocal(date) || !ZF.netOk('wx'))) { /* v0.64.0 : point choisi → vents lus dans le fichier météo de la zone (Internet seulement si la météo de la zone vient d'Internet) */
     const zr = pickLocal(date), Fx = zr ? ZF.wxField(zr, tWhen, windPt) : null, de = ZF.elevSync(windPt), e0 = Fx ? (de != null ? de : Calc.modelElev(Fx, windPt.lat, windPt.lng)) : 0;
     $('t_date').value = date; $('t_hour').value = tWhen.slice(11, 13);
-    $('t_info').innerHTML = (zr ? wxStatus(zr, tWhen) : ZF.hasWx() ? '⚠️ Ce point est hors de la zone couverte par le fichier météo (ou le fichier ne couvre pas ce jour).' : '⚠️ Aucune donnée météo : charge un fichier météo ou autorise Internet (☰ Zones › Fichiers de la zone).') + ` · <b>au point choisi</b> (${fmtPos(windPt)})` + (Fx ? ` · hauteurs au-dessus du sol (${fmtInt(e0)} m)` : '');
+    $('t_info').innerHTML = (zr ? wxStatus(zr, tWhen) : ZF.hasWx() ? '⚠️ Ce point est hors de la zone couverte par le fichier météo (ou le fichier ne couvre pas ce jour).' : '⚠️ Aucune donnée météo : charge un fichier météo ou autorise Internet (Prépa ISV › Fichiers du lieu).') + ` · <b>au point choisi</b> (${fmtPos(windPt)})` + (Fx ? ` · hauteurs au-dessus du sol (${fmtInt(e0)} m)` : '');
     const tb = $('windsTable').querySelector('tbody'); tb.innerHTML = '';
     if (!Fx) { tb.innerHTML = '<tr><td colspan="6" class="mut">Pas de donnée.</td></tr>'; return; }
     windRows(Fx, windPt, e0).forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${hdgN(r.dir)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; tb.append(tr); });
@@ -2573,13 +2606,15 @@ function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepB
 function startPlacing(what) { placing = placing === what ? null : what; stopMeasure(); if (placing) closeSheet(); placeBanner(); fillInputs(); }
 $('btnPlaceZ').addEventListener('click', () => startPlacing('Z'));
 $('btnPlaceP').addEventListener('click', () => startPlacing('P'));
-function setZmt(p) { const I = isv(); current.show.ptu = true; current.zmt = { lat: p.lat, lng: p.lng }; persist(); refreshZmtElev(); fillInputs(); draw(); if (!I.ptu) { placing = 'P'; placeBanner(); toast('ZMT placée. Maintenant le point d\'entrée PTU.'); } }
+async function setZmt(p) { const I = isv(); current.show.ptu = true; { const H = zmtHost(I); H.o[H.p] = { lat: p.lat, lng: p.lng }; H.o[H.e] = null; H.o[H.k] = null; } persist(); refreshZmtElev(); fillInputs(); draw();
+  if (await lieuCheck(I, p)) return; if (isv() !== I) return;
+  if (!I.ptu) { placing = 'P'; placeBanner(); toast('ZMT placée. Maintenant le point d\'entrée PTU.'); } }
 function setPtu(p) { const I = isv(); current.show.ptu = true; I.ptu = { lat: p.lat, lng: p.lng }; I.manual = null; I.ptuElev = null; persist(); fillInputs(); draw(); refreshPtuElev(); ensureWx(false).then(() => { compute(); if (sol && sol.ok) fitFigure(); }); }
 async function askCoords(what) {
   const t = await ask(`Coordonnées ${what} : degrés et minutes décimales (N 44°18,468' E 001°04,865'), MGRS (31T CK 46949 07851) ou degrés décimaux (44.3078 1.0811).`, '');
   if (!t) return null; const c = parseCoords(t); if (!c) { toast('Coordonnées non comprises'); return null; } return c;
 }
-$('btnCoordZ').addEventListener('click', async () => { if (!(await askZoneName())) return; const c = await askCoords('de la zone de posé'); if (!c) return; map.setView(LL(c), Math.max(map.getZoom(), 13)); setZmt(c); });
+$('btnCoordZ').addEventListener('click', async () => { const c = await askCoords('de la zone de posé'); if (!c) return; map.setView(LL(c), Math.max(map.getZoom(), 13)); setZmt(c); });
 $('btnCoordP').addEventListener('click', async () => { if (!(await askZoneName())) return; const c = await askCoords('du point d\'entrée PTU'); if (!c) return; map.setView(LL(c), Math.max(map.getZoom(), 13)); setPtu(c); });
 // Points : zone de posé alternative (rouge, cible) ou point libre (losange blanc)
 const PT_COLORS = ['#ffffff', '#ffd400', '#1ec83c', '#00e5ff', '#2f80ff', '#ff3fb4', '#ff8c00', '#000000'];
@@ -2869,11 +2904,12 @@ map.on('click', e => {
   if (ZF.verifying) return; /* v0.64.0 : vérification d'un SUP AIP en cours (zfiles-ui.js) */
   if (Date.now() < suppressClickUntil) return; // fin d'un déplacement de point : pas un appui
   if (showOpen) { closeShowPop(); return; } /* v0.45.0 : toucher la carte referme le menu Affichage */
+  if (isvMenuOpen) { closeIsvMenu(); return; } /* v0.89.0 */
   if ((typeof Photo !== 'undefined') && Photo.onMapClick(e)) return; // calage d'une image en cours
   if ((typeof WindPick !== 'undefined') && WindPick.onMapClick(e)) return; // point choisi pour le tableau des vents
   if (!placing && meas.active) { measureClick({ lat: e.latlng.lat, lng: e.latlng.lng }); return; }
   if (!placing) { if (tempPt) setTempPt(null); return; } /* v0.19.0 : un appui sur la carte efface le point temporaire de la coupe */
-  if (!current.id) { if (!namingZone) { namingZone = true; askZoneName().then(ok => { namingZone = false; if (ok) map.fire('click', e); }); } return; } // nom d'abord, puis le point
+  if (!current.id && placing !== 'Z') { if (!namingZone) { namingZone = true; askZoneName().then(ok => { namingZone = false; if (ok) map.fire('click', e); }); } return; } // nom d'abord, puis le point
   const what = placing;
   /* v0.19.0 : un point posé tout près du point temporaire de la coupe ou d'un point de mesure se cale dessus (comme prepo-PA) */
   const sn = snapPlace({ lat: e.latlng.lat, lng: e.latlng.lng }), p = sn.p;
@@ -2950,19 +2986,20 @@ function setSheetSize(sz) { sheetSize = sz; $('sheet').classList.toggle('mini', 
   g.addEventListener('mousedown', e => start(e.clientY));
   window.addEventListener('mouseup', e => end(e.clientY));
 })();
-const TABS = ['params', 'zones', 'isv', 'brief']; /* v0.13.0 : onglet Alti fondu dans Prépa ISV */
+const TABS = ['params', 'isv', 'brief']; /* v0.89.0 : plus d'onglet Zones */ /* v0.13.0 : onglet Alti fondu dans Prépa ISV */
 let lastTab = 'isv';
 function openSheet(tab) {
   closeShowPop(); lastTab = tab;
   $('sheet').classList.remove('hidden'); setSheetSize(sheetSize);
   document.querySelectorAll('.tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   TABS.forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
-  fillInputs();
+  closeIsvMenu(); syncTabBar(); fillInputs();
 }
-function closeSheet() { $('sheet').classList.add('hidden'); applyFrom = null; }
+function closeSheet() { $('sheet').classList.add('hidden'); applyFrom = null; syncTabBar(); }
+function syncTabBar() { const open = !$('sheet').classList.contains('hidden'); document.querySelectorAll('#tabBar [data-t]').forEach(b => b.classList.toggle('on', open && b.dataset.t === lastTab)); }
 function toggleTab(t) { if (!$('sheet').classList.contains('hidden') && lastTab === t) closeSheet(); else openSheet(t); }
 $('btnParams').addEventListener('click', () => toggleTab('params'));
-$('btnZones').addEventListener('click', () => toggleTab('zones'));
+$('btnZones').addEventListener('click', () => toggleIsvMenu());
 $('btnClose').addEventListener('click', closeSheet);
 $('i_teamName').addEventListener('change', e => { const I = isv(), v = String(e.target.value || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim(); if (v) I.teamName = v; else delete I.teamName; persist(); fillInputs(); redraw(); }); /* v0.51.4 (Henri) : nom d'équipe facultatif */
 $('briefTeam').addEventListener('change', e => { const id = e.target.value; if (!id || id === current.cur) return; openIsv(id); openSheet('brief'); });
@@ -3186,8 +3223,8 @@ function renderBrief() {
   { const PT = passInfo() ? passTimes() : null; if (PT) { const me = PT.find(p => p.I === I); /* v0.50.0 : passage commun */
     row('Passage commun', `équipe ${tl(me.n)} sur ${PT.length}${I.link ? ` · vert ${Math.round(+I.link.delay || 0)} s après le rouge de l'équipe ${tl(me.n - 1)}` : ''}`, true); } } /* v0.51.2 (Henri) : « même avion, même FL, même cap » retiré (toujours vrai, inutile) */
   { const ze = zmtElev(), e0 = elev0(); /* v0.14.0 : coordonnées et sol de la ZMT avec le nom de la zone (plus de paragraphe Arrivée) */
-    row('Zone', `${esc(current.id ? current.name : 'Nouvelle zone')}${zmtOf() ? ` (${isv().ozmt ? 'ZMT propre à cette équipe : ' : ''}${fmtPos(zmtOf())} · ${fmtInt(e0)} m${ze == null ? ' provisoire' : ''})` : ''}`);
-    if (zmtOf() && ze == null && !ZF.netOk('alt') && ZF.elevSync(zmtOf()) == null) row('', `<b class="warn">⚠️ Altitude du sol de la ZMT inconnue : aucune carte des altitudes ne la couvre (☰ Zones › Fichiers de la zone). Hauteurs comptées à partir de ${fmtInt(e0)} m${wxRec ? ' (relief du modèle météo)' : ''}.</b>`); } /* v0.64.0 */
+    row('Lieu', `${esc(current.id ? current.name : 'Lieu pas encore enregistré')}${zmtOf() ? ` (${isv().ozmt ? 'ZMT propre à cette équipe : ' : ''}${fmtPos(zmtOf())} · ${fmtInt(e0)} m${ze == null ? ' provisoire' : ''})` : ''}`);
+    if (zmtOf() && ze == null && !ZF.netOk('alt') && ZF.elevSync(zmtOf()) == null) row('', `<b class="warn">⚠️ Altitude du sol de la ZMT inconnue : aucune carte des altitudes ne la couvre (Prépa ISV › Fichiers du lieu). Hauteurs comptées à partir de ${fmtInt(e0)} m${wxRec ? ' (relief du modèle météo)' : ''}.</b>`); } /* v0.64.0 */
   /* v0.66.7 (Henri) : ligne « ISV » retirée (le nom est le titre du PDF et reprend le plus souvent la date et l'heure) */
   row('Date et heure', fmtWhenY(current.when));
   row('Météo', wxRec && F ? esc(wxLabel(wxRec)) : wxRec ? `${esc(wxName(wxRec))} : <b class="warn">pas de vent à cette heure, calcul sans vent</b>` : '<b class="warn">aucune prévision : calcul sans vent</b>');
@@ -3837,56 +3874,43 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_relRound', 'relRound', 1, 100); onPrm('p_sumProm', 'sumProm', 0, 3000); onPrm('p_sumGlide', 'sumGlide', 0, 100); onPrm('p_relCapMax', 'relCapMax', 10, 180); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000], ['aipKm', 5, 500], ['aipPjeNm', 0.1, 10], ['aipUp', 0, 3000], ['aipActKm', 0, 50], ['ptuCircle', 50, 5000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_relRound', 'relRound', 1, 100); onPrm('p_sumProm', 'sumProm', 0, 3000); onPrm('p_sumGlide', 'sumGlide', 0, 100); onPrm('p_relCapMax', 'relCapMax', 10, 180); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000], ['aipKm', 5, 500], ['aipPjeNm', 0.1, 10], ['aipUp', 0, 3000], ['aipActKm', 0, 50], ['ptuCircle', 50, 5000], ['lieuKm', 1, 1000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
-function renderZones() {
-  const ul = $('zoneList'); ul.innerHTML = '';
-  if (!zones.length) ul.innerHTML = '<li class="mut">Aucune zone enregistrée.</li>';
-  zones.forEach(z => {
-    const li = document.createElement('li');
-    li.className = z.id === current.id ? 'cur' : ''; li.dataset.id = z.id;
-    li.innerHTML = `<span class="zhandle" title="Glisser pour réordonner">≡</span><span class="zn">${esc(z.name)} <small class="mut">${z.isvs.length} ISV</small></span>`;
-    li.querySelector('.zn').onclick = () => loadZone(z.id);
-    const ren = document.createElement('button'); ren.textContent = '✎'; ren.onclick = async () => {
-      const n = await ask('Nouveau nom :', z.name); if (!n) return;
-      z.name = n; if (current.id === z.id) current.name = n; store.set('isv.zones', zones); persist(); fillInputs();
-    };
-    const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => {
-      if (!(await ask(`Supprimer « ${z.name} » et ses ${z.isvs.length} ISV ?`))) return;
-      zones = zones.filter(x => x.id !== z.id); store.set('isv.zones', zones); Fonds.dropZone(z); ZF.dropZone(z); /* v0.68.0 : photos géoréférencées de la zone */ /* v0.64.0 : fichiers de la zone supprimés avec elle */
-      if (current.id === z.id) { current = newZone(map.getCenter()); current.zoom = map.getZoom(); resetMarkers(); placing = null; suspended = null; persist(); redraw(); }
-      fillInputs();
-    };
-    /* v0.32.0 (Henri, comme les autres applis) : hors-ligne par zone */
-    const off = document.createElement('span'); off.className = 'zoff';
-    if (dlProgress[z.id]) off.innerHTML = `<small>⬇︎ ${dlProgress[z.id]}</small>`;
-    else if (z.offline) { off.innerHTML = `<small>hors-ligne ${esc(z.offline)}</small>`; const rm = document.createElement('button'); rm.className = 'zoffdel'; rm.textContent = '🗑'; rm.title = 'Supprimer le hors-ligne'; rm.onclick = e => { e.stopPropagation(); removeOffline(z.id); }; off.append(rm); }
-    else if (!window.ISV_STANDALONE && z.net && (z.net.bg || z.net.alt)) { const dl = document.createElement('button'); dl.className = 'zoffdel'; dl.textContent = '⬇︎ hors-ligne'; dl.title = 'Tout télécharger pour le hors-ligne'; dl.onclick = e => { e.stopPropagation(); downloadOffline(z.id); }; off.append(dl); }
-    li.querySelector('.zn').append(off);
-    li.append(ren, del); ul.append(li);
-    dragReorder(li, li.querySelector('.zhandle'), order => { zones.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); store.set('isv.zones', zones); });
+/* v0.89.0 (Henri, 22/12/2026) : « Mes ISV » — une seule liste, regroupée par lieu (titre), sans niveau à ouvrir. Sous chaque lieu : date, heure,
+   puis FL du plus haut au plus bas (la H1 et la H2 d'un même créneau côte à côte) ; les équipes d'un passage suivent leur première équipe.
+   Lieux : celui qui a l'ISV la plus récente en premier. Toucher une ISV l'ouvre (son lieu est chargé si besoin) ; toucher un lieu : ses actions. */
+var isvMenuOpen = false;
+function toggleIsvMenu(v) { isvMenuOpen = v === undefined ? !isvMenuOpen : !!v; if (isvMenuOpen) { closeSheet(); closeShowPop(); } $('isvMenu').classList.toggle('hidden', !isvMenuOpen); $('btnZones').classList.toggle('on', isvMenuOpen); if (isvMenuOpen) renderIsvTree(); }
+function closeIsvMenu() { if (isvMenuOpen) toggleIsvMenu(false); }
+$('isvMenuX').addEventListener('click', () => closeIsvMenu());
+const isvKey = I => `${I.when || ''}|${String(Math.round(+I.fl || 0)).padStart(4, '0')}`; /* tri décroissant : date la plus récente, puis FL le plus haut (H1 puis H2) */
+function lieuOrder(z) { const I = z.isvs.filter(x => !x.link); return I.sort((a, b) => (isvKey(a) < isvKey(b) ? 1 : isvKey(a) > isvKey(b) ? -1 : 0)); }
+function lieuList() { const Z = zones.map(z => (z.id === current.id ? current : z)); if (!current.id) Z.unshift(current); return Z.map(z => ({ z, L: lieuOrder(z) })).sort((a, b) => { const ka = a.L[0] ? a.L[0].when || '' : '', kb = b.L[0] ? b.L[0].when || '' : ''; return a.z === current && !current.id ? -1 : b.z === current && !current.id ? 1 : ka < kb ? 1 : ka > kb ? -1 : 0; }); }
+function renderIsvTree() {
+  const box = $('isvTree'); box.innerHTML = '';
+  lieuList().forEach(({ z, L }) => {
+    const h = document.createElement('div'); h.className = 'lieuH' + (z === current ? ' cur' : '');
+    h.innerHTML = `<span class="ln"></span><small class="mut"></small>`; h.querySelector('.ln').textContent = z.id ? z.name : 'Lieu pas encore enregistré';
+    h.querySelector('small').textContent = `${z.isvs.length} ISV${z.offline ? ' · hors-ligne ' + z.offline : ''}${dlProgress[z.id] ? ' · ⬇︎ ' + dlProgress[z.id] : ''}`;
+    if (z.id) h.onclick = () => lieuActions(z.id); box.append(h);
+    const ul = document.createElement('ul'); ul.className = 'isvL'; box.append(ul);
+    L.forEach(lead => { const T = z === current ? passTeams(lead) : [lead].concat(z.isvs.filter(x => x.link && x.link.to === lead.id)); T.forEach(I => isvRow(ul, z, I)); });
   });
 }
-function renderIsvList() {
-  const ul = $('isvList'); ul.innerHTML = '';
-  /* v0.9.0 : « ISV de la zone <nom> » ; avec plusieurs zones enregistrées, le nom est une liste déroulante qui bascule de zone (onglet ISV gardé ouvert) */
-  const zs = $('isvZone'), saved = current.id && zones.some(z => z.id === current.id);
-  if (saved && zones.length > 1) {
-    zs.innerHTML = '<select id="isvZoneSel"></select>'; const sel = zs.firstChild;
-    zones.forEach(z => { const o = document.createElement('option'); o.value = z.id; o.textContent = z.name; o.selected = z.id === current.id; sel.append(o); });
-    sel.onchange = () => { if (sel.value !== current.id) loadZone(sel.value, true); };
-  } else zs.innerHTML = `<b>${esc(current.name || 'Nouvelle zone')}</b>`;
-  current.isvs.forEach(I => {
-    const li = document.createElement('li'); li.className = I.id === current.cur ? 'cur' : '';
-    const PI = passInfo(I), pend = !!(I.link && !teamPlaced(I)); if (I.link) li.classList.add('lk'); li.dataset.id = I.id;
-    /* v0.51.0 (Henri) : une équipe pas encore posée dit « ZMT à poser » (ou « PTU à poser »), avec le bouton qui amène sur la carte ;
-       la poignée ≡ change l'ordre des équipes du passage */
-    li.innerHTML = `${PI ? '<span class="zhandle" title="Glisser pour changer l\'ordre des équipes du passage">≡</span>' : ''}<span class="zn">${I.link ? '↳ ' : ''}${esc(I.name)} <small class="mut">${PI ? `équipe ${PI.idx + 1}/${PI.teams.length}${I.teamName ? ' ' + esc(I.teamName) : ''}${I.link ? ` · +${Math.round(+I.link.delay || 0)} s` : ''} · ` : ''}${I.team.length} para${I.team.length > 1 ? 's' : ''} · FL${I.fl}</small>${pend ? ` <b class="warn">${I.zst === 'ptu' ? 'PTU à poser' : 'ZMT à poser'}</b>` : ''}</span>`;
-    li.querySelector('.zn').onclick = () => openIsv(I.id);
-    if (PI) dragReorder(li, li.querySelector('.zhandle'), ids => { const mine = new Set(passTeams(I).map(x => x.id)); passReorder(ids.filter(id => mine.has(id))); });
-    if (pend) { const go = document.createElement('button'); go.className = 'primary tplace'; go.textContent = I.zst === 'ptu' ? 'Poser le PTU' : 'Poser la ZMT'; go.onclick = () => { if (current.cur !== I.id) { current.cur = I.id; resetMarkers(); persist(); } startTeamPlace(); }; li.append(go); }
+function renderZones() { if (isvMenuOpen) renderIsvTree(); } /* v0.89.0 : anciens appels (hors-ligne…) */
+function renderIsvList() { renderZones(); }
+function isvRow(ul, z, I) {
+  const li = document.createElement('li'), here = z === current, PI = here ? passInfo(I) : null, pend = here && !!(I.link && !teamPlaced(I));
+  li.className = (here && I.id === current.cur ? 'cur' : '') + (I.link ? ' lk' : ''); li.dataset.id = I.id;
+  li.innerHTML = `${PI ? '<span class="zhandle" title="Glisser pour changer l\'ordre des équipes du passage">≡</span>' : ''}<span class="zn"></span>`;
+  const zn = li.querySelector('.zn'); zn.textContent = `${I.link ? '↳ ' : ''}${I.name} `; const sm = document.createElement('small'); sm.className = 'mut';
+  sm.textContent = `${PI ? `équipe ${PI.idx + 1}/${PI.teams.length}${I.teamName ? ' ' + I.teamName : ''}${I.link ? ` · +${Math.round(+I.link.delay || 0)} s` : ''} · ` : ''}${(I.team || []).length} para${(I.team || []).length > 1 ? 's' : ''}`; zn.append(sm);
+  zn.onclick = () => { if (here) { closeIsvMenu(); openIsv(I.id); } else { closeIsvMenu(); loadZone(z.id); openIsv(I.id); } };
+  ul.append(li); if (!here) return;
+  if (PI) dragReorder(li, li.querySelector('.zhandle'), ids => { const mine = new Set(passTeams(I).map(x => x.id)); passReorder(ids.filter(id => mine.has(id))); });
+  if (pend) { const go = document.createElement('button'); go.className = 'primary tplace'; go.textContent = I.zst === 'ptu' ? 'Poser le PTU' : 'Poser la ZMT'; go.onclick = () => { closeIsvMenu(); if (current.cur !== I.id) { current.cur = I.id; resetMarkers(); persist(); } startTeamPlace(); }; li.append(go); }
     const ren = document.createElement('button'); ren.textContent = '✎'; ren.onclick = async () => {
       /* v0.14.0 : un nom saisi arrête le nommage automatique ; bouton pour revenir au nom par défaut (date et heure) */
       const dd = $('dlgDel'); dd.classList.remove('danger');
@@ -3894,29 +3918,94 @@ function renderIsvList() {
       dd.classList.add('danger');
       if (n === 'DELETE') { I.nameAuto = true; I.name = isvAutoName(I); }
       else if (n) { I.nameAuto = n === isvAutoName(I); I.name = n; } else return;
-      persist(); fillInputs(); };
+      persist(); fillInputs(); renderIsvTree(); };
     const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => {
-      if (current.isvs.length < 2) return toast('Une zone garde au moins une ISV');
+      if (current.isvs.length < 2) return toast('Un lieu garde au moins une ISV : supprime plutôt le lieu (touche son nom)');
       if (!(await ask(`Supprimer l'ISV « ${I.name} » ?`))) return;
       /* v0.51.0 : les équipes qui avaient repris sa ZMT la gardent (la première d'entre elles la tient désormais) ; si c'était la
          première équipe d'un passage, la suivante déjà posée prend sa place (sinon les autres redeviennent des ISV indépendantes) */
-      const sh = current.isvs.filter(x => x !== I && x.zsrc === I.id), zI = zmtOf(I); if (sh.length) { const N0 = sh[0]; delete N0.zsrc; if (zI && (I.ozmt || N0.link)) { N0.ozmt = { lat: zI.lat, lng: zI.lng }; N0.ozmtElev = I.ozmt ? I.ozmtElev : current.zmtElev; N0.ozmtElevKey = I.ozmt ? I.ozmtElevKey : current.zmtElevKey; } sh.slice(1).forEach(x => { x.zsrc = N0.id; }); }
+      const sh = current.isvs.filter(x => x !== I && x.zsrc === I.id), zI = zmtOf(I); if (sh.length) { const N0 = sh[0]; delete N0.zsrc; if (zI && (I.ozmt || N0.link)) { N0.ozmt = { lat: zI.lat, lng: zI.lng }; N0.ozmtElev = I.ozmtElev; N0.ozmtElevKey = I.ozmtElevKey; } sh.slice(1).forEach(x => { x.zsrc = N0.id; }); }
       if (!I.link) { const T = passTeams(I).filter(x => x !== I), N = T.find(teamPlaced); if (N) { const P0 = passSols(I), mine = P0.find(p => p.I === N), g = mine && mine.sol.vec ? mine.sol.vec.green : null, h = P0[0].sol.acHeading, fo = passForced(I); passSetLead(N, I); N.vecHeading = h; if (!fo) N.pauto = h; current.isvs = current.isvs.filter(x => x.id !== I.id); passRename(N, ((/^(.*?) · É\d+$/.exec(I.name) || [])[1]) || I.name); passMem = {}; solKey = null; if (g) { const D = passD(passSols(N)); if (D) passPut(N, g, h, D); } }
         else { current.isvs = current.isvs.filter(x => x.id !== I.id && !(x.link && x.link.to === I.id && !teamPlaced(x))); current.isvs.forEach(x => { if (x.link && x.link.to === I.id) delete x.link; }); } }
       else { const L0 = passLead(I); current.isvs = current.isvs.filter(x => x.id !== I.id); if (L0) passRename(L0); }
       if (!current.isvs.length) current.isvs.push(newIsv()); passMem = {}; if (current.cur === I.id || !current.isvs.some(x => x.id === current.cur)) current.cur = current.isvs[0].id; resetMarkers(); changed(true);
     };
-    li.append(ren, del); ul.append(li);
-  });
+    li.append(ren, del);
+}
+/* actions d'un lieu (toucher son nom dans « Mes ISV ») */
+async function lieuActions(id) {
+  const z = zones.find(x => x.id === id); if (!z) return;
+  const offl = !window.ISV_STANDALONE && !dlProgress[z.id] && (z.offline ? [['offdel', '🗑 Supprimer le hors-ligne']] : z.net && (z.net.bg || z.net.alt) ? [['off', '⬇︎ Tout télécharger pour le hors-ligne']] : []);
+  const k = await choose(`Lieu « ${z.name} » (${z.isvs.length} ISV)`, [['ren', '✎ Renommer'], ...offl, ['exp', '⬆︎ Exporter le lieu'], ['del', '🗑 Supprimer le lieu'], ['open', 'Ouvrir']]);
+  if (!k) return;
+  if (k === 'open') { closeIsvMenu(); loadZone(z.id); return; }
+  if (k === 'ren') { const n = await ask('Nom du lieu :', z.name); if (!n || !String(n).trim()) return; z.name = String(n).trim(); if (current.id === z.id) current.name = z.name; store.set('isv.zones', zones); persist(); fillInputs(); renderIsvTree(); return; }
+  if (k === 'off') { downloadOffline(z.id); renderIsvTree(); return; }
+  if (k === 'offdel') { removeOffline(z.id); renderIsvTree(); return; }
+  if (k === 'exp') { exportKind('zone', z.id); return; }
+  if (k === 'del') { if (!(await ask(`Supprimer le lieu « ${z.name} », ses ${z.isvs.length} ISV et ses fichiers ?`))) return;
+    zones = zones.filter(x => x.id !== z.id); store.set('isv.zones', zones); Fonds.dropZone(z); ZF.dropZone(z);
+    if (current.id === z.id) { const nx = zones[0]; if (nx) loadZone(nx.id); else { current = newZone(map.getCenter()); current.zoom = map.getZoom(); resetMarkers(); placing = null; suspended = null; persist(); redraw(); } }
+    fillInputs(); renderIsvTree(); }
+}
+/* ===== v0.89.0 : lieux. La ZMT appartient à l'ISV ; le lieu (une « zone » dans les données) regroupe les fichiers communs. Le lieu d'une ISV se
+   choisit par une question quand sa ZMT est posée hors de son lieu : lieux proposés = ceux qui ont une ZMT à moins de prm.lieuKm (50 km). ===== */
+function lieuDist(z, p, exceptId) { let d = Infinity; (z.isvs || []).forEach(x => { if (x.id === exceptId || !x.ozmt) return; d = Math.min(d, Calc.dist(x.ozmt, p)); }); return d; }
+const kmTxt = d => (d < 10000 ? fmt1(d / 1000) : String(Math.round(d / 1000))) + ' km';
+/* nom proposé pour un nouveau lieu : le terrain de parachutage ou l'aérodrome le plus proche (fichier AIP, 30 km au plus) */
+async function lieuDefaultName(p) {
+  try { const f = aipFile(), d = f ? await aipLoad(f) : null; if (d && p) { let best = null, bd = 30000;
+      d.zones.forEach(z => { if ((z.t !== 'Pje' && z.t !== 'Aer') || !z.g || z.g.length < 2) return; const q = { lat: z.g[0], lng: z.g[1] }, dd = Calc.dist(q, p); if (dd < bd) { bd = dd; best = z; } });
+      if (best) { let n = String(best.nm || best.id).replace(/\(.*?\)/g, ' ').replace(/\b(AERODROME|AÉRODROME|AD|ALTISURFACE|ULM|HELISTATION|HÉLISTATION)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+        n = n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); if (n) return n; } } } catch (e) {}
+  return `Lieu ${zones.length + 1}`; }
+async function lieuNameAsk(p) { const n = await ask('Nom du lieu ? (fichiers, calques et ISV voisines y sont regroupés)', await lieuDefaultName(p)); return n && String(n).trim() ? String(n).trim() : null; }
+/* après la pose ou le déplacement de la ZMT de I : true si l'ISV a changé de lieu (le lieu chargé n'est plus le même) */
+async function lieuCheck(I, p) {
+  if (!I || !p || I.link || passInfo(I)) return false; /* une équipe de passage reste dans son lieu */
+  const R = Math.max(1, +prm.lieuKm || 50) * 1000;
+  const near = zones.filter(z => z.id !== current.id).map(z => ({ z, d: lieuDist(z, p) })).filter(o => o.d <= R).sort((a, b) => a.d - b.d).slice(0, 3);
+  const btn = near.map((o, i) => ['z' + i, `Ranger dans ${o.z.name} (${kmTxt(o.d)})`]);
+  if (!current.id) { /* tout premier lieu : pas encore enregistré */
+    let k = near.length ? await choose('Cette ZMT est près de lieux déjà enregistrés : où ranger l\'ISV ?', btn.concat([['new', 'Nouveau lieu']])) : 'new';
+    if (k && k !== 'new') { moveIsv(I, near[+k.slice(1)].z.id, p); return true; }
+    await askZoneName(undefined, p); return false; }
+  const others = current.isvs.some(x => x.id !== I.id && x.ozmt), dCur = lieuDist(current, p, I.id), fresh = !!I.askLieu; delete I.askLieu;
+  if (!fresh && (!others || dCur <= R)) return false; /* ZMT déplacée sans quitter son lieu */
+  const cur = [['stay', fresh ? `Ranger dans ${current.name}${isFinite(dCur) ? ` (${kmTxt(dCur)})` : ''}` : `Rester dans ${current.name}`]];
+  if (fresh && !(dCur <= R) && others) cur.length = 0; /* nouvelle ISV loin de son lieu d'origine : il n'est pas proposé */
+  if (fresh && !cur.length && !near.length) { const n = await lieuNameAsk(p); if (n) { moveIsv(I, { name: n }, p); return true; } return false; }
+  const k = await choose(fresh ? 'Où ranger cette ISV ?' : `La ZMT est à plus de ${Math.round(R / 1000)} km des autres ZMT de « ${current.name} ». Changer de lieu ?`, cur.concat(btn, [['new', 'Nouveau lieu']]));
+  if (!k || k === 'stay') { persist(); return false; }
+  if (k === 'new') { const n = await lieuNameAsk(p); if (!n) return false; moveIsv(I, { name: n }, p); return true; }
+  moveIsv(I, near[+k.slice(1)].z.id, p); return true;
+}
+/* range l'ISV I (pas une équipe de passage) dans un autre lieu : id d'un lieu existant, ou { name } pour un nouveau lieu centré sur p */
+function moveIsv(I, target, p) {
+  const X = clone(I); persist();
+  if (current.id) { current.isvs = current.isvs.filter(x => x.id !== I.id);
+    if (!current.isvs.length && !(current.files || []).length && !(current.zrt || []).length) zones = zones.filter(z => z.id !== current.id); /* lieu resté vide, sans fichier : supprimé */
+    else { if (!current.isvs.length) current.isvs.push(newIsv()); current.cur = current.isvs[0].id; const i = zones.findIndex(z => z.id === current.id); if (i >= 0) zones[i] = clone(current); } }
+  let T; if (typeof target === 'string') { T = zones.find(z => z.id === target); T.isvs.push(X); }
+  else { T = newZone(p); T.name = target.name; T.id = 'z' + Date.now(); T.updated = Date.now(); T.zoom = Math.max(map.getZoom(), 11); T.isvs = [X]; zones.push(T); }
+  T.cur = X.id; T.when = X.when; T.center = { lat: p.lat, lng: p.lng }; T.zoom = Math.max(T.zoom || 11, map.getZoom());
+  store.set('isv.zones', zones); loadZone(T.id); map.setView(LL(p), Math.max(map.getZoom(), 11));
+  toast(typeof target === 'string' ? `ISV rangée dans « ${T.name} »` : `Nouveau lieu « ${T.name} »`);
+  if (!isv().ptu) { placing = 'P'; placeBanner(); }
 }
 function openIsv(id) { const same = passTeams(isv()).some(x => x.id === id); /* v0.51.2 (Henri) : changer d'équipe dans un passage ne change pas le zoom */ current.cur = id; current.when = isv().when || current.when; resetMarkers(); placing = null; suspended = null; closeSheet(); persist(); fillInputs(); draw(); if (!same && sol && (sol.ok || sol.pend)) fitFigure(); ensureWx(false); refreshPtuElev(); toast(`ISV « ${isv().name} »`); }
+/* v0.89.0 (Henri) : « Même ZMT que … ? » — même ZMT : recopiée, même lieu ; autre ZMT : « où ? » puis pose ; le lieu se choisit après la pose */
 $('btnNewIsv').addEventListener('click', async () => {
-  if (!(await askZoneName())) return;
-  const I = newIsv(); I.when = current.when; I.nameAuto = true; I.name = isvAutoName(I); current.isvs.push(I); openIsv(I.id); startPlacing(current.zmt ? 'P' : 'Z');
+  closeIsvMenu(); const S = isv(), z = zmtOf(S);
+  let same = false; if (z && current.id) { const k = await choose(`Même ZMT que « ${S.name} » ?`, [['other', 'Autre ZMT'], ['same', 'Même ZMT']]); if (!k) return; same = k === 'same'; }
+  const I = newIsv(); I.when = current.when; I.nameAuto = true;
+  if (same) { const H = zmtHost(S); I.ozmt = { lat: z.lat, lng: z.lng }; I.ozmtElev = H.o[H.e]; I.ozmtElevKey = H.o[H.k]; } else if (current.id) I.askLieu = true;
+  I.name = isvAutoName(I); current.isvs.push(I); openIsv(I.id);
+  if (same) startPlacing('P'); else { $('searchResults').innerHTML = ''; $('nzDlg').classList.remove('hidden'); }
 });
 /* v0.50.0 (lot 3) : ajouter une équipe sur le même passage que l'ISV ouverte */
 $('btnAddTeam').addEventListener('click', async () => {
-  if (!(await askZoneName())) return; const L = passLead(isv()); if (!L) return;
+  closeIsvMenu(); if (!(await askZoneName())) return; const L = passLead(isv()); if (!L) return;
   if (!L.ptu) return toast('Place d\'abord le PTU de la première équipe');
   /* v0.51.0 (Henri) : l'équipe est créée SANS ZMT ni PTU (« ZMT à poser »). Rien n'est calculé pour elle tant qu'ils ne sont pas posés. */
   const T = passTeams(L), X = newIsv(); X.when = L.when; X.fl = L.fl; X.acMs = L.acMs; X.hPtu = L.hPtu; X.ptu = null; X.zst = 'todo';
@@ -3931,11 +4020,11 @@ $('btnPassShift').addEventListener('click', async () => { const L = passLead(isv
 $('btnOpen4').addEventListener('click', () => { const I = isv(); I.keepH = true; passMem = {}; solKey = null; changed(); toast(`Ouverture remise à ${fmt1(+prm.tRef || 4)} s de chute pour cette équipe`); });
 onNum('i_linkDelay', v => { const I = isv(); if (I.link) I.link.delay = v; }, 0, 600);
 $('btnDupIsv').addEventListener('click', async () => {
-  if (!(await askZoneName())) return;
+  closeIsvMenu(); if (!(await askZoneName())) return;
   const src = isv(), I = clone(src); I.id = uid('i');
   /* v0.51.0 : la copie d'une équipe d'un passage est une ISV indépendante (elle garde sa ZMT, son PTU et son vecteur, pas son lien) */
   if (I.link || I.zsrc || passInfo(src)) { const z = zmtOf(src); delete I.link; delete I.zst; delete I.zsrc; delete I.pauto; delete I.pcap; delete I.prev; delete I.prelax; if (I.steps) delete I.steps.caps;
-    if (z && (!current.zmt || Calc.dist(z, current.zmt) > 1)) { const H = zmtHost(src); I.ozmt = { lat: z.lat, lng: z.lng }; I.ozmtElev = H.o[H.e]; I.ozmtElevKey = H.o[H.k]; } }
+    if (z) { const H = zmtHost(src); I.ozmt = { lat: z.lat, lng: z.lng }; I.ozmtElev = H.o[H.e]; I.ozmtElevKey = H.o[H.k]; } }
   /* v0.26.0 (Henri) : nom par défaut → l'originale devient « …-1 », la copie « …-2 » (puis -3, -4…) ; nom forcé → l'originale garde son nom,
      la copie prend le nom par défaut (date et heure) */
   if (src.nameAuto) { if (!src.autoSuf) src.autoSuf = 1; const base = isvAutoBase(src); I.autoSuf = 1 + Math.max(...current.isvs.filter(x => x.nameAuto && isvAutoBase(x) === base).map(x => x.autoSuf || 0)); src.name = isvAutoName(src); }
@@ -3943,6 +4032,8 @@ $('btnDupIsv').addEventListener('click', async () => {
   I.name = isvAutoName(I); I.team.forEach(p => { const old = p.id; p.id = uid('p'); if (I.dropId === old) I.dropId = p.id; if (I.relaxRef === old) I.relaxRef = p.id; }); I.points.forEach(pt => { pt.id = uid('q'); }); (I.shapes || []).forEach(f => { f.id = uid('f'); });
   current.isvs.push(I); openIsv(I.id);
 });
+function zrtNote() { if (!current.id || current.zrtNote89) return; const n = (current.zrt || []).filter(z => !z.sup && (z.lines || []).some(l => (l.kd || z.kind || 'zrt') !== 'autre')).length; current.zrtNote89 = 1; persist();
+  if (n) choose(`${n > 1 ? `${n} calques importés (KML, GPX, GeoJSON) étaient comptés` : 'Un calque importé (KML, GPX, GeoJSON) était compté'} comme ZRT ou zone de danger. Ils ne comptent plus dans le calcul : seuls le fichier AIP (zip du SIA) et les SUP AIP (PDF) disent quelles zones couvrent l'ISV. Ils restent affichés comme calques.`, []); }
 function loadZone(id, keepIsvTab) {
   const z = zones.find(x => x.id === id); if (!z) return;
   current = upgrade(clone(z));
@@ -3952,30 +4043,24 @@ function loadZone(id, keepIsvTab) {
   if (keepIsvTab) openSheet('isv'); else closeSheet(); fillInputs(); draw(); persist();
   if (keepIsvTab) toast(`Zone « ${current.name} »`);
   if (sol && sol.ok) fitFigure();
-  ensureWx(false); refreshPtuElev();
+  ensureWx(false); refreshPtuElev(); setTimeout(zrtNote, 600);
 }
 // Zone jamais nommée : on demande son nom AVANT le premier point, et elle s'enregistre ensuite toute seule
-async function askZoneName(msg) {
+async function askZoneName(msg, p) {
   if (current.id) return true;
-  const n = await ask(msg || 'Nom de la zone ? Elle s\'enregistre ensuite toute seule.', current.name && current.name !== 'Nouvelle zone' ? current.name : '');
+  const n = await ask(msg || 'Nom du lieu ? (fichiers, calques et ISV voisines y sont regroupés ; il s\'enregistre ensuite tout seul)', current.name && !/^(Nouvelle zone|Nouveau lieu)$/.test(current.name) ? current.name : await lieuDefaultName(p || zmtOf() || map.getCenter()));
   if (!n || !String(n).trim()) return false;
   current.name = String(n).trim(); current.id = 'z' + Date.now(); current.updated = Date.now();
   // la prévision déjà téléchargée pour la zone sans nom suit la zone
   try { Object.keys(localStorage).filter(k => k.startsWith('isv.wx.tmp.')).forEach(k => { const nk = k.replace('isv.wx.tmp.', `isv.wx.${current.id}.`); localStorage.setItem(nk, localStorage.getItem(k)); localStorage.removeItem(k); delete wxMem[k]; }); } catch (e) {}
   zones.push(clone(current)); store.set('isv.zones', zones); persist(); fillInputs();
-  toast(`Zone « ${current.name} » enregistrée`); return true;
+  toast(`Lieu « ${current.name} » enregistré`); return true;
 }
-async function startNewZone(center, zoom) {
-  $('nzDlg').classList.add('hidden');
-  const n = await ask('Nom de la nouvelle zone :', ''); if (!n) return;
-  current = newZone(center); current.zoom = zoom || 12;
-  current.name = n; current.id = 'z' + Date.now(); current.updated = Date.now();
-  zones.push(clone(current)); store.set('isv.zones', zones);
-  resetMarkers(); stopMeasure();
-  map.setView([center.lat, center.lng], current.zoom);
-  closeSheet(); fillInputs(); persist(); draw(); placeBanner(); /* v0.57.0 (Henri, 01/12) : plus de pose de la ZMT d'office — il faut d'abord les cartes (fond, altitudes, ZRT, météo) pour savoir où la poser */
-  toast(`« ${n} » créée : règle la date, l'heure et le FL du saut${guideOn() ? ', puis suis le bandeau jaune (fichiers de la zone, puis ZMT)' : ', puis charge ses fichiers ou autorise Internet (☰ Zones › Fichiers de la zone) et pose la ZMT'}`);
-  openWhenFirst();
+/* v0.89.0 : plus de « Nouvelle zone » : pour une ISV à une autre ZMT, la fenêtre « Nouvelle ZMT : où ? » amène la carte (ici, ma position,
+   centre-école, coordonnées, recherche), puis la ZMT se pose ; le lieu se choisit juste après (lieuCheck) */
+function startNewZone(center, zoom) {
+  $('nzDlg').classList.add('hidden'); map.setView([center.lat, center.lng], zoom || 12); closeSheet(); startPlacing('Z');
+  toast('Touche la carte pour poser la ZMT');
 }
 /* v0.71.0 (Henri, 10/12) : à la création d'une zone (étape 1 faite), le bouton vert s'ouvre tout seul — date, heure et FL du saut —
    AVANT l'étape 2 : le bandeau jaune reste caché tant que la fenêtre est ouverte, OK l'amène sur « Fichiers de la zone ».
@@ -3983,7 +4068,6 @@ async function startNewZone(center, zoom) {
 var whenFirst = false;
 function openWhenFirst() { whenFirst = true; $('jumpBox').classList.remove('hidden'); syncJump(); try { syncStepBar(); } catch (e) {} }
 function closeWhenFirst() { if (!whenFirst) return; whenFirst = false; try { syncSteps(); } catch (e) {} }
-$('btnNewZone').addEventListener('click', () => { $('searchResults').innerHTML = ''; $('nzDlg').classList.remove('hidden'); });
 $('nzCancel').addEventListener('click', () => $('nzDlg').classList.add('hidden'));
 $('nzMap').addEventListener('click', () => { const c = map.getCenter(); startNewZone({ lat: c.lat, lng: c.lng }, map.getZoom()); });
 $('nzHere').addEventListener('click', () => {
@@ -4080,7 +4164,7 @@ function parseTraces(txt) {
   return lines;
 }
 function renderZrt() {
-  const ul = $('zrtList'); ul.innerHTML = ''; if (!current.zrt.length) ul.innerHTML = '<li class="mut">Aucune couche.</li>';
+  const ul = $('zrtList'); ul.innerHTML = ''; if (!current.zrt.length) ul.innerHTML = '<li class="mut">Aucun SUP AIP ni calque.</li>';
   current.zrt.forEach(z => {
     const li = document.createElement('li'); li.innerHTML = `<span class="zn"><b style="color:${layerKind(z).c}">${esc(layerKind(z).t)}</b> · ${esc(z.name)}${z.sup ? ` <small class="mut">${z.lines.length} zone${z.lines.length > 1 ? 's' : ''}${ZF.supPeriod(z.sup) ? ' · valable ' + esc(ZF.supPeriod(z.sup)) : ''}${z.lines.some(l => l.ed) ? ' · modifiée à la main' : ''}</small>` : ''}</span>`;
     if (z.sup) { const v = document.createElement('button'); v.textContent = '🔍'; v.title = 'Revoir et corriger les zones lues dans le SUP AIP'; v.onclick = () => ZF.ui.reverify(z); li.append(v); } /* v0.64.0 */
@@ -4112,7 +4196,7 @@ async function downloadOffline(id) {
   if (!('caches' in window)) { toast('Hors-ligne non pris en charge ici'); return; }
   if (dlProgress[id]) return;
   const z = id === current.id ? current : zones.find(x => x.id === id); if (!z) return;
-  if (window.ISV_STANDALONE || !z.net || !(z.net.bg || z.net.alt)) { toast('Cette zone n\'a pas le droit d\'aller sur Internet (☰ Zones › Fichiers de la zone)'); return; } /* v0.64.0 */
+  if (window.ISV_STANDALONE || !z.net || !(z.net.bg || z.net.alt)) { toast('Ce lieu n\'a pas le droit d\'aller sur Internet (Prépa ISV › Fichiers du lieu)'); return; } /* v0.64.0 */
   if (!z.zmt) { toast('Pose d\'abord la ZMT de cette zone'); return; }
   const P = offlinePlan(z); if (!z.net.alt) P.dem = []; if (!z.net.bg) P.sat = []; /* v0.64.0 : seulement ce que la zone a le droit de prendre sur Internet */ const mo = Math.round((P.dem.length * 110 + P.sat.length * 25) / 1024);
   if (!(await ask(`Tout télécharger pour « ${z.name} » dans un rayon de ${fmtInt(+prm.offKm || 200)} km autour de la ZMT ?\n• altitudes : ${fmtInt(P.dem.length)} tuiles\n• fonds de carte ${P.inFr ? '(satellite, photos IGN, Plan IGN)' : '(satellite)'} : ${fmtInt(P.sat.length)} images (détail fin à 5 km de la ZMT)\nEnviron ${fmtInt(mo)} Mo, en Wi-Fi de préférence. La météo n'est pas téléchargée (c'est une prévision).`, undefined, null, 'Télécharger'))) return;
@@ -4334,7 +4418,7 @@ function roadmapText() {
   const col = (t, w, right) => right ? String(t).padStart(w) : String(t).padEnd(w), ct = cdoRefT();
   const cdo = cdoText(s).replace(/[\u202f\u00a0]/g, ' ');
   const out = ['TRACE-ISV - FEUILLE DE ROUTE (navigation au cap, à la distance et au temps)', '',
-    `Zone : ${current.id ? current.name : 'Nouvelle zone'}   ISV : ${I.name}   Saut du ${fmtWhenY(current.when)}`,
+    `Lieu : ${current.id ? current.name : 'pas encore enregistré'}   ISV : ${I.name}   Saut du ${fmtWhenY(current.when)}`,
     `${jumpType(s).replace(/[\u202f\u00a0]/g, ' ')}   Largage FL${s.fl}, cap avion ${hdg(s.acHeading)}   CDO : ${cdo}`,
     `Prise de cap : ${s.turn ? 'à ' + s.turn : 'dans l\'axe'}   CAP PARA : ${hdg(s.cap)}   PTU : ${handOf(s) ? 'main ' + handOf(s) : 'dans l\'axe'}`,
     `Météo : ${wxRec && F ? wxLabel(wxRec) : 'AUCUNE PRÉVISION : calcul sans vent'}   Marge sur le vent : ${prm.margin} %   Marge sur les performances de voile : ${prm.perfMargin} %`, '',
@@ -4701,7 +4785,7 @@ function passPdfData() { const I = isv(), PI = passInfo(I); if (!PI) return null
   const pts = [g, r]; T.forEach(o => { pts.push(o.sol.vec.green, o.sol.vec.red); if (o.sol.ok) o.sol.trace.forEach(q => pts.push(q)); }); segs.forEach(sg => sg.line.forEach(q => pts.push(q))); zmts.forEach(z => pts.push(z.ll)); ptus.forEach(p => pts.push(p.ll));
   return { L, P, teams: T, relax: R, h, segs, zmts, ptus, G, pts: pts.map(q => ({ lat: q.lat, lng: q.lng })), len: Calc.dist(g, r), s0, A, E }; }
 function passPdfSecs(D) { const L = D.L, s0 = D.s0, R = D.relax, secs = [], nb = D.P.reduce((n, p) => n + p.I.team.length, 0), last = R.slots[R.slots.length - 1], first = R.slots[0];
-  secs.push({ title: 'Passage', rows: [['Zone', current.id ? current.name : 'Nouvelle zone', false], ['Date et heure', fmtWhenY(current.when), false], ['Météo', wxRec ? wxLabel(wxRec) : 'aucune prévision : calcul sans vent', false],
+  secs.push({ title: 'Passage', rows: [['Lieu', current.id ? current.name : 'pas encore enregistré', false], ['Date et heure', fmtWhenY(current.when), false], ['Météo', wxRec ? wxLabel(wxRec) : 'aucune prévision : calcul sans vent', false],
     ['Équipes', `${D.P.length} équipes · ${nb} paras`, true], ['FL de largage', `FL${s0.fl}`, true], ['Cap avion (axe du passage)', hdg(D.h), true],
     ['Vitesse de largage', `${fmt1(+L.acMs)} m/s badin (${Math.round(L.acMs * KT)} KIAS) = ${Math.round(s0.tas * KT)} kt vraie`, false], ['Vitesse sol de l\'avion', `${Math.round(s0.vg * KT)} kt (${Math.round(s0.vg)} m/s)`, false],
     ['Vent au largage', `${Math.round(s0.windRel.spd * KT)} kt du ${hdg(s0.windRel.dir)}`, false], ['Passage', `${fmtInt(Math.round(D.len))} m du premier vert au dernier rouge${last.b != null ? ` · ${fmt1(last.b - first.a)} s` : ''}`, false],
@@ -4754,17 +4838,17 @@ async function shareJson(obj, name) {
     else { const url = URL.createObjectURL(file); const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
   } catch (e) { if (e && e.name !== 'AbortError') toast('Export impossible'); }
 }
-async function exportKind(kind) { /* v (Henri, 25/11/2026) : kind 'zone' = seulement la zone ouverte (même format que « zones », réimportable pareil) */
-  persist(); const one = kind === 'zone'; if (one && !(current.id && zones.some(z => z.id === current.id))) { toast('Donne d\'abord un nom à la zone ouverte (elle n\'est pas encore enregistrée)'); return; }
+async function exportKind(kind, zid) { /* v (Henri, 25/11/2026) : kind 'zone' = seulement un lieu (le lieu ouvert, ou zid) (même format que « zones », réimportable pareil) */
+  persist(); const one = kind === 'zone'; zid = zid || current.id; if (one && !(zid && zones.some(z => z.id === zid))) { toast('Le lieu ouvert n\'est pas encore enregistré : pose d\'abord la ZMT'); return; }
   const n = await ask('Ton prénom (il sera dans le nom du fichier, pour savoir de qui il vient) :', store.get('isv.author', ''));
   if (n === null) return;
   const who = String(n).trim(); store.set('isv.author', who);
   const obj = { app: 'trace-isv', kind, v: 1, exported: new Date().toISOString(), author: who };
   if (one) kind = obj.kind = 'zones';
-  if (kind === 'zones') { obj.zones = one ? zones.filter(z => z.id === current.id) : zones; /* v0.51.5 : vents joints (ceux de chaque ISV : figés, sinon ceux de sa zone pour sa date) */
+  if (kind === 'zones') { obj.zones = one ? zones.filter(z => z.id === zid) : zones; /* v0.51.5 : vents joints (ceux de chaque ISV : figés, sinon ceux de sa zone pour sa date) */
     obj.wx = {}; obj.zones.forEach(z => (z.isvs || []).forEach(i => { if (i.link) return; const d = String(i.when || z.when || '').slice(0, 10); if (!d || i.wxf) return; const r = wxCached(z.id, d); if (r && r.time) obj.wx[z.id + '|' + d] = r; })); }
   else obj.profile = prm;
-  await shareJson(obj, `${dateStamp()}_Trace_ISV_${one ? 'Zone_' + safeName(current.name || 'zone') : kind === 'zones' ? 'Zones' : 'Parametres'}${who ? '_' + safeName(who) : ''}.json`);
+  await shareJson(obj, `${dateStamp()}_Trace_ISV_${one ? 'Lieu_' + safeName((zones.find(z => z.id === zid) || current).name || 'lieu') : kind === 'zones' ? 'Zones' : 'Parametres'}${who ? '_' + safeName(who) : ''}.json`);
 }
 async function readJsonFile(input) {
   const f = input.files && input.files[0]; if (!f) return null;
@@ -4784,7 +4868,7 @@ $('btnImportProf').addEventListener('click', () => { $('importProfFile').value =
 const fileSafe = s => String(s || '').replace(/:/g, 'h').replace(/[\/\\*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
 function isvBase(T) { return ((/^(.*?) · É\d+$/.exec(T[0].name) || [])[1]) || T[0].name; }
 function isvExportName(T) { return `${fileSafe(current.name || 'zone')}_${fileSafe(isvBase(T))}${T.length > 1 ? ' (équipe multiple)' : ''}.json`; }
-function isvExportObj(T, who) { return { app: 'trace-isv', kind: 'isvs', v: 1, exported: new Date().toISOString(), author: who || '', wx: wxFor((T[0].when || current.when).slice(0, 10)) || null, zone: { name: current.name, zmt: current.zmt || null, zmtElev: current.zmtElev, zmtElevKey: current.zmtElevKey }, isvs: clone(T) }; }
+function isvExportObj(T, who) { return { app: 'trace-isv', kind: 'isvs', v: 1, exported: new Date().toISOString(), author: who || '', wx: wxFor((T[0].when || current.when).slice(0, 10)) || null, zone: { name: current.name, zmt: zmtOf(T[0]) || null, zmtElev: zmtHost(T[0]).o[zmtHost(T[0]).e], zmtElevKey: zmtHost(T[0]).o[zmtHost(T[0]).k] }, isvs: clone(T) }; }
 $('btnExportIsv').addEventListener('click', async () => { persist(); const I = isv(), T = passTeams(I);
   const n = await ask('Ton prénom (il sera dans le nom du fichier, pour savoir de qui il vient) :', store.get('isv.author', '')); if (n === null) return;
   const who = String(n).trim(); store.set('isv.author', who);
@@ -4798,11 +4882,10 @@ function impIsvData(d) {
   X.forEach(o => { o.id = map[o.id]; if (o.link) { if (map[o.link.to]) o.link.to = map[o.link.to]; else delete o.link; } if (o.zsrc) { if (map[o.zsrc]) o.zsrc = map[o.zsrc]; else delete o.zsrc; }
     if (o.prelax && o.prelax.id) { if (map[o.prelax.id]) o.prelax.id = map[o.prelax.id]; else delete o.prelax; }
     (o.team || []).forEach(p => { if (!prm.canopies.some(c => c.id === p.canopy)) p.canopy = prm.canopies[0].id; });
-    if (!o.ozmt && !o.zsrc && Z && (!current.zmt || Calc.dist(current.zmt, Z.zmt) > 30)) { o.ozmt = { lat: Z.zmt.lat, lng: Z.zmt.lng }; o.ozmtElev = Z.zmtElev; o.ozmtElevKey = Z.zmtElevKey; } });
-  if (!current.zmt && Z) X.forEach(o => { if (o.ozmt && Calc.dist(o.ozmt, Z.zmt) <= 30 && !current.zmt) { current.zmt = { lat: Z.zmt.lat, lng: Z.zmt.lng }; current.zmtElev = Z.zmtElev; current.zmtElevKey = Z.zmtElevKey; } if (o.ozmt && current.zmt && Calc.dist(o.ozmt, current.zmt) <= 30) { delete o.ozmt; delete o.ozmtElev; delete o.ozmtElevKey; } });
+    if (!o.ozmt && !o.zsrc && Z) { o.ozmt = { lat: Z.zmt.lat, lng: Z.zmt.lng }; o.ozmtElev = Z.zmtElev; o.ozmtElevKey = Z.zmtElevKey; } }); /* v0.89.0 : chaque ISV garde sa ZMT */
   { const L0 = X.find(o => !o.link) || X[0]; if (d.wx && d.wx.time) L0.wxf = d.wx; } /* v0.51.5 : vents de l'export gardés */
   current.isvs.push(...X); current.cur = X[0].id; passMem = {}; solKey = null; resetMarkers(); placing = null; persist(); fillInputs(); draw(); if (sol && (sol.ok || sol.pend)) fitFigure(); refreshPtuElev();
-  toast(`${X.length > 1 ? `${X.length} ISV importées (passage complet)` : 'ISV importée'}${fromWho(d)} dans « ${current.name || 'la zone ouverte'} »`); }
+  toast(`${X.length > 1 ? `${X.length} ISV importées (passage complet)` : 'ISV importée'}${fromWho(d)} dans « ${current.name || 'le lieu ouvert'} »`); }
 $('importZonesFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impZonesData(d); });
 function impZonesData(d) {
   if (d.app && d.app !== 'trace-isv') return toast('Ce fichier vient d\'une autre appli');
@@ -4857,6 +4940,7 @@ $('btnWipe').addEventListener('click', async () => {
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 // ---------- Démarrage ----------
+setTimeout(() => { try { zrtNote(); } catch (e) {} }, 1500); /* v0.89.0 */
 syncCompass();
 fillInputs();
 draw();
@@ -5046,16 +5130,16 @@ function fitOso() { const pts = greyPoints() || lowPoints() || []; if (!pts.leng
   fitBox(pts); }
 function fitVec() { if (!sol || !sol.ok) return; const pts = [sol.vec.green, sol.vec.red]; (lowPoints() || []).forEach(p => pts.push(p)); (greyPoints() || []).forEach(p => pts.push(p)); closeSheet(); fitBox(pts); }
 const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après les caps, zones intermédiaires juste avant court/long */
-  { id: 'zone', z: 1, t: 'Créer la zone', d: 'Crée la zone (☰ › ＋ Nouvelle zone) : ses documents et sa ZMT lui appartiennent. Ensuite le bouton vert s\'ouvre tout seul : date, heure et FL du saut (la trace sera calculée avec les vents de cette heure-là).', auto: () => !!current.id, go: () => { closeSheet(); $('btnNewZone').click(); } },
+  /* v0.89.0 : étape « Créer la zone » supprimée — le lieu se crée tout seul à la pose de la ZMT (ou au chargement des premiers fichiers) */
   /* v0.64.0 (Henri, 08/12) : fond de carte, altitudes, ZRT et météo = une seule étape. Deux boutons : charger d'un coup tous les fichiers
      de la zone, ou autoriser Internet pour tout. Faite dès qu'un fichier est là ou qu'un accès Internet est donné. */
-  { id: 'files', z: 1, t: 'Fichiers de la zone', note: () => (aipWant() ? 'il manque le fichier AIP' : ''), pop: () => (aipWant() ? `Il manque le fichier des zones de l'AIP. Site du SIA, <a href="${AIP_URL}" target="_blank" rel="noopener">www.sia.aviation-civile.gouv.fr</a> : tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML », puis charge ici le .zip tel quel.` : ''), get own() { return aipWant(); }, d() { return aipWant() ? 'Il manque le fichier des zones de l\'AIP : sans lui, l\'appli ne peut pas te dire quelles zones aériennes faire activer pour cette ISV, ni te montrer si le vecteur de largage en sort. Sur le site du SIA (www.sia.aviation-civile.gouv.fr), tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML » du cycle en vigueur à la date du saut, puis charge le .zip tel quel. « Sans zones de l\'AIP » : l\'appli ne te le redemande plus pour cette zone ; tu peux toujours le charger plus tard dans ☰ Zones › Charger des fichiers.' : this._d; }, _d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP, zones de l\'AIP = le .zip « Données aéronautiques XML » du site du SIA) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
+  { id: 'files', z: 1, t: 'Fichiers du lieu', note: () => (aipWant() ? 'il manque le fichier AIP' : ''), pop: () => (aipWant() ? `Il manque le fichier des zones de l'AIP. Site du SIA, <a href="${AIP_URL}" target="_blank" rel="noopener">www.sia.aviation-civile.gouv.fr</a> : tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML », puis charge ici le .zip tel quel.` : ''), get own() { return aipWant(); }, d() { return aipWant() ? 'Il manque le fichier des zones de l\'AIP : sans lui, l\'appli ne peut pas te dire quelles zones aériennes faire activer pour cette ISV, ni te montrer si le vecteur de largage en sort. Sur le site du SIA (www.sia.aviation-civile.gouv.fr), tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML » du cycle en vigueur à la date du saut, puis charge le .zip tel quel. « Sans zones de l\'AIP » : l\'appli ne te le redemande plus pour cette zone ; tu peux toujours le charger plus tard dans ☰ Zones › Charger des fichiers.' : this._d; }, _d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP, zones de l\'AIP = le .zip « Données aéronautiques XML » du site du SIA) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
     auto: () => filesAny() && !aipAsk(), /* v0.76.0 (Henri, 21/12) : l'étape ne se valide plus sans fichier AIP, sauf ZRT chargée ou « Sans zones de l'AIP » */
     btns: () => (aipWant() ? [['✈️ Charger le fichier AIP', () => ZF.ui.pick(), 'go'], ['Sans zones de l\'AIP', () => { current.aipSkip = true; persist(); hideStepInfo(); syncSteps(); }]]
-      : [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']])), go: () => goSec('zones', 'Fichiers de la zone') },
+      : [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']])), go: () => goSec('isv', 'Fichiers du lieu') },
   /* v0.72.0 (Henri, 10/12) : Équipe AVANT la ZMT et le PTU — la trace et le couloir de contrôle du relief sont justes dès la pose du PTU */
   { id: 'team', t: 'Équipe', d: 'Vérifie la composition et la configuration de l\'équipe (voiles, masses, temps de sortie) : la trace en dépend dès la pose du PTU.', go: () => goSec('isv', 'Équipe') },
-  { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && current.zmt), go: () => startPlacing('Z') },
+  { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && zmtOf(isv())), go: () => startPlacing('Z') },
   { id: 'ptu', t: 'Point d\'entrée PTU', d: 'Pose le PTU : la trace apparaît.', auto: () => !!isv().ptu, go: () => startPlacing('P') },
   /* v0.51.0 (Henri) : passage à plusieurs équipes — pour chaque équipe : Équipe, ZMT, PTU ; une fois toutes les équipes posées :
      Vecteur puis « Arrondir » le cap avion du passage ; ensuite seulement les étapes de trace de chaque équipe.

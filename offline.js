@@ -38,7 +38,7 @@
     return out; }
   async function powerAuto(force) {
     if (!ZF.netOk('pw')) { if (force) toast(SA ? 'Version autonome : pas de téléchargement. Importe un fichier GeoJSON.' : 'Lignes électriques : Internet non autorisé pour cette zone (☰ Zones › Fichiers de la zone).'); return; } /* v0.64.0 : droit par zone */
-    const z = pwCenter(); if (!z) { if (force) toast('Pose d\'abord la ZMT de la zone'); return; }
+    const z = pwCenter(); if (!z) { if (force) toast('Pose d\'abord la ZMT'); return; }
     const k = pwKey(); pwData(); if (PW.v === undefined && !force) return; /* lecture en cours : relancé à la fin */
     let have = PW.v; if (have && have.src === 'import' && !force) return; if (force || (have && have.src === 'import')) have = null;
     const cover = have ? (have.cover || (have.center ? [boxOf([have.center], (have.km || 15) * 1000)] : [])) : [];
@@ -58,13 +58,13 @@
   }
   window.powerAuto = powerAuto;
   function pwFill() { const el = document.getElementById('pwInfo'); if (!el) return; const v = PW.key === pwKey() ? PW.v : undefined;
-    el.textContent = PW.busy ? 'Téléchargement des lignes électriques…' : v === undefined ? '' : !v ? 'Aucune ligne électrique pour cette zone.' :
+    el.textContent = PW.busy ? 'Téléchargement des lignes électriques…' : v === undefined ? '' : !v ? 'Aucune ligne électrique pour ce lieu.' :
       `${v.lines.length} tronçon(s) · ${v.src === 'import' ? `importées (« ${v.name} »)` : `OpenStreetMap, mises à jour le ${hm(v.fetched)} : ${v.km} km autour de la ZMT et ${v.wkm || 3} km de part et d'autre de la trace`}${current.show.power ? '' : ' · masquées (bouton Affichage)'}`;
     $('btnPwGet').classList.toggle('hidden', !ZF.netOk('pw')); }
   $('btnPwGet').addEventListener('click', () => powerAuto(true));
-  $('btnPwDel').addEventListener('click', async () => { if (!pwData()) return toast('Aucune ligne électrique pour cette zone'); if (!(await ask('Retirer les lignes électriques de cette zone ?'))) return;
+  $('btnPwDel').addEventListener('click', async () => { if (!pwData()) return toast('Aucune ligne électrique pour ce lieu'); if (!(await ask('Retirer les lignes électriques de ce lieu ?'))) return;
     const k = pwKey(); await IDB.del(k); PW.v = null; PW.tried = {}; PW.tried[`${k}|${(zmtOf() || { lat: 0 }).lat.toFixed(3)}`] = 1; pwFill(); redraw(); });
-  $('btnPwExp').addEventListener('click', async () => { const v = pwData(); if (!v || !v.lines.length) return toast('Aucune ligne électrique pour cette zone');
+  $('btnPwExp').addEventListener('click', async () => { const v = pwData(); if (!v || !v.lines.length) return toast('Aucune ligne électrique pour ce lieu');
     const fc = { type: 'FeatureCollection', name: `Lignes électriques ${current.name || ''}`.trim(), attribution: '© contributeurs OpenStreetMap (ODbL)', trace_isv: { kind: 'power', center: v.center, km: v.km, wkm: v.wkm, cover: v.cover, fetched: v.fetched },
       features: v.lines.map(l => ({ type: 'Feature', properties: Object.assign({ power: l.k === 'minor' ? 'minor_line' : 'line' }, l.v ? { voltage: l.v } : {}), geometry: { type: 'LineString', coordinates: l.p.map(a => [a[1], a[0]]) } })) };
     await shareJson(fc, `${fileSafe(current.name || 'zone')}_lignes_electriques.geojson`); });

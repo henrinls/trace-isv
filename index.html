@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.88.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.89.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.88.0">
+<link rel="stylesheet" href="style.css?v=0.89.0">
 </head>
 <body>
 <div id="map"></div>
@@ -20,11 +20,14 @@
 <header id="top">
   <div class="leftcol">
     <div class="parRow">
-      <button id="btnParams" class="pill" title="Paramètres">⚙<span class="plab"> Paramètres</span></button>
+      <button id="btnZones" class="pill" title="Mes ISV (changer d'ISV, en créer une)">≡ <span id="isvName"></span><small id="zoneName"></small></button>
       <button id="btnUndo" class="pill" title="Annuler la dernière action" disabled></button>
       <button id="btnRedo" class="pill" title="Rétablir l'action annulée" disabled></button>
     </div>
-    <button id="btnZones" class="pill" title="Zones et ISV">☰ <span id="zoneName">Nouvelle zone</span><small id="isvName"></small></button>
+    <!-- v0.89.0 (Henri, 22/12/2026) : une seule barre pour la fenêtre, dans l'ordre de ses onglets -->
+    <div id="tabBar">
+      <button id="btnParams" data-t="params" title="Paramètres"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></svg><span class="plab">Param.</span></button><button id="qIsv" data-t="isv" title="Préparer l'ISV, étape par étape"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></svg><span class="plab">Prépa ISV</span></button><button id="qBrief" data-t="brief" title="Briefing : export, consignes, largage, navigation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M4 4v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4M12 16v4M9 20h6M8 12l3-3 2 2 3-3"/></svg><span class="plab">Briefing</span></button>
+    </div>
   </div>
   <div class="spacer"><div id="insignes" class="hidden"><img id="insGapImg" alt="GAP"><img id="insStatImg" alt="STAT"></div></div>
   <div class="rightcol">
@@ -48,13 +51,12 @@
 <nav id="quick">
   <button id="qWhen" title="Date et heure du saut"></button>
   <button id="qWinds" title="Tableau des vents">🌬</button>
-  <button id="qIsv" title="Préparer l'ISV : PTU, équipe, données de vol, points">Prépa ISV</button>
-  <button id="qBrief" title="Briefing : export, consignes, largage, navigation">Briefing</button>
+  <div class="qsep"></div>
   <button id="qVec" title="Ajuster : trace la plus longue, sens du vecteur, trace entièrement couverte">Ajuster</button>
-  <button id="qShow" title="Choisir ce qui est affiché sur la carte">Affichage</button>
-  <button id="qPoint" title="Ajouter une zone de posé alternative ou un point libre">＋ Point</button>
   <button id="qCut" title="Coupe du terrain le long de la trace (ou de la mesure affichée)">Coupe</button>
-  <button id="qMeasure" title="Mesurer cap et distance entre deux points">📏</button>
+  <button id="qPoint" title="Ajouter une zone de posé alternative ou un point libre">＋ Point</button>
+  <button id="qMeasure" title="Règle : mesurer cap et distance entre deux points">📏</button>
+  <button id="qShow" title="Choisir ce qui est affiché sur la carte, fond de carte">Affichage</button>
 </nav>
 
 <!-- v0.17.0 : ＋ Point comme les repères de l'appli PA : choix du type à côté du bouton, pas de fenêtre -->
@@ -95,71 +97,36 @@
 <div id="measureBox" class="hidden"></div>
 <div id="bgMix" class="hidden"><span id="bgMixA"></span><input type="range" id="bgMixR" min="0" max="100" step="1" aria-label="Part du 2e fond"><span id="bgMixB"></span></div>
 
-<section id="sheet" class="hidden">
-  <div class="grab" id="grab"><span></span></div>
-  <div class="tabs tabs5">
-    <button data-tab="params">Param.</button>
-    <button data-tab="zones">Zones</button>
-    <button data-tab="isv" class="on">Prépa ISV</button>
-    <button data-tab="brief">Briefing</button>
-    <button id="btnClose" class="close">✕</button>
-  </div>
-
-  <!-- ===== Zones ===== -->
-  <div id="tab-zones" class="tab hidden">
-    <div class="row"><button id="btnNewZone" class="wide">＋ Nouvelle zone</button></div>
-    <h3>Mes zones</h3>
-    <p class="hint">Touche un nom pour ouvrir la zone (tout s'enregistre au fur et à mesure). Tiens ≡ et glisse pour changer l'ordre.</p>
-    <ul id="zoneList"></ul>
-
-    <h3>Zone de posé (ZMT) de la zone ouverte</h3>
-    <div class="grid2"><button id="btnPlaceZ">📍 Toucher la carte</button><button id="btnCoordZ">⌨ Coordonnées</button></div>
-    <p class="hint" id="zmtInfo"></p>
-
-    <!-- v0.64.0 (Henri, 08/12/2026) : import en une fois ; plus d'Internet sans l'accord de la zone -->
-    <h3>Fichiers de la zone</h3>
-    <div class="row grid2"><button id="btnZf" class="primary">📂 Charger des fichiers</button><button id="btnZfNet">🌐 Internet pour tout</button></div>
-    <input type="file" id="zfFile" multiple class="hidden">
-    <div id="zfStatus"></div>
-    <ul id="zfList"></ul>
-    <p class="hint">Sélectionne d'un coup tous les fichiers de la zone dans l'app Fichiers : l'appli les trie d'après leur contenu. Fond de carte : GeoTIFF (découpé sur le téléphone, écran gardé allumé en noir) ou MBTiles (prêt à l'emploi). Altitudes : .dem (USGS) ou DTED. Météo : GRIB2. ZRT : KML, KMZ, GPX, GeoJSON, ou le PDF d'un SUP AIP (zones à vérifier sur la carte avant d'être gardées). Zones de l'AIP : le .zip « Données aéronautiques XML » du site du SIA (www.sia.aviation-civile.gouv.fr, taper « XML » dans la recherche), chargé tel quel ; il change tous les 28 jours. Les .zip sont ouverts. Plusieurs fichiers d'un même type se superposent : là où ils se recouvrent, le plus précis l'emporte (à précision égale pour la météo, le run le plus récent). Tu peux en recharger d'autres à tout moment. Sans case « Internet » cochée, l'appli ne va rien chercher sur Internet pour cette zone ; cochée, Internet ne fait que compléter ce que les fichiers ne couvrent pas.</p>
-
-    <h3>Fond de carte</h3>
+<!-- v0.89.0 (Henri, 22/12/2026) : « Mes ISV », regroupées par lieu (plus d'onglet Zones) -->
+<div id="isvMenu" class="hidden">
+  <div class="imh"><b>Mes ISV</b><button id="isvMenuX" class="spx" title="Fermer">✕</button></div>
+  <div class="imb"><button id="btnNewIsv" class="primary">＋ Nouvelle ISV</button><button id="btnDupIsv">⧉ Dupliquer l'ISV ouverte</button><button id="btnAddTeam">＋ Équipe suivante sur le même passage</button></div>
+  <div id="isvTree"></div>
+  <div class="imb"><button id="btnExportIsv">⬆︎ Exporter l'ISV</button><button id="btnImportIsv">⬇︎ Importer des ISV</button></div>
+  <input type="file" id="importIsvFile" accept=".json,application/json" class="hidden">
+  <p class="hint">Touche une ISV pour l'ouvrir, le nom d'un lieu pour ses actions (renommer, hors-ligne, exporter, supprimer). Rangées par date, heure, puis FL du plus haut au plus bas : la H1 et la H2 d'un même créneau sont côte à côte. Exporter l'ISV : si elle est liée à d'autres équipes du même passage, tout le passage part dans le fichier. Importer : les ISV du fichier sont ajoutées au lieu ouvert, sans rien modifier ni effacer.</p>
+</div>
+<!-- v0.89.0 : fond de carte et photos géoréférencées, dans le menu Affichage -->
+<div id="bgHold" class="hidden"><div id="bgBox">
+    <div class="bgph">Fond de carte</div>
     <div id="bgList" class="bglist"></div>
     <div class="row"><button id="bgMixBtn" class="wide">Superposer en transparence</button></div>
-    <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun (il reste affiché tant que les deux sont superposés ; retouche le bouton pour revenir au 1er fond). Automatique : tous les fonds importés de la zone, le plus précis dessus. Satellite, photos IGN et carte topo viennent d'Internet : proposés seulement si la zone l'autorise (case « Internet » du fond de carte, ci-dessus) ; carte topo = Plan IGN en France, OpenTopoMap ailleurs (pas téléchargeable pour le hors-ligne). Autour d'un fond qui ne couvre pas tout : le fond Internet choisi dans Param si la zone l'autorise, sinon gris. Le choix est gardé pour chaque zone ; le PDF reprend ce qui est affiché.</p>
-    <h3>Photos géoréférencées</h3>
+    <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun. Automatique : tous les fonds importés du lieu, le plus précis dessus. Satellite, photos IGN et carte topo viennent d'Internet, si le lieu l'autorise. Le choix est gardé pour chaque lieu ; le PDF reprend ce qui est affiché.</p>
+    <div class="bgph">Photos géoréférencées</div>
     <div id="bgPhotos" class="bgphotos"></div>
     <div class="row"><button id="bgGeoref" class="wide">📷 Géoréférencer une photo</button></div>
     <input type="file" id="photoFile" accept="image/*" class="hidden">
     <p class="hint warnline" id="photoWarn">⚠️ Uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol) ou une carte scannée. Une photo oblique ne peut pas se caler sur la carte.</p>
-    <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. La photo est ensuite posée en transparence sur la carte de ton choix pour vérifier le calage ; « Valider », puis donne-lui un nom : elle devient un fond de carte comme les autres (seule ou superposée). Autant de photos que tu veux par zone ; elles restent sur ce téléphone (pas dans l'export). ✎ renommer, 🎯 recaler, 🗑 supprimer.</p>
+    <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier ; « Valider », puis un nom : elle devient un fond de carte. ✎ renommer, 🎯 recaler, 🗑 supprimer.</p>
 
-    <h3>ZRT et zones de danger (couches importées)</h3>
-    <ul id="zrtList"></ul>
-    <p class="hint">Couches chargées par « 📂 Charger des fichiers ». KML, KMZ, GPX, GeoJSON : tu choisis le type à l'import (ZRT en rouge, zone de danger en orange, autre en violet). PDF de SUP AIP : une couche par SUP, avec le nom et les limites verticales de chaque zone ; 🔍 pour revoir et corriger ce que l'appli a lu. Chaque couche s'affiche ou se masque dans le bouton Affichage (👁 ici). Si le saut tombe hors de la période de validité d'un SUP affiché, l'appli le dit sur la carte et dans Prépa ISV. Affichage seulement : rien ne change dans le calcul.</p>
-
-    <h3>Lignes électriques (indicatif)</h3>
-    <p class="calc" id="pwInfo"></p>
-    <div class="row grid2"><button id="btnPwGet">🔄 Télécharger maintenant</button><button id="btnPwDel" class="danger">🗑 Retirer</button></div>
-    <div class="row grid2"><button id="btnPwExp">⬆︎ Exporter (GeoJSON)</button><button id="btnPwImp">⬇︎ Importer (GeoJSON)</button></div>
-    <input type="file" id="pwFile" accept=".geojson,.json,application/geo+json,application/json" class="hidden">
-    <p class="hint">Source : OpenStreetMap (© contributeurs OpenStreetMap, ODbL), sans garantie d'exhaustivité ni de précision : une ligne absente d'OpenStreetMap est absente ici. Si la zone l'autorise (Fichiers de la zone › Lignes électriques : « Par Internet »), l'appli les télécharge toute seule autour de la ZMT et le long de la trace, points OSO compris (distances réglables dans Param › Internet et fichiers) ; avec « Ne pas afficher », rien n'est téléchargé ni affiché ; quand la trace bouge, seules les parties nouvelles sont téléchargées. Masquées par défaut : bouton Affichage. Pour la version autonome : « Exporter », clé USB, puis « Importer ».</p>
-
-    <h3>Sauvegarde des zones</h3>
-    <div class="row grid2">
-      <button id="btnExportZones" class="wide">⬆︎ Exporter les zones</button>
-      <button id="btnImportZones" class="wide">⬇︎ Importer des zones</button>
-    </div>
-    <div class="row"><button id="btnExportZone" class="wide">⬆︎ Exporter seulement la zone ouverte</button></div>
-    <input type="file" id="importZonesFile" accept=".json,application/json" class="hidden">
-    <div class="row"><button id="btnWipe" class="wide danger">🗑 Effacer toutes les zones</button></div>
-
-    <h3>Archive automatique des préparations</h3>
-    <p class="calc" id="archInfo"></p>
-    <div class="row grid2"><button id="btnArchDir">📁 Choisir le dossier</button><button id="btnArchNow">💾 Archiver maintenant</button></div>
-    <p class="hint">Un fichier par préparation (une ISV, ou tout un passage), au même format que « Exporter l'ISV » (réimportable), mis à jour tout seul à chaque modification. Seul Edge (ou Chrome) sur ordinateur sait écrire dans un dossier ; ailleurs (Firefox, téléphone), « Archiver maintenant » télécharge le fichier.</p>
-    <p class="hint">Exporter crée un fichier avec toutes tes zones et leurs ISV. Importer ajoute les zones d'un tel fichier aux tiennes, sans jamais en modifier ni en effacer.</p>
+</div></div>
+<section id="sheet" class="hidden">
+  <div class="grab" id="grab"><span></span></div>
+  <div class="tabs tabs4">
+    <button data-tab="params"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></svg><span>Param.</span></button>
+    <button data-tab="isv" class="on"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></svg><span>Prépa ISV</span></button>
+    <button data-tab="brief"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M4 4v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4M12 16v4M9 20h6M8 12l3-3 2 2 3-3"/></svg><span>Briefing</span></button>
+    <button id="btnClose" class="close">✕</button>
   </div>
 
   <!-- ===== ISV : préparation ===== -->
@@ -168,13 +135,24 @@
     <ul id="stepList"></ul>
     <p class="hint">Touche une étape pour y aller. ✓ = fait, ⏭ = passée (elle ne revient pas toute seule), ⚠ = à revérifier (la trace a bougé), ↺ = remettre à faire.</p>
 
-    <h3 class="isvzone">ISV de la zone <span id="isvZone"></span></h3>
-    <ul id="isvList"></ul>
-    <div class="row grid2"><button id="btnNewIsv">＋ Nouvelle ISV</button><button id="btnDupIsv">⧉ Dupliquer l'ISV ouverte</button></div>
-    <div class="row"><button id="btnAddTeam" class="wide">＋ Équipe suivante sur le même passage</button></div>
-    <div class="row grid2"><button id="btnExportIsv">⬆︎ Exporter l'ISV</button><button id="btnImportIsv">⬇︎ Importer des ISV</button></div>
-    <input type="file" id="importIsvFile" accept=".json,application/json" class="hidden">
-    <p class="hint">Exporter l'ISV ouverte ; si elle est liée à d'autres équipes du même passage, toutes les équipes liées partent dans le fichier. Importer ajoute les ISV du fichier à la zone ouverte (un passage revient entier, ses équipes toujours liées), sans rien modifier ni effacer.</p>
+    <h3>Fichiers du lieu <span id="lieuName" class="mut"></span></h3>
+    <div class="row grid2"><button id="btnZf" class="primary">📂 Charger des fichiers</button><button id="btnZfNet">🌐 Internet pour tout</button></div>
+    <input type="file" id="zfFile" multiple class="hidden">
+    <div id="zfStatus"></div>
+    <ul id="zfList"></ul>
+    <p class="hint">Fichiers communs à toutes les ISV du lieu, triés d'après leur contenu (tu peux aussi les glisser dans la fenêtre, sur ordinateur). Fond de carte : GeoTIFF ou MBTiles. Altitudes : .dem (USGS) ou DTED. Météo : GRIB2. Fichier AIP : le .zip « Données aéronautiques XML » du site du SIA (www.sia.aviation-civile.gouv.fr, taper « XML » dans la recherche), chargé tel quel ; il change tous les 28 jours. SUP AIP : le PDF (zones à vérifier sur la carte avant d'être gardées). Calques : KML, KMZ, GPX, GeoJSON (affichage seulement). Les .zip sont ouverts. Là où plusieurs fichiers d'un même type se recouvrent, le plus précis l'emporte. Sans case « Internet » cochée, l'appli ne va rien chercher sur Internet pour ce lieu ; cochée, Internet ne fait que compléter ce que les fichiers ne couvrent pas.</p>
+
+    <h3>SUP AIP et calques importés</h3>
+    <ul id="zrtList"></ul>
+    <p class="hint">SUP AIP : une ligne par PDF, avec le nom et les limites verticales de chaque zone ; 🔍 pour revoir et corriger ce que l'appli a lu ; ses zones comptent comme couverture, comme celles du fichier AIP. Calques (KML, KMZ, GPX, GeoJSON) : affichage seulement, rien ne change dans le calcul. Chacun s'affiche ou se masque dans le bouton Affichage (👁 ici).</p>
+
+    <h3>Lignes électriques (indicatif)</h3>
+    <p class="calc" id="pwInfo"></p>
+    <div class="row grid2"><button id="btnPwGet">🔄 Télécharger maintenant</button><button id="btnPwDel" class="danger">🗑 Retirer</button></div>
+    <div class="row grid2"><button id="btnPwExp">⬆︎ Exporter (GeoJSON)</button><button id="btnPwImp">⬇︎ Importer (GeoJSON)</button></div>
+    <input type="file" id="pwFile" accept=".geojson,.json,application/geo+json,application/json" class="hidden">
+    <p class="hint">Source : OpenStreetMap (© contributeurs OpenStreetMap, ODbL), sans garantie d'exhaustivité ni de précision : une ligne absente d'OpenStreetMap est absente ici. Si la zone l'autorise (Fichiers du lieu › Lignes électriques : « Par Internet »), l'appli les télécharge toute seule autour de la ZMT et le long de la trace, points OSO compris (distances réglables dans Param › Internet et fichiers) ; avec « Ne pas afficher », rien n'est téléchargé ni affiché ; quand la trace bouge, seules les parties nouvelles sont téléchargées. Masquées par défaut : bouton Affichage. Pour la version autonome : « Exporter », clé USB, puis « Importer ».</p>
+
     <h3>Avion : approche et dégagement</h3>
     <div class="grid2">
       <div><label>Approche avant le premier vert (NM)</label><input id="i_apprNm" inputmode="decimal"></div>
@@ -192,6 +170,10 @@
       <div class="row"><button id="btnOpen4" class="wide hidden">↺ Remettre l'ouverture de cette équipe au temps de chute en HAHO</button></div>
       <p class="hint">Même avion pour toutes les équipes : même FL, même vitesse, même cap et même heure (à modifier dans l'ISV de la première équipe). Le vert d'une équipe suit le rouge de la précédente après le délai. Règle : tous les points d'ouverture d'une équipe, ainsi que les projections du vert et du rouge après dérive sous RSE, doivent être dans SA zone de relaxation. Une équipe ajoutée n'a ni ZMT ni PTU : pose d'abord sa ZMT (ou touche la ZMT d'une autre équipe pour prendre la même zone, PTU compris), puis son PTU. Les deux pointillés montrent où le PTU est possible, sans rien bouger (intérieur) ou en décalant le passage (extérieur). Tirer le vecteur de la première équipe déplace tout le passage ; tirer celui d'une autre équipe le long de l'axe change son délai. Rien ne bouge tout seul : si un changement fait sortir une équipe de sa zone, l'appli le dit et propose « Décaler » ou d'annuler. « Vecteur automatique » recalcule tout le passage. Le bouton ≡ de la liste change l'ordre des équipes.</p>
     </div>
+
+    <h3>Point ZMT</h3>
+    <div class="grid2"><button id="btnPlaceZ">📍 Toucher la carte</button><button id="btnCoordZ">⌨ Coordonnées</button></div>
+    <p class="hint" id="zmtInfo"></p>
 
     <h3>Point d'entrée PTU</h3>
     <div class="grid2"><button id="btnPlaceP">📍 Toucher la carte</button><button id="btnCoordP">⌨ Coordonnées</button></div>
@@ -244,7 +226,7 @@
     <p class="zxst" id="x_zpnS"></p>
     <p class="hint">Cocher une zone la dessine avec les valeurs par défaut (Param. › ZDR et ZPN), recentre la carte sur son départ et ouvre son bandeau de réglage : départ, fin, côté, écart. La ZDR est toujours du côté opposé à la ZPN. Toucher une zone sur la carte rouvre son bandeau. Elles suivent la trace si elle bouge.</p>
 
-    <!-- v0.88.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
+    <!-- v0.89.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
     <h3>Zones aériennes à activer</h3>
     <div id="aipBox"></div>
     <p class="hint">L'appli croise l'ISV avec les zones permanentes de l'AIP (ENR 5.1, 5.2 et 5.5, fichier du SIA) et avec les ZRT importées (KML ou SUP AIP, affichées et valables à la date du saut), puis donne le plus petit ensemble de zones à faire activer. Les zones à faire activer sont celles de la trace affichée ; la carte montre en pointillé, pour information, celles des autres traces de la zone de relaxation. Le parachutage déclaré d'un terrain (ENR 5.5) compte comme couvert : rien à activer, pas de rouge. Le fichier de l'AIP est commun à toutes les zones : un seul par cycle. Volume compté : le vecteur de largage et la chute, puis la trace sous voile jusqu'au PTU (ZPN et ZDR comprises), sur la largeur du couloir du contrôle du relief, avec une marge au-dessus de la trace (Param. › Zones aériennes) ; rien en dessous. Une zone de posé alternative qui n'est pas couverte à sa verticale le dit en orange sur la carte. L'approche et le dégagement de l'avion ne sont pas comptés. Les horaires viennent du fichier du SIA, en abréviations de l'AIP ; l'activation elle-même (NOTAM, protocole) reste à demander au gestionnaire.</p>
@@ -267,7 +249,7 @@
 
   <!-- ===== Briefing (v0.12.0) : tout ce qui est calculé, en lecture seule ===== -->
   <div id="tab-brief" class="tab hidden">
-    <label>Équipe (ISV de la zone)</label><select id="briefTeam"></select>
+    <label>Équipe du passage</label><select id="briefTeam"></select>
     <div id="briefSteps"></div>
     <h3>Export</h3>
     <div class="row grid2"><button id="btnPdf" class="primary">📄 PDF A4</button><button id="btnGpx" class="primary">🧭 Export GPX</button></div>
@@ -373,6 +355,7 @@
     <h3>ZMT et PTU</h3>
     <div class="grid2">
       <div><label>Cercle PTU : rayon autour de la ZMT (m)</label><input id="p_ptuCircle" inputmode="numeric"></div>
+      <div><label>Lieux proposés pour une nouvelle ZMT : à moins de (km)</label><input id="p_lieuKm" inputmode="numeric"></div>
     </div>
     <p class="hint">Cercle repère en pointillé très fin autour de la ZMT (Affichage › Cercle PTU), pour poser le PTU à peu près dedans. Simple repère : aucun contrôle, aucune alerte.</p>
 
@@ -411,6 +394,22 @@
     <input type="file" id="insFile" accept="image/*" class="hidden">
     <p class="hint">Affichés en haut de l'écran, seulement dans la version autonome. Ils restent sur ce poste.</p>
     </div>
+
+    <h3>Sauvegarde des lieux et des ISV</h3>
+    <div class="row grid2">
+      <button id="btnExportZones" class="wide">⬆︎ Tout exporter</button>
+      <button id="btnImportZones" class="wide">⬇︎ Importer</button>
+    </div>
+    <div class="row"><button id="btnExportZone" class="wide">⬆︎ Exporter seulement le lieu ouvert</button></div>
+    <input type="file" id="importZonesFile" accept=".json,application/json" class="hidden">
+    <div class="row"><button id="btnWipe" class="wide danger">🗑 Tout effacer (lieux et ISV)</button></div>
+
+    <p class="hint">Exporter crée un fichier avec tous tes lieux et leurs ISV. Importer ajoute les lieux d'un tel fichier aux tiens, sans jamais en modifier ni en effacer.</p>
+
+    <h3>Archive automatique des préparations</h3>
+    <p class="calc" id="archInfo"></p>
+    <div class="row grid2"><button id="btnArchDir">📁 Choisir le dossier</button><button id="btnArchNow">💾 Archiver maintenant</button></div>
+    <p class="hint">Un fichier par préparation (une ISV, ou tout un passage), au même format que « Exporter l'ISV » (réimportable), mis à jour tout seul à chaque modification. Seul Edge (ou Chrome) sur ordinateur sait écrire dans un dossier ; ailleurs (Firefox, téléphone), « Archiver maintenant » télécharge le fichier.</p>
 
     <h3>Sauvegarde des paramètres</h3>
     <div class="row grid2">
@@ -456,8 +455,8 @@
 
 <div id="nzDlg" class="hidden">
   <div class="box">
-    <p><b>Nouvelle zone : où ?</b></p>
-    <button id="nzMap" class="wide primary">🗺 Rester ici (carte actuelle)</button>
+    <p><b>Nouvelle ZMT : où ?</b></p>
+    <button id="nzMap" class="wide primary">🗺 Ici (carte actuelle)</button>
     <button id="nzHere" class="wide">📍 Ma position</button>
     <div class="row search"><input id="searchInput" placeholder="Coordonnées, MGRS, centre-école… ou lieu"><button id="btnSearch">Chercher</button></div>
     <ul id="searchResults"></ul>
@@ -517,30 +516,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.88.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.88.0"></script>
-<script src="vendor/mgrs.min.js?v=0.88.0"></script>
-<script src="geo.js?v=0.88.0"></script>
-<script src="undo.js?v=0.88.0"></script>
-<script src="clubs.js?v=0.88.0"></script>
-<script src="wmm.js?v=0.88.0"></script>
-<script src="calc.js?v=0.88.0"></script>
-<script src="canopy.js?v=0.88.0"></script>
-<script src="pass.js?v=0.88.0"></script>
-<script src="zpn.js?v=0.88.0"></script>
-<script src="aip.js?v=0.88.0"></script>
-<script src="terrain.js?v=0.88.0"></script>
-<script src="grib.js?v=0.88.0"></script>
-<script src="tiles.js?v=0.88.0"></script>
-<script src="supaip.js?v=0.88.0"></script>
-<script src="zfiles.js?v=0.88.0"></script>
-<script src="windpick.js?v=0.88.0"></script>
-<script src="pdfview.js?v=0.88.0"></script>
-<script src="lpmove.js?v=0.88.0"></script>
-<script src="fonds.js?v=0.88.0"></script>
-<script src="app.js?v=0.88.0"></script>
-<script src="mypos.js?v=0.88.0"></script>
-<script src="offline.js?v=0.88.0"></script>
-<script src="zfiles-ui.js?v=0.88.0"></script>
+<script src="vendor/leaflet.js?v=0.89.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.89.0"></script>
+<script src="vendor/mgrs.min.js?v=0.89.0"></script>
+<script src="geo.js?v=0.89.0"></script>
+<script src="undo.js?v=0.89.0"></script>
+<script src="clubs.js?v=0.89.0"></script>
+<script src="wmm.js?v=0.89.0"></script>
+<script src="calc.js?v=0.89.0"></script>
+<script src="canopy.js?v=0.89.0"></script>
+<script src="pass.js?v=0.89.0"></script>
+<script src="zpn.js?v=0.89.0"></script>
+<script src="aip.js?v=0.89.0"></script>
+<script src="terrain.js?v=0.89.0"></script>
+<script src="grib.js?v=0.89.0"></script>
+<script src="tiles.js?v=0.89.0"></script>
+<script src="supaip.js?v=0.89.0"></script>
+<script src="zfiles.js?v=0.89.0"></script>
+<script src="windpick.js?v=0.89.0"></script>
+<script src="pdfview.js?v=0.89.0"></script>
+<script src="lpmove.js?v=0.89.0"></script>
+<script src="fonds.js?v=0.89.0"></script>
+<script src="app.js?v=0.89.0"></script>
+<script src="mypos.js?v=0.89.0"></script>
+<script src="offline.js?v=0.89.0"></script>
+<script src="zfiles-ui.js?v=0.89.0"></script>
 </body>
 </html>

@@ -155,7 +155,7 @@
   // ---------- géoréférencer une photo : 2 points sur la photo, les mêmes sur la carte, vérification, nom ----------
   async function importFile(file) {
     if (!current.id && typeof askZoneName === 'function' && !(await askZoneName())) return;
-    if (!current.id) return toast('Crée ou ouvre d\'abord une zone');
+    if (!current.id) return toast('Pose d\'abord la ZMT : le lieu se crée avec');
     try { const bm = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bm.width, bm.height));
       const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
       const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
