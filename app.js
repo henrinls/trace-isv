@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.1';
+const VERSION = '0.91.2';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5567,6 +5567,9 @@ function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return
   /* ZDR / ZPN : une case chacune */
   { const zx = groups.find(x => x.name.startsWith('ZDR et ZPN')); if (zx) { const zr = stepAccLi.zdr.querySelector('.ssec'), zp = stepAccLi.zpn.querySelector('.ssec');
       zx.els.forEach(e => { if (e.tagName === 'H3') { e.remove(); return; } const isZpn = !!(e.querySelector && e.querySelector('#x_zpn')) || e.id === 'x_zpnS'; (isZpn ? zp : zr).append(e); }); } }
+  /* v0.91.2 (Henri, 22/12 : « les mêmes champs, modifiables, rangés dans le pas-à-pas ») : CAP PARA et cap avion à l'étape 6 ; liste des points concernés aux étapes 7 à 12 */
+  { const box = stepAccLi.caps.querySelector('.ssec'); ['v_cap', 'v_acH'].forEach(id => { const st = $(id) && $(id).parentNode, lb = st && st.previousElementSibling; if (lb && lb.tagName === 'LABEL') box.append(lb); if (st) box.append(st); }); }
+  ['oso', 'cl', 'zd', 'cut', 'sumz', 'inter'].forEach(id => { const ul2 = document.createElement('ul'); ul2.className = 'spts'; stepAccLi[id].querySelector('.ssec').append(ul2); });
   /* en-tête : Tout déplier / Tout replier ; ancienne aide de la liste remplacée */
   { const hint = ul.nextElementSibling; if (hint && hint.classList.contains('hint')) hint.textContent = 'Touche le titre d\'une étape pour la déplier ou la replier. Couleur du titre : jaune = à faire, vert = faite, orange = à revérifier (la trace a bougé), gris = passée. « Aller » : la carte, au bon endroit ; ✓ Fait ; Passer ; ↺ remettre à faire.';
     const row = document.createElement('div'); row.className = 'accAll'; row.innerHTML = '<button id="stepAllOpen">Tout déplier</button><button id="stepAllClose">Tout replier</button>'; ul.parentNode.insertBefore(row, ul);
@@ -5606,7 +5609,20 @@ function renderStepAcc(SL, states, cur) { if (!window._accReady) return; /* sync
     if (!st.own) { if (s === 'done' && can || s === 'skip') btn('↺ Remettre à faire', () => { stepSet(st.id, null); stepFocus = st.id; syncSteps(); });
       else { if (can || s === 'recheck') btn('✓ Fait', () => stepSet(st.id, 'done'), 'ok'); if (s !== 'done') btn('Passer', () => stepSet(st.id, 'skip')); } }
     sb.style.display = sb.children.length ? '' : 'none'; });
+  try { stepPtsFill(); } catch (e) { console.error(e); }
   stepAccOpen(); }
+function stepPtsFill() { const I = isv(), A = I.points.filter(q => q.kind === 'alt'), P = q => altPos(q), isInt = q => /^INT/.test(pointLabel(q) || '');
+  const F = { oso: A.filter(q => P(q).oso), cl: A.filter(q => P(q).court || P(q).long), zd: I.points.filter(q => q.kind === 'zd'), cut: I.points.filter(q => q.auto === 'S'),
+    sumz: A.filter(q => { const r = P(q); return !r.oso && !r.court && !r.long && !isInt(q); }), inter: A.filter(isInt) };
+  Object.keys(F).forEach(id => { const ul = stepAccLi[id] && stepAccLi[id].querySelector('.spts'); if (!ul) return; ul.innerHTML = '';
+    if (!F[id].length) { ul.innerHTML = '<li class="mut">Aucun point pour cette étape.</li>'; return; }
+    F[id].forEach(pt => { const li = document.createElement('li'), alt = pt.kind === 'alt';
+      li.innerHTML = `<span class="pic" style="color:${alt ? '#ff2020' : pt.auto === 'S' ? C_ZD : (pt.color || '#fff')}">${alt ? '◎' : '◆'}</span><span class="zn"></span>`;
+      li.querySelector('.zn').innerHTML = `${esc(pointLabel(pt) || '(sans nom)')}<br><small class="mut">${esc(selTypeOf(pt))}${typeof pt.elev === 'number' ? ' · sol ' + fmtInt(pt.elev) + ' m' : ''}</small>`;
+      li.querySelector('.zn').onclick = () => { setSheetSize('mini'); map.setView(LL(pt), Math.max(map.getZoom(), 15)); };
+      const ed = document.createElement('button'); ed.textContent = '✏️'; ed.title = 'Modifier'; ed.onclick = () => pointMenu(pt);
+      const del = document.createElement('button'); del.textContent = '🗑'; del.title = 'Supprimer'; del.onclick = async () => { if (!(await ask(`Supprimer « ${pointLabel(pt) || 'ce point'} » ?`))) return; delPoint(pt); };
+      li.append(ed, del); ul.append(li); }); }); }
 window._accReady = true; try { syncSteps(); } catch (e) { console.error(e); }
 /* ouvrir Prépa ISV sur une étape dépliée (ⓘ du bandeau jaune, goSec) */
 function stepOpenTo(id, h) { openSheet('isv'); stepOpenIds.add(id); stepAccOpen(); requestAnimationFrame(() => { const s = $('sheet'), li = stepAccLi[id], t = s.querySelector('.tabs'); if (!li) return; const el = h && h.offsetParent ? h : li;
