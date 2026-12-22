@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.80.2';
+const VERSION = '0.81.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -345,7 +345,11 @@ let zmtElevBusy = null;
 function zmtOf(X) { X = X || isv(); if (X && (X.link || X.zsrc)) { if (X.link && X.zst === 'todo') return null; const R = zRoot(X); if (R !== X) return zmtOf(R); } /* v0.51.0 : équipe sans ZMT encore, ou qui a repris celle d'une autre */ return (X && X.ozmt) || current.zmt || null; }
 function zmtHost(X) { X = X || isv(); if (X && X.zsrc) { const R = zRoot(X); if (R !== X) return zmtHost(R); } return X && X.ozmt ? { o: X, p: 'ozmt', e: 'ozmtElev', k: 'ozmtElevKey' } : { o: current, p: 'zmt', e: 'zmtElev', k: 'zmtElevKey' }; }
 async function refreshZmtElev(X) {
-  const z = current, H = zmtHost(X), c = H.o[H.p]; if (!c) return; const k = c.lat.toFixed(5) + ',' + c.lng.toFixed(5);
+  const z = current, H = zmtHost(X), c = H.o[H.p]; if (!c) return;
+  /* v0.81.0 (Henri, 22/12) : ZMT posée ou déplacée → vents cherchés tout de suite (pour la barbule à côté de la ZMT) ; avant, seulement à
+     l'ouverture de l'onglet Vent ou une fois le PTU posé. ensureWx(false) ne retélécharge pas une prévision déjà gardée qui couvre l'endroit. */
+  if (!X || X === isv()) ensureWx(false);
+  const k = c.lat.toFixed(5) + ',' + c.lng.toFixed(5);
   if ((H.o[H.k] === k && typeof H.o[H.e] === 'number') || zmtElevBusy === k) return;
   zmtElevBusy = k;
   try { const [el] = await fetchElev([c]); const c2 = H.o[H.p]; if (current !== z || !c2 || c2.lat.toFixed(5) + ',' + c2.lng.toFixed(5) !== k || typeof el !== 'number') return; H.o[H.e] = Math.round(el); H.o[H.k] = k; solKey = null; persist(); fillInputs(); redraw(); if (!$('windsBox').classList.contains('hidden')) renderWinds(); }
@@ -897,7 +901,7 @@ function vecMoveFn(ll) {
       if (passMoving(I2)) { if (!vecHit.lp) vecHit.lp = ll; return linkMove(vecHit.lp, ll); } /* v0.50.0 : équipe liée → glisse sur l'axe avion (délai) ; v0.51.0 : première équipe d'un passage → tout le passage */
       if (!vecHit.off) vecHit.off = Calc.toLocal(ll, sol.vec.attach); // écart entre le doigt et le point de largage, gardé pendant tout le glissement
       if (vecHit.mode) I2.keepH = vecHit.mode === 'keep'; /* mode choisi avant (menu) */
-      else if (!vecHit.gl) { vecHit.gl = { m: I2.manual, k: !!I2.keepH, cap: I2.capManual, al: I2.along || null }; I2.keepH = false; } /* glissement direct : libre, question au lâcher */
+      else I2.keepH = true; /* v0.81.0 (Henri, 22/12, choix b) : glissement direct = hauteur GARDÉE, sans question ; le cercle ne bouge pas. « Changer » : menu (appui long) ou « Appliquer » */
       I2.manual = Calc.fromLocal(ll, vecHit.off); I2.capManual = null; I2.along = null; /* v0.41.0 : déplacé hors de la trace = trace recalculée */
       const n = performance.now(); if (n - dragT > 220) { dragT = n; if (vecHit.h._lpDragging) manualFit(); draw(true); }
 }
@@ -975,11 +979,10 @@ function ouvGesture(m) {
     st = { R: R0, m0: I.manual ? { lat: I.manual.lat, lng: I.manual.lng } : { lat: sol.vec.attach.lat, lng: sol.vec.attach.lng }, o0: { lat: o.lat, lng: o.lng }, back: { m: I.manual, k: !!I.keepH, cap: I.capManual, al: I.along || null }, last: null }; return true; };
   const move = ll => { if (passMoving(isv())) { if (!R0) start(); return linkMove(R0, ll); } /* v0.50.0 : équipe liée ; v0.51.0 : toute équipe d'un passage */ if (!st && !init()) return; const I = isv(); st.last = ll;
     /* pendant le geste : tout est translaté de l'écart (aperçu) ; le calcul exact sur le point d'ouverture se fait au lâcher */
-    I.manual = Calc.fromLocal(st.m0, Calc.toLocal(st.R, ll)); I.capManual = null; I.along = null; I.keepH = mode ? mode === 'keep' : false;
+    I.manual = Calc.fromLocal(st.m0, Calc.toLocal(st.R, ll)); I.capManual = null; I.along = null; I.keepH = mode ? mode === 'keep' : true; /* v0.81.0 : sans menu, hauteur gardée */
     const n = performance.now(); if (n - dragT > 220) { dragT = n; if (m._lpDragging) manualFit(); draw(true); } };
   const end = async () => { if (passMoving(isv())) { st = null; mode = null; return linkEnd(); } const s = st, md = mode; st = null; mode = null; if (!s || !s.last) return; const I = isv();
-    if (!md) { manualFit(); draw(true); const r = await askOpenMode();
-      if (r === null) { I.manual = s.back.m; I.keepH = s.back.k; I.capManual = s.back.cap; I.along = s.back.al; solKey = null; moveDone(); return; } I.keepH = r === 'keep'; }
+    if (!md) I.keepH = true; /* v0.81.0 (Henri) : plus de question au lâcher, hauteur gardée */
     let target = Calc.fromLocal(s.o0, Calc.toLocal(s.R, s.last)); solKey = null; keepO(target);
     moveDone(); };
   m._lpMenu = () => passMoving(isv()) ? [{ label: isv().link ? '↔ Glisser le long de l\'axe avion (délai)' : '✥ Déplacer tout le passage', fn: () => LPMove.pick(isv().link ? 'Touche la carte : l\'équipe glisse d\'autant sur l\'axe avion' : 'Touche la carte : tout le passage se déplace d\'autant', ll => { start(); move(ll); end(); }) }] : [
@@ -1615,7 +1618,9 @@ async function aipOf(S, I) {
     if (HV.length) B.push(`largage hors zone sur ${Math.max(1, Math.round(100 * HV.length / Math.max(1, FV.length)))} % de la zone de relaxation`); famOut = B.join(' ; '); }
   need.forEach(z => { delete z.raw; });
   const pje = (R.free || []).map(k => ({ id: k.z.id, name: name(k.z), lim: AIP.volTxt(k.v), ht: k.v.ht || '', g: k.z.g, b: k.z.b, pt: k.z.pt }));
-  return { ok: true, alts, fam, pje, famOut, nFam: QF.length, file: f ? { id: f.id, eff: f.eff, end: f.end } : null, nZrt: ZR.length, nZ: zones.length, km, noGnd, noData: !!(f && !data), tot: C.tot, st, need, proh, act, holes, lines, cut, n: Q.length };
+  /* v0.81.0 (Henri, 22/12) : parachutages qui ne couvrent que d'AUTRES traces de la zone de relaxation : pointillé sur la carte, comme r.fam */
+  const pjeIds = new Set(pje.map(z => z.id)), pjeFam = (RF && RF.free || []).filter(k => !pjeIds.has(k.z.id)).map(k => ({ id: k.z.id, name: name(k.z), lim: AIP.volTxt(k.v), g: k.z.g, b: k.z.b, pt: k.z.pt }));
+  return { ok: true, alts, fam, pje, pjeFam, famOut, nFam: QF.length, file: f ? { id: f.id, eff: f.eff, end: f.end } : null, nZrt: ZR.length, nZ: zones.length, km, noGnd, noData: !!(f && !data), tot: C.tot, st, need, proh, act, holes, lines, cut, n: Q.length };
 }
 /* v0.76.0 (Henri : il règle le vecteur avec les zones sous les yeux) : pendant qu'un point ou le vecteur est déplacé (dragT = dernier
    recalcul de déplacement), le résultat est recalculé à chaque geste au lieu d'attendre 600 ms, et l'ancien résultat reste dessiné en
@@ -1664,14 +1669,16 @@ function edgeLabels() {
       const dx = b.x - a.x, dy = b.y - a.y; let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
       const r = ang * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r), ax = -uy, ay = ux, nx = -dy / L0, ny = dx / L0;
       for (let k = 0; k <= n; k++) { const t = (k + 0.5) / (n + 1), p = L.point(a.x + dx * t, a.y + dy * t); if (!inR(p, hw, hh)) continue;
-        const inw = inside(C, p.x + nx * 6, p.y + ny * 6) ? 1 : -1, sgn = (ax * nx * inw + ay * ny * inw) >= 0 ? 1 : -1, off = sgn * (5 + 6.5 * o.n), cx = p.x + ax * off, cy = p.y + ay * off;
+        const inw = inside(C, p.x + nx * 6, p.y + ny * 6) ? 1 : -1, sgn0 = (ax * nx * inw + ay * ny * inw) >= 0 ? 1 : -1;
+        /* v0.81.0 : à l'intérieur d'abord ; à l'extérieur du contour seulement si l'intérieur tombe sur la trace (petit cercle de parachutage traversé par la trace) */
+        for (const side of [1, -1]) { const sgn = sgn0 * side, off = sgn * (5 + 6.5 * o.n), cx = p.x + ax * off, cy = p.y + ay * off;
         if (!inR(L.point(cx, cy), hw * Math.abs(ux) + hh * Math.abs(uy), hw * Math.abs(uy) + hh * Math.abs(ux))) continue; /* tout le texte à l'écran, hors bandeaux et boutons */
-        let d = 220; for (const q of oth) { const v = segD(p, q[0], q[1]); if (v < d) d = v; } let sc = d;
+        let d = 220; for (const q of oth) { const v = segD(p, q[0], q[1]); if (v < d) d = v; } let sc = d - (side < 0 ? 40 : 0);
         /* trace, vecteur et leurs étiquettes : aucun point sous le texte (cadre du texte élargi de 12 px) */
         for (const q of busy) { const vx = q.x - cx, vy = q.y - cy; if (Math.abs(vx * ux + vy * uy) < hw + 12 && Math.abs(vx * ax + vy * ay) < hh + 12) { sc -= 500; break; } }
         for (const q of placed) { if (Math.abs(q.x - cx) < (q.hw + hw) * 0.9 && Math.abs(q.y - cy) < q.hh + hh) sc -= 600; }
         sc += Math.min(L0, 300) * 0.02; /* à égalité, un côté long plutôt qu'un petit bout */
-        if (!best || sc > best.sc) best = { sc, p, ang, off, cx, cy }; } }
+        if (!best || sc > best.sc) best = { sc, p, ang, off, cx, cy }; } } }
     if (!best) return; const { ang, off } = best;
     placed.push({ x: best.cx, y: best.cy, hw, hh });
     o.m = L.marker(map.containerPointToLatLng(best.p), { interactive: false, icon: L.divIcon({ className: 'zrtl zedge', iconSize: [0, 0], html: `<span style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg) translateY(${off.toFixed(1)}px)">${o.html}</span>` }) }).addTo(fig); }); }
@@ -1690,7 +1697,14 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) retur
   r.proh.forEach(z => { L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); edgeLabel(aipLL(z.g), `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 8 * (z.name.length + 3)); });
   { const kOf = z => z.g.length + '|' + z.g[0] + '|' + z.g[1], seen = new Set(r.need.map(kOf)), G = new Map(); (r.fam || []).forEach(z => { const k = kOf(z); if (seen.has(k)) return; if (!G.has(k)) G.set(k, { g: z.g, L: [] }); G.get(k).L.push(z); }); /* v0.78.0 (Henri) : zones des autres traces de la zone de relaxation, pour information : pointillé, pas de fond, une étiquette par contour */
     G.forEach(g => { L.polygon(aipLL(g.g), { color: C_AIP, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig); edgeLabel(aipLL(g.g), `<span style="opacity:.8">${g.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>')}<br><small>autres traces</small></span>`, 7 * Math.max(...g.L.map(z => z.id.length + z.lim.length + 1))); }); }
-  (r.pje || []).forEach(z => L.polygon(aipLL(z.g), { color: '#ffd54f', weight: 1.2, opacity: .8, dashArray: '2 5', fill: false, interactive: false }).addTo(fig));
+  /* v0.81.0 (Henri, 22/12) : parachutages déclarés (ENR 5.5) dessinés comme les zones de l'AIP : même bleu, nom et limites le long du contour,
+     trait plein s'ils couvrent la trace affichée, pointillé s'ils ne servent qu'aux autres traces de la zone de relaxation, rien sinon.
+     Centre du cercle (point du fichier) : point bleu, plus le point jaune des activités. */
+  [[r.pje || [], false], [r.pjeFam || [], true]].forEach(([Z, dash]) => { const G = new Map(); Z.forEach(z => { if (!G.has(z.id)) G.set(z.id, { z, lims: [] }); const g = G.get(z.id); if (!g.lims.includes(z.lim)) g.lims.push(z.lim); });
+    G.forEach(({ z, lims }) => { L.polygon(aipLL(z.g), dash ? { color: C_AIP, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false } : { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig);
+      if (z.pt) L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: dash ? .6 : .95, opacity: dash ? .8 : 1, interactive: false }).addTo(fig);
+      const nm = z.name, txt = `<b style="color:${C_AIP}">${esc(nm)}</b><br>${lims.map(esc).join('<br>')}`; /* nom puis limites sur deux lignes : le cercle est petit (3 km), un texte court s'y loge mieux */
+      edgeLabel(aipLL(z.g), dash ? `<span style="opacity:.8">${txt}<br><small>autres traces</small></span>` : txt, 7 * Math.max(nm.length, ...lims.map(x => x.length))); }); });
   aipGroups(r).forEach(G => { L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); edgeLabel(aipLL(G.g), G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 7 * Math.max(...G.L.map(z => z.id.length + z.lim.length + 1))); });
   /* v0.77.0 (Henri) : zone de posé alternative pas couverte à sa verticale → texte orange, sans fond, juste à côté d'elle */
   if (SH.alt && !old) (r.alts || []).forEach(a => L.marker(LL(a), { interactive: false, icon: L.divIcon({ className: 'aipalt', iconSize: [0, 0], html: `<span>${esc(a.txt)}</span>` }) }).addTo(fig));
@@ -1698,7 +1712,7 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) retur
   /* hors zone à la hauteur même de l'ISV : rouge plein ; seulement en dessous : rouge fin en pointillé */
   r.lines.forEach(Ln => { const P = Ln.P; if (P.length > 1) L.polyline(P.map(LL), Ln.nom ? { color: C_HOLE, weight: 6, opacity: .9, interactive: false } : { color: C_HOLE, weight: 3, opacity: .85, dashArray: '2 7', interactive: false }).addTo(fig); else if (Ln.nom) L.circleMarker(LL(P[0]), { radius: 4, color: C_HOLE, weight: 2, fillColor: C_HOLE, fillOpacity: .9, interactive: false }).addTo(fig); });
   { const h = r.holes.find(x => x.nom && !x.part) || r.holes.find(x => x.nom); if (h && h.mid) L.marker(LL(h.mid), { interactive: false, icon: dotIcon(C_HOLE, 8, 'hors zone', 'rel') }).addTo(fig); }
-  r.act.forEach(a => L.circleMarker(LL(a.at), { radius: 6, color: '#111', weight: 1.5, fillColor: '#ffd54f', fillOpacity: .95 }).addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; toast(`${a.kind} · ${a.name} · ${a.lim}${a.ht ? ' · ' + a.ht : ''}`); })); }
+  r.act.filter(a => a.t !== 'Pje').forEach(a => L.circleMarker(LL(a.at), { radius: 6, color: '#111', weight: 1.5, fillColor: '#ffd54f', fillOpacity: .95 }).addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; toast(`${a.kind} · ${a.name} · ${a.lim}${a.ht ? ' · ' + a.ht : ''}`); })); }
 /* texte d'une zone à activer : limites, horaires d'activation, jusqu'où l'ISV l'occupe */
 const aipZoneT = z => `${z.lim}${z.nolim ? ' (limites non lues dans le fichier)' : ''}${z.ht ? ' · ' + z.ht : ''} · occupée ${z.top}`;
 /* Prépa ISV : le bloc « Zones aériennes à activer » */
@@ -2370,7 +2384,7 @@ async function ensureWx(force, date) {
      sur demande (« Maintenant », « Recalculer avec la prévision actuelle ») ou pour une date jamais téléchargée. NE PAS remettre de durée de vie. */
   if (have && !force && wxFits(have)) return have;
   if (have && !force && !wxFits(have) && navigator.onLine === false) return have;
-  if (!force && !isv().ptu && !current.zmt) return have; // rien à calculer tant qu'aucun point n'est placé
+  if (!force && !isv().ptu && !zmtOf(isv())) return have; /* v0.81.0 : ZMT propre à l'équipe comptée aussi */ // rien à calculer tant qu'aucun point n'est placé
   if (wxBusy) return have; wxBusy = true; $('wxInfo').innerHTML = 'Téléchargement de la prévision…';
   try { const r = await wxFetch(current, date); delete wxFailed[date]; return r; }
   catch (e) { wxFailed[date] = e && e.why ? { why: e.why } : true; toast(e && e.why ? (have ? 'Prévision refusée : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : wxWhy(e.why, date)) : have ? 'Pas de réseau : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : 'Prévision impossible à télécharger (réseau ?)'); return have; }
@@ -4367,7 +4381,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   if (SH.power && window.powerLines) powerLines().forEach(l => { const q = l.p.map(a => ({ lat: a[0], lng: a[1] })); line(q, 'rgba(0,0,0,.45)', l.k === 'minor' ? 3 : 4.4); line(q, '#ffc400', l.k === 'minor' ? 1.4 : 2.2); }); /* v0.52.0 */
   current.zrt.forEach(z => { if (z.show !== false) z.lines.forEach(ln => line(ln.p.map(a => ({ lat: a[0], lng: a[1] })), layerKind(z).c, 2.2, [10, 6])); });
   if (!PP && SH.aip) { const AR = aipNow(); if (AR && AR.ok) { const ring = g2 => { const o = []; for (let i = 0; i < g2.length; i += 2) o.push({ lat: g2[i], lng: g2[i + 1] }); o.push(o[0]); return o; }; /* v0.75.0 : contours des zones à faire activer (bleu), zones interdites traversées et parties hors zone (rouge) */
-      AR.proh.forEach(z => line(ring(z.g), C_HOLE, 2.6)); aipGroups(AR).forEach(G => line(ring(G.g), C_AIP, 2.2)); AR.lines.forEach(Ln => { if (Ln.P.length < 2) return; if (Ln.nom) { line(Ln.P, 'rgba(0,0,0,.55)', 7); line(Ln.P, C_HOLE, 4.4); } else line(Ln.P, C_HOLE, 2.2, [2, 7]); }); } }
+      AR.proh.forEach(z => line(ring(z.g), C_HOLE, 2.6)); aipGroups(AR).forEach(G => line(ring(G.g), C_AIP, 2.2)); (AR.pje || []).forEach(z => line(ring(z.g), C_AIP, 2.2)); /* v0.81.0 : parachutage qui couvre la trace, comme une zone à activer */ AR.lines.forEach(Ln => { if (Ln.P.length < 2) return; if (Ln.nom) { line(Ln.P, 'rgba(0,0,0,.55)', 7); line(Ln.P, C_HOLE, 4.4); } else line(Ln.P, C_HOLE, 2.2, [2, 7]); }); } }
   let av = null; /* point haut et altimétrie : servent aussi au bandeau du bas (piège v0.51.0 : déclaré dans le bloc, il n'existait plus après) */
   if (PP) { /* v0.51.0 (Henri) : PDF général du passage pour l'équipage — toutes les équipes à égalité : trace, vecteur, ZMT et PTU, segments d'approche et de dégagement, point de relaxation */
     const cib = (ll, color, name) => { const c = toC(ll), r = 8 * u; g.save(); g.strokeStyle = '#000'; g.lineWidth = 5 * u; g.beginPath(); g.arc(c.x, c.y, r, 0, 2 * Math.PI); g.moveTo(c.x - 1.7 * r, c.y); g.lineTo(c.x + 1.7 * r, c.y); g.moveTo(c.x, c.y - 1.7 * r); g.lineTo(c.x, c.y + 1.7 * r); g.stroke(); g.strokeStyle = color; g.lineWidth = 2.4 * u; g.stroke(); g.restore(); shadowText(name, c.x + 16 * u, c.y + 18 * u, color, 11); };

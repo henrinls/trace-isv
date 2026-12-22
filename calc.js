@@ -488,7 +488,14 @@
            supérieure : CDO = arrondi(hauteur de la trace + perte à l'ouverture) ; ouverture terminée = CDO − perte (≥ la trace) */
         const dOpen = st.f.drop - st.f.dropFF;
         /* v0.69.0 : la CDO est lue à l'Alpha : arrondie à la centaine de LECTURE, puis ramenée en hauteur vraie pour le calcul */
-        const pRef = pOfZ(F, ptu.lat, ptu.lng, elev0), HcA = Math.ceil(altInd(F, O, elev0 + sol.h + dOpen, pRef) / 100 - 1e-6) * 100; hCmd = altTrue(F, O, HcA, pRef) - elev0;
+        /* v0.81.0 (Henri, 22/12) : la hauteur d'ouverture est celle du para LE PLUS EXIGEANT de la file (vert, para choisi, rouge) : la plus
+           haute des hauteurs de trace à leurs points d'ouverture. Avant : celle du para choisi seulement → la zone recalculée passait par
+           son ouverture (au bord) et, par vent fort (PTU hors de la zone), la file ne pouvait jamais y rentrer. Ici chacun des trois
+           s'ouvre dans la zone de cette hauteur, le plus exigeant sur son bord. */
+        let hT = sol.h; { const exs = exitTimes(team, isv.tGreen, isv.tRed), ix = (isv.dropIdx != null && isv.dropIdx >= 0 && isv.dropIdx < team.length) ? isv.dropIdx : defaultDropIdx(team.length),
+            u = unit(ach), v = groundSpeed(st.tas, windAt(F, O.lat, O.lng, st.altRel), ach), sB = v * exs.te[ix], sA = v * (exs.total - exs.te[ix]);
+          out.endsOut = false; for (const P of [fromLocal(O, { x: -u.x * sB, y: -u.y * sB }), fromLocal(O, { x: u.x * sA, y: u.y * sA })]) { if (!(v > 5)) break; const r2 = capThrough(F, ptu, elev0, hPtu, stPlan.hOpen, weak.c, margin, P); if (r2.d <= 30) hT = Math.max(hT, r2.h); else out.endsOut = true; } }
+        const pRef = pOfZ(F, ptu.lat, ptu.lng, elev0), HcA = Math.ceil(altInd(F, O, elev0 + hT + dOpen, pRef) / 100 - 1e-6) * 100; hCmd = altTrue(F, O, HcA, pRef) - elev0;
         const hNeed = Math.max(hPtu + 100, hCmd - dOpen);
         const prev = st.hOpen;
         st = hNeed >= stPlan.hOpen - 1 ? stPlan : relState(stPlan.fl, tFallFor(stPlan.hRel - hNeed, stPlan.tas, vff, openLoss, vzRef, true, stPlan.kff));
@@ -499,6 +506,7 @@
       out.manualGap = sol.d; attach = O; out.ouvO = O; /* v0.41.0 : point d'ouverture qui définit la trace (avant glissement du vecteur) */
       if (sol.d > 30 && sol.pt) out.manualFix = fromLocal(isv.manual, toLocal(O, sol.pt)); /* v0.40.0 : point de largage le plus proche d'où le PTU reste joignable */
       if (sol.d > 100) out.warn = 'Ce point de largage est hors de portée : le PTU ne peut pas être rejoint depuis là.';
+      else if (out.endsOut) out.warn = 'Le vert ou le rouge s\'ouvre hors de portée : rapproche le vecteur du centre de la zone ou raccourcis-le.';
     }
     { const wi = team.findIndex(p => effOf(p).key === weak.c.key); /* v0.54.0 : après le choix (il dépend du point d'ouverture quand le vecteur est posé à la main) */
       out.weak = { canopy: weak.c.c, mte: weak.c.mte, idx: wi, name: team[wi] && team[wi].name || '', several: used.length > 1 }; out.wk = weak.c.key; }
