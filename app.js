@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.83.0';
+const VERSION = '0.83.1';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1417,24 +1417,31 @@ async function coverSearch() {
   let lowH = false;
   coverBusy = true; toast('Recherche de la trace entièrement couverte…', 60000); let best = null, fl = fl0, H = H0, tF = +I.tFall || 0, tries = 0, last = null;
   try {
-    for (let it = 0; it < 60 && !best; it++) {
+    for (let it = 0; it < 150 && !best; it++) { /* v0.83.1 : 150 paliers (60 ne suffisaient pas : essai d'Oloron du 22/12) */
       toast(`Recherche de la trace entièrement couverte… FL ${fl}, ouverture à ${fmtInt(Math.round(altiAt(S0.attachOuv, H) / 10) * 10)} m`);
       const res = []; for (let k = 0; k < 36; k++) { const c = (m0 + k * 10) % 360, s2 = solveOf(c, fl, tF); if (!s2) continue; const v = await aipCover(s2, I, Z); tries++; if (v) res.push({ c, s: s2, v }); if (k % 6 === 5) await new Promise(r => setTimeout(r, 0)); }
       if (!res.length) break; last = res.reduce((m, r) => (r.v.n < m.v.n || (r.v.n === m.v.n && r.s.length > m.s.length) ? r : m));
       const dC = c => Math.abs(((c - Math.round(magOf(S0.cap)) + 540) % 360) - 180); /* longueurs égales à 100 m près : le cap le plus proche du cap actuel */
+      let stNoFit = false;
       for (const r0 of res.filter(r => r.v.n === 0).sort((a, b) => (Math.round(b.s.length / 100) - Math.round(a.s.length / 100)) || (dC(a.c) - dC(b.c)))) {
         let r = r0; if (!fits(r.s)) { toast(`Recherche de la trace entièrement couverte… cap para ${String(r.c).padStart(3, '0')}° M : la file ne rentre pas, essai en tournant le vecteur`); await new Promise(q => setTimeout(q, 0));
-          const ro = rotFit(r.c, fl, tF, r.s); if (!ro) { noFit = true; continue; } const v2 = await aipCover(ro.s, I, Z); if (!v2 || v2.n) { noFit = true; continue; } r = { c: r.c, s: ro.s, v: v2, h: ro.h, di: ro.di }; }
+          const ro = rotFit(r.c, fl, tF, r.s); if (!ro) { noFit = stNoFit = true; continue; } const v2 = await aipCover(ro.s, I, Z); if (!v2 || v2.n) { noFit = stNoFit = true; continue; } r = { c: r.c, s: ro.s, v: v2, h: ro.h, di: ro.di }; }
         const rr = await reliefOf(r.s, I); if (rr && rr.ok && !rr.parts.length) { best = Object.assign({ fl, tF, H: r.s.hOpen }, r); break; } }
       if (best) break;
+      if (window.__cvLog) window.__cvLog.push({ fl, H: Math.round(H), tF, n: res.length, cov: res.filter(r => r.v.n === 0).length, stNoFit, lg: last.v.lg, tr: last.v.tr }); /* diagnostic (tests) */
       let ch = false;
+      /* v0.83.1 (Henri, 22/12 : « même si je largue au FL 120 à la verticale de la zone, ça marche, bien sûr ») : des traces sont couvertes mais la file
+         ne rentre dans la zone de relaxation sur aucune, même vecteur tourné → on baisse le FL de 5 en 5, l'ouverture suit (temps de chute de
+         l'équipe) : plus bas, moins de vent, la zone de relaxation se rapproche du PTU. Avant, la recherche s'arrêtait là (les baisses ne venaient
+         que des trous de couverture). */
+      if (stNoFit && last.v.n === 0 && fl - 5 >= 30) { const t2 = tFor(fl - 5, H); fl -= 5; if (t2 != null) tF = t2; const s2 = solveOf(m0, fl, tF); if (s2) H = Math.min(H, s2.hOpen); continue; } /* v0.83.1 : FL −5 en GARDANT l'ouverture (avant : temps de chute de l'équipe remis → ouverture remontée, trace de nouveau hors zone, tout à refaire) */
       if (last.v.lg > 0 && fl - 5 >= 30) { const t2 = tFor(fl - 5, H); if (t2 != null) { fl -= 5; tF = t2; ch = true; const s2 = solveOf(m0, fl, tF); if (s2) H = Math.min(H, s2.hOpen); } }
-      if (last.v.tr > 0 && H - 100 > hP + 300) { const t2 = tFor(fl, H - 100); if (t2 != null) { const s2 = solveOf(m0, fl, t2); if (s2 && s2.hOpen < H - 50) { H = s2.hOpen; tF = t2; ch = true; lowH = true; } } }
+      if (last.v.tr > 0 && H - 100 > hP + 300) { const dH = last.v.tr > 40 ? 300 : last.v.tr > 15 ? 200 : 100; /* v0.83.1 : plus vite tant qu'une grande partie de la trace est hors zone */ const t2 = tFor(fl, Math.max(hP + 400, H - dH)); if (t2 != null) { const s2 = solveOf(m0, fl, t2); if (s2 && s2.hOpen < H - 50) { H = s2.hOpen; tF = t2; ch = true; lowH = true; } } }
       if (!ch) break; }
   } catch (e) { console.error(e); }
   coverBusy = false;
   const ouvT = s2 => fmtInt(Math.round(altiAt(s2.attachOuv || s2.ouv, s2.hOpen) / 10) * 10), capT = c => String(c).padStart(3, '0') + '° M';
-  if (!best && noFit) { choose(`Des traces sont entièrement couvertes par les zones, mais sur aucune toute la file ne s'ouvre dans la zone de relaxation${hand ? ' avec le cap avion que tu as fixé à la main (il n\'est pas tourné)' : ', même en tournant le vecteur avec le vert ou le rouge sur la trace'}. Rien n'a été changé.`, []); return; }
+  if (!best && noFit) { choose(`Des traces sont entièrement couvertes par les zones, mais sur aucune toute la file ne s'ouvre dans la zone de relaxation${hand ? ' avec le cap avion que tu as fixé à la main (il n\'est pas tourné)' : ', même en tournant le vecteur avec le vert ou le rouge sur la trace'}, même en descendant jusqu'au FL ${fl}. Rien n'a été changé.`, []); return; }
   if (!best) { choose(`Aucune trace entièrement couverte trouvée${last ? ` (la meilleure, cap para ${capT(last.c)}, FL ${last.s.fl}, ouverture à ${ouvT(last.s)} m, laisse encore une partie hors zone${last.v.lg && last.v.tr ? ' sur le largage et sur la trace' : last.v.lg ? ' sur le largage' : ' sur la trace'})` : ''}. Rien n'a été changé.`, []); return; }
   const chg = []; if (best.c !== Math.round(magOf(S0.cap))) chg.push(`cap para ${capT(best.c)} au lieu de ${hdg(S0.cap)}`);
   if (best.h != null) chg.push(`cap avion ${capT(best.h)} au lieu de ${hdg(S0.acHeading)} (le plus face au vent qui fait s'ouvrir toute la file dans la zone de relaxation)`);
@@ -1722,13 +1729,14 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) retur
      (comme les points d'activité). TOUTES les zones du fichier autour de la ZMT (prm.aipKm) sont dessinées en pointillé ; en trait plein, celles
      dont la trace affichée a besoin (inchangé). Les zones des autres traces de la zone de relaxation gardent leur texte « autres traces ». */
   const kOf = g => g.length + '|' + g[0] + '|' + g[1], byG = new Map(); (r.all || []).forEach(z => { if (!z.g || z.g.length < 6) return; const k = kOf(z.g); if (!byG.has(k)) byG.set(k, []); if (!byG.get(k).some(q => q.id === z.id)) byG.get(k).push(z); });
-  /* PIÈGES : (a) les traits de toucher sont dans un calque SOUS les autres tracés (vecteur, trace, poignées passent devant) ;
+  /* PIÈGES : (a) les traits de toucher sont dans le calque des tracés, mais tout au fond (bringToBack) : vecteur, trace et poignées passent devant.
+     v0.83.1 : PAS dans un calque à part sous les tracés : le dessin des tracés (svg plein écran) recouvrait ce calque et prenait tous les vrais
+     clics (seul le texte, dans le calque des marqueurs, répondait) ; le déplacement de la carte à la main reste prioritaire (un glissement n'est pas un clic) ;
      (b) pendant une pose (ZMT, PTU, point…), un toucher sur une zone est rendu à la carte, sinon on ne pourrait rien poser sur un contour */
-  if (!map.getPane('aipHit')) map.createPane('aipHit').style.zIndex = 390;
   const info = g => (byG.get(kOf(g)) || []).map(aipInfo).join(' — '), clk = t => e => { let pl = null; try { pl = placing; } catch (x) {}
     if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; }
     if (Date.now() < suppressClickUntil || !t) return; toast(t, 7000); };
-  const hit = (g, t) => { if (!t) return; const P = aipLL(g); L.polyline(P.concat([P[0]]), { pane: 'aipHit', opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t)); };
+  const hit = (g, t) => { if (!t) return; const P = aipLL(g); L.polyline(P.concat([P[0]]), { aipHit: true, opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t)).bringToBack(); };
   const solid = new Set();
   r.proh.forEach(z => { solid.add(kOf(z.g)); const t = info(z.g); L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); hit(z.g, t); edgeLabel(aipLL(z.g), `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 8 * (z.name.length + 3), clk(t)); });
   /* parachutages qui couvrent la trace affichée : trait plein, point bleu au centre (v0.81.0) */
