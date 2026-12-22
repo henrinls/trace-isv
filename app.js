@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.4';
+const VERSION = '0.91.5';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1830,8 +1830,8 @@ function aipFill() { const box = $('aipBox'); if (!box) return; const f = aipFil
       if (r.act.length) { H.push('<p class="aiph">Activités signalées à proximité (pour information) :</p>'); r.act.forEach(a => H.push(`<p class="aipz inf"><b>${esc(a.kind)} · ${esc(a.name)}</b> · ${esc(a.lim)}${a.ht ? ' · ' + esc(a.ht) : ''} · à ${a.d < 0.05 ? 'la verticale' : fmt1(a.d) + ' km'}</p>`)); }
       if (r.noGnd) H.push('<p class="hint">Altitudes du sol indisponibles : les limites « au-dessus du sol » (ASFC) sont comptées depuis le sol de la ZMT.</p>'); } }
   box.innerHTML = H.join(''); box.querySelectorAll('.aipPick').forEach(b => { b.onclick = () => { try { ZF.ui.pick(); } catch (e) { console.error(e); } }; }); }
-/* Briefing (donc PDF) : paragraphe « Espace aérien », seulement si « Zones de l'AIP » est affiché */
-function aipBrief() { const r = aipNow(), R = []; if (!r || !r.ok || !current.show.aip) return R;
+/* Briefing (donc PDF) : paragraphe « Espace aérien » */
+function aipBrief() { const r = aipNow(), R = []; if (!r || !r.ok) return R; /* v0.91.5 (Henri, 22/12) : toujours dans le Briefing, même si « Zones de l'AIP » est masqué sur la carte : le Briefing découle de la préparation, pas de l'affichage */
   r.proh.forEach(z => R.push(z.nom ? ['⚠️ Zone interdite traversée', `<b class="warn">${esc(z.name)} (${esc(z.lim)}) : ${esc(z.where)}</b>`] : ['Zone interdite sous l\'ISV', `${esc(z.name)} (${esc(z.lim)}) : ${esc(z.where)}`]));
   r.need.forEach(z => R.push([`À faire activer : ${esc(z.name)}`, `${esc(aipZoneT(z))} · ${z.cur ? 'couvre' : 'pas pour la trace affichée'} : ${esc(z.where)}${z.ges ? ` · gestionnaire : ${esc(z.ges)}` : ''}${z.tel ? ` · tél. ${esc(z.tel)}` : ''}`]));
   r.holes.forEach(h => R.push(h.nom ? ['⚠️ Hors zone', `<b class="warn">${esc(h.txt)}</b>`] : ['Sous l\'ISV, hors zone', esc(h.txt)]));
