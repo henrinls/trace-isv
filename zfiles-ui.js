@@ -79,6 +79,10 @@
       if (Date.now() - t0 >= wait) return { f, tries, mem: 0, bad: { size, got, err, s: Math.round((Date.now() - t0) / 1000) } };
       await new Promise(r => setTimeout(r, 1000)); } }
   const badTxt = (b, tries) => `le téléphone n'a pas remis le contenu de ce fichier (${b.size ? `${mo(b.size)} annoncés, ${fmtInt(b.got)} octet${b.got > 1 ? 's' : ''} lu${b.got > 1 ? 's' : ''}` : 'taille annoncée : 0'}${b.err ? `, erreur ${b.err}` : ''} ; ${tries} essai${tries > 1 ? 's' : ''} en ${b.s} s) : recharge-le seul par « ＋ D'autres fichiers »`;
+  /* v0.85.0 : fichiers glissés dans la fenêtre (voir dropFiles dans app.js) : même import que le choix de fichiers ; la lecture part
+     tout de suite (comme à la sélection), le nom de la zone n'est demandé qu'ensuite si la zone n'en a pas */
+  window.ZFbusy = () => busy;
+  window.ZFdrop = L => { if (busy) return toast('Un import est déjà en cours'); resumeFor = null; memUsed = 0; const S = L.map(secure); askZoneName().then(ok => { if (ok) importFiles(L, S); }); };
   $('zfFile').addEventListener('change', e => { const L = [...(e.target.files || [])]; if (!L.length) return; if (resumeFor) { const id = resumeFor; resumeFor = null; resumeWith(id, L[0]); } else { memUsed = 0; importFiles(L, L.map(secure)); } });
   const UNREAD = { ecw: 'format ECW (fermé) : illisible ici. Dans Global Mapper, exporte en GeoTIFF ou en MBTiles.', jp2: 'JPEG 2000 : illisible ici. Exporte en GeoTIFF ou en MBTiles.', sid: 'MrSID : illisible ici. Exporte en GeoTIFF ou en MBTiles.',
     photo: 'simple image, sans géoréférencement (un GeoTIFF envoyé comme photo est converti par le téléphone : envoie le fichier .tif lui-même). Pour caler une photo à la main : Zones › Fond de carte › Carte géoréf.', vide: 'fichier vide', inconnu: 'format non reconnu', aixm: 'export AIXM 4.5 du SIA : l\'appli lit l\'autre fichier du même .zip (XML_SIA_….xml). Charge le .zip du SIA tel quel.' };

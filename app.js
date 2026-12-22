@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.84.0';
+const VERSION = '0.85.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -4769,8 +4769,8 @@ $('btnExportIsv').addEventListener('click', async () => { persist(); const I = i
   const who = String(n).trim(); store.set('isv.author', who);
   await shareJson(isvExportObj(T, who), isvExportName(T)); });
 $('btnImportIsv').addEventListener('click', () => { $('importIsvFile').value = ''; $('importIsvFile').click(); });
-$('importIsvFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+$('importIsvFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impIsvData(d); });
+function impIsvData(d) {
   if (d.app && d.app !== 'trace-isv') return toast('Ce fichier vient d\'une autre appli');
   if (!Array.isArray(d.isvs) || !d.isvs.length) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des zones : importe-le depuis l\'onglet Zones' : d.profile ? 'Ce fichier contient des paramètres : importe-le depuis l\'onglet Paramètres' : 'Fichier illisible'); return; }
   const map = {}, X = d.isvs.map(i => { const o = upIsv(clone(i)); map[o.id] = uid('i'); return o; }), Z = d.zone && d.zone.zmt ? d.zone : null;
@@ -4781,9 +4781,9 @@ $('importIsvFile').addEventListener('change', async e => {
   if (!current.zmt && Z) X.forEach(o => { if (o.ozmt && Calc.dist(o.ozmt, Z.zmt) <= 30 && !current.zmt) { current.zmt = { lat: Z.zmt.lat, lng: Z.zmt.lng }; current.zmtElev = Z.zmtElev; current.zmtElevKey = Z.zmtElevKey; } if (o.ozmt && current.zmt && Calc.dist(o.ozmt, current.zmt) <= 30) { delete o.ozmt; delete o.ozmtElev; delete o.ozmtElevKey; } });
   { const L0 = X.find(o => !o.link) || X[0]; if (d.wx && d.wx.time) L0.wxf = d.wx; } /* v0.51.5 : vents de l'export gardés */
   current.isvs.push(...X); current.cur = X[0].id; passMem = {}; solKey = null; resetMarkers(); placing = null; persist(); fillInputs(); draw(); if (sol && (sol.ok || sol.pend)) fitFigure(); refreshPtuElev();
-  toast(`${X.length > 1 ? `${X.length} ISV importées (passage complet)` : 'ISV importée'}${fromWho(d)} dans « ${current.name || 'la zone ouverte'} »`); });
-$('importZonesFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+  toast(`${X.length > 1 ? `${X.length} ISV importées (passage complet)` : 'ISV importée'}${fromWho(d)} dans « ${current.name || 'la zone ouverte'} »`); }
+$('importZonesFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impZonesData(d); });
+function impZonesData(d) {
   if (d.app && d.app !== 'trace-isv') return toast('Ce fichier vient d\'une autre appli');
   if (!Array.isArray(d.zones)) { toast(d.profile ? 'Ce fichier contient des paramètres : importe-le depuis l\'onglet Paramètres' : 'Fichier illisible'); return; }
   let added = 0, kept = 0;
@@ -4796,13 +4796,37 @@ $('importZonesFile').addEventListener('change', async e => {
   });
   store.set('isv.zones', zones); fillInputs(); redraw();
   toast(`Zones${fromWho(d)} : ${added} ajoutée(s)${kept ? `, ${kept} déjà présente(s) gardée(s) telles quelles` : ''}`);
-});
-$('importProfFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+}
+$('importProfFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impProfData(d); });
+function impProfData(d) {
   if (!d.profile || typeof d.profile !== 'object' || !Array.isArray(d.profile.canopies)) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des zones : importe-le depuis l\'onglet Zones' : 'Fichier illisible'); return; }
   Object.keys(DEFAULT_PARAMS).forEach(k => { if (d.profile[k] !== undefined) prm[k] = d.profile[k]; }); canMigrate(prm.canopies); canDeriveAll(); /* v0.63.0 : profil importé d'avant les mesures */ saveProfile(); changed();
   toast(`Paramètres${fromWho(d)} importés`);
-});
+}
+/* v0.85.0 (Henri, 22/12/2026) : un fichier glissé dans la fenêtre du navigateur (ordinateur) est importé comme s'il avait été choisi,
+   quel que soit l'écran ouvert. Les exports de l'appli (ISV, zones, paramètres) sont reconnus à leur contenu et vont à leur import ;
+   tout le reste (zip du SIA, GRIB, GeoTIFF, MBTiles, KML, GPX, SUP AIP…) va à « Fichiers de la zone », comme Zones › Charger des fichiers.
+   Une question ouverte (fenêtre de dialogue) est d'abord annulée ; pendant un import en cours, rien n'est lancé. */
+async function dropFiles(L) {
+  if (window.ZFbusy && window.ZFbusy()) return toast('Un import est déjà en cours');
+  if (!$('dialog').classList.contains('hidden')) { const c = $('dlgCancel'); if (c.onclick && !c.classList.contains('hidden')) c.onclick(); else return toast('Réponds d\'abord à la question affichée'); }
+  if (!$('chDlg').classList.contains('hidden') && $('chX').onclick) $('chX').onclick(); /* choix en attente (hors import) : annulé */
+  const rest = [], kinds = [];
+  for (const f of L) { let d = null;
+    if (f.size < 50e6 && /\.json$/i.test(f.name || '')) { try { d = JSON.parse(await f.text()); } catch (er) { d = null; } }
+    if (d && (d.app === 'trace-isv' || Array.isArray(d.isvs) || Array.isArray(d.zones) || (d.profile && Array.isArray(d.profile.canopies)))) {
+      if (d.app && d.app !== 'trace-isv') { toast('Ce fichier vient d\'une autre appli'); continue; }
+      if (Array.isArray(d.isvs) && d.isvs.length) { impIsvData(d); kinds.push('isv'); } else if (Array.isArray(d.zones)) { impZonesData(d); kinds.push('zones'); } else if (d.profile) { impProfData(d); kinds.push('prof'); } else toast(`« ${f.name} » : fichier illisible`); }
+    else rest.push(f); }
+  if (rest.length && window.ZFdrop) window.ZFdrop(rest);
+  return kinds;
+}
+{ let depth = 0; const hint = document.createElement('div'); hint.id = 'dropHint'; hint.className = 'hidden'; hint.innerHTML = '<div>Lâche le fichier pour l\'importer</div>'; document.body.append(hint);
+  const isF = e => { const t = e.dataTransfer && e.dataTransfer.types; return !!t && [...t].includes('Files'); };
+  window.addEventListener('dragenter', e => { if (!isF(e)) return; e.preventDefault(); depth++; hint.classList.remove('hidden'); }, true);
+  window.addEventListener('dragover', e => { if (!isF(e)) return; e.preventDefault(); e.stopPropagation(); try { e.dataTransfer.dropEffect = 'copy'; } catch (er) {} }, true);
+  window.addEventListener('dragleave', e => { if (!isF(e)) return; depth = Math.max(0, depth - 1); if (!depth || !e.relatedTarget) { depth = 0; hint.classList.add('hidden'); } }, true);
+  window.addEventListener('drop', e => { if (!isF(e)) return; e.preventDefault(); e.stopPropagation(); depth = 0; hint.classList.add('hidden'); const L = [...(e.dataTransfer.files || [])]; if (L.length) dropFiles(L); }, true); }
 $('btnWipe').addEventListener('click', async () => {
   if (!(await ask('Effacer TOUTES les zones enregistrées (et la zone en cours) ? C\'est définitif. Tes paramètres sont gardés. Pense à exporter les zones avant si besoin.'))) return;
   Object.keys(localStorage).filter(k => k.startsWith('isv.') && !/^isv\.(profile|author|basemap)/.test(k)).forEach(k => { try { localStorage.removeItem(k); } catch (er) {} });
