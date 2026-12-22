@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.86.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.87.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.86.0">
+<link rel="stylesheet" href="style.css?v=0.87.0">
 </head>
 <body>
 <div id="map"></div>
@@ -244,7 +244,7 @@
     <p class="zxst" id="x_zpnS"></p>
     <p class="hint">Cocher une zone la dessine avec les valeurs par défaut (Param. › ZDR et ZPN), recentre la carte sur son départ et ouvre son bandeau de réglage : départ, fin, côté, écart. La ZDR est toujours du côté opposé à la ZPN. Toucher une zone sur la carte rouvre son bandeau. Elles suivent la trace si elle bouge.</p>
 
-    <!-- v0.86.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
+    <!-- v0.87.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
     <h3>Zones aériennes à activer</h3>
     <div id="aipBox"></div>
     <p class="hint">L'appli croise l'ISV avec les zones permanentes de l'AIP (ENR 5.1, 5.2 et 5.5, fichier du SIA) et avec les ZRT importées (KML ou SUP AIP, affichées et valables à la date du saut), puis donne le plus petit ensemble de zones à faire activer. Les zones à faire activer sont celles de la trace affichée ; la carte montre en pointillé, pour information, celles des autres traces de la zone de relaxation. Le parachutage déclaré d'un terrain (ENR 5.5) compte comme couvert : rien à activer, pas de rouge. Le fichier de l'AIP est commun à toutes les zones : un seul par cycle. Volume compté : le vecteur de largage et la chute, puis la trace sous voile jusqu'au PTU (ZPN et ZDR comprises), sur la largeur du couloir du contrôle du relief, avec une marge au-dessus de la trace (Param. › Zones aériennes) ; rien en dessous. Une zone de posé alternative qui n'est pas couverte à sa verticale le dit en orange sur la carte. L'approche et le dégagement de l'avion ne sont pas comptés. Les horaires viennent du fichier du SIA, en abréviations de l'AIP ; l'activation elle-même (NOTAM, protocole) reste à demander au gestionnaire.</p>
@@ -517,30 +517,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.86.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.86.0"></script>
-<script src="vendor/mgrs.min.js?v=0.86.0"></script>
-<script src="geo.js?v=0.86.0"></script>
-<script src="undo.js?v=0.86.0"></script>
-<script src="clubs.js?v=0.86.0"></script>
-<script src="wmm.js?v=0.86.0"></script>
-<script src="calc.js?v=0.86.0"></script>
-<script src="canopy.js?v=0.86.0"></script>
-<script src="pass.js?v=0.86.0"></script>
-<script src="zpn.js?v=0.86.0"></script>
-<script src="aip.js?v=0.86.0"></script>
-<script src="terrain.js?v=0.86.0"></script>
-<script src="grib.js?v=0.86.0"></script>
-<script src="tiles.js?v=0.86.0"></script>
-<script src="supaip.js?v=0.86.0"></script>
-<script src="zfiles.js?v=0.86.0"></script>
-<script src="windpick.js?v=0.86.0"></script>
-<script src="pdfview.js?v=0.86.0"></script>
-<script src="lpmove.js?v=0.86.0"></script>
-<script src="fonds.js?v=0.86.0"></script>
-<script src="app.js?v=0.86.0"></script>
-<script src="mypos.js?v=0.86.0"></script>
-<script src="offline.js?v=0.86.0"></script>
-<script src="zfiles-ui.js?v=0.86.0"></script>
+<script src="vendor/leaflet.js?v=0.87.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.87.0"></script>
+<script src="vendor/mgrs.min.js?v=0.87.0"></script>
+<script src="geo.js?v=0.87.0"></script>
+<script src="undo.js?v=0.87.0"></script>
+<script src="clubs.js?v=0.87.0"></script>
+<script src="wmm.js?v=0.87.0"></script>
+<script src="calc.js?v=0.87.0"></script>
+<script src="canopy.js?v=0.87.0"></script>
+<script src="pass.js?v=0.87.0"></script>
+<script src="zpn.js?v=0.87.0"></script>
+<script src="aip.js?v=0.87.0"></script>
+<script src="terrain.js?v=0.87.0"></script>
+<script src="grib.js?v=0.87.0"></script>
+<script src="tiles.js?v=0.87.0"></script>
+<script src="supaip.js?v=0.87.0"></script>
+<script src="zfiles.js?v=0.87.0"></script>
+<script src="windpick.js?v=0.87.0"></script>
+<script src="pdfview.js?v=0.87.0"></script>
+<script src="lpmove.js?v=0.87.0"></script>
+<script src="fonds.js?v=0.87.0"></script>
+<script src="app.js?v=0.87.0"></script>
+<script src="mypos.js?v=0.87.0"></script>
+<script src="offline.js?v=0.87.0"></script>
+<script src="zfiles-ui.js?v=0.87.0"></script>
 </body>
 </html>
