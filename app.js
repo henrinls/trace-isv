@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.81.0';
+const VERSION = '0.82.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1247,6 +1247,11 @@ function relKey() {
   return relKeyMem.k;
 }
 function relNow() { return !reliefOff && relief && relief.key === relKey() ? relief : null; }
+/* v0.82.0 (Henri, 22/12) : file dont une ouverture sort de la zone de relaxation → alerte rouge (bandeau sans croix, anneaux rouges,
+   étape Vecteur bloquée, ligne dans Prépa ISV, Briefing et PDF). Avant : un simple avertissement jaune qu'on pouvait fermer. */
+function outBad() { return !!(sol && sol.ok && sol.outIdx && sol.outIdx.length); }
+function outTxt() { const n = isv().team.length, nm = i => (i === 0 ? 'le vert' : i === n - 1 ? 'le rouge' : 'le ' + pName(i)), L = sol.outIdx.map(nm);
+  return `Ouvertures hors de la zone de relaxation : ${L.length > 1 ? L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1] : L[0]} (jusqu'à ${fmtInt(Math.ceil(sol.outMax / 10) * 10)} m dehors). Tous les paras doivent s'ouvrir dans la zone : déplace ou tourne le vecteur, change le para sur la trace, ou Ajuster › Trace couverte.`; }
 function relBad() { const r = relNow(); return !!(r && r.ok && r.parts.length); }
 async function reliefOf(S, I, maxPts) {
   const C = relCorr(S, I); if (!C) return null;
@@ -1391,13 +1396,24 @@ async function coverSearch() {
   compute(); if (!sol || !sol.ok) { toast('Pas de trace calculée'); return; }
   if (!aipKey()) { choose(`Pour chercher une trace couverte, il faut le fichier des zones de l'AIP (☰ Zones › Charger des fichiers) ou une ZRT.`, []); return; }
   const f = aipFile(), data = f ? await aipLoad(f) : null, Z = aipZonesFor(I, data, aipZrtZones()); if (!Z.zones.length) { choose('Aucune zone aérienne autour de la ZMT.', []); return; }
-  const S0 = sol, e0 = elev0(), base = Object.assign(calcInput(I), { manual: null, keepH: false, along: null, vecHeading: null, reversed: false }), hP = Math.max(0, +I.hPtu || 0);
+  /* v0.82.0 (Henri, 22/12) : cap avion fixé à la main (pas par une recherche précédente) → gardé, jamais tourné */
+  const hand = I.vecHeading != null && !(I.vecAutoH != null && Math.abs(I.vecHeading - I.vecAutoH) < 0.01);
+  const S0 = sol, e0 = elev0(), base = Object.assign(calcInput(I), { manual: null, keepH: false, along: null, vecHeading: hand ? I.vecHeading : null, reversed: hand ? !!I.reversed : false }), hP = Math.max(0, +I.hPtu || 0);
   const fl0 = +S0.fl, H0 = +S0.hOpen, m0 = Math.round(magOf(S0.cap) / 10) * 10 % 360;
   const solveOf = (c, fl, tF) => { try { const s2 = Calc.solve(Object.assign({}, base, { capManual: trueOf(c), fl, tFall: tF }), prm, F, e0); return s2 && s2.ok ? s2 : null; } catch (e) { return null; } };
   /* temps de chute qui donne la hauteur d'ouverture H au FL fl (quelques itérations, environ 55 m/s en chute établie) */
   /* PIÈGE (essai Lapalisse) : sans plancher, baisser le FL en gardant l'ouverture menait à 0 s de chute. Le temps de chute ne descend jamais
      sous celui de l'équipe s'il est court (au plus 4 s de plancher) : au-delà, l'ouverture baisse avec le FL, et l'appli le dit. */
   const tMin = Math.min(+I.tFall || 0, 4), tFor = (fl, H) => { let t = +I.tFall || 0; for (let k = 0; k < 5; k++) { const s2 = solveOf(m0, fl, t); if (!s2) return null; const d = s2.hOpen - H; if (Math.abs(d) < 8) break; t = Math.max(tMin, t + d / 55); if (t === tMin && d < 0) break; } return t; };
+  /* v0.82.0 (Henri, 22/12, choix b) : la file entière doit s'ouvrir dans la zone de relaxation. Sinon, on met le vert (ou le rouge) sur la
+     trace et on tourne le cap avion, de 10° en 10° en caps magnétiques ronds, en partant du plus face au vent (file la plus courte) :
+     le premier qui fait tout rentrer est pris. Avant de baisser le FL ou l'ouverture. Essai d'Oloron du 22/12 (vent de 63 m/s) : le para
+     du milieu au bord de la zone laissait toujours une moitié de la file dehors, quel que soit le cap avion ; vert sur la trace + 340° : tout rentre. */
+  const fits = s2 => !(s2.outIdx && s2.outIdx.length), nT = I.team.length; let noFit = false;
+  const rotFit = (c, fl, tF, s1) => { if (hand) return null; const wd = s1 && s1.windRel ? s1.windRel.dir : 0, H = [];
+    for (let h = 0; h < 360; h += 10) H.push(h); H.sort((a, b) => Math.abs(((trueOf(a) - wd + 540) % 360) - 180) - Math.abs(((trueOf(b) - wd + 540) % 360) - 180));
+    for (const h of H) for (const di of nT > 1 ? [0, nT - 1] : [0]) { let s2 = null; try { s2 = Calc.solve(Object.assign({}, base, { capManual: trueOf(c), fl, tFall: tF, vecHeading: trueOf(h), reversed: false, dropIdx: di }), prm, F, e0); } catch (e) {} if (s2 && s2.ok && fits(s2)) return { s: s2, h, di }; }
+    return null; };
   let lowH = false;
   coverBusy = true; toast('Recherche de la trace entièrement couverte…', 60000); let best = null, fl = fl0, H = H0, tF = +I.tFall || 0, tries = 0, last = null;
   try {
@@ -1406,7 +1422,10 @@ async function coverSearch() {
       const res = []; for (let k = 0; k < 36; k++) { const c = (m0 + k * 10) % 360, s2 = solveOf(c, fl, tF); if (!s2) continue; const v = await aipCover(s2, I, Z); tries++; if (v) res.push({ c, s: s2, v }); if (k % 6 === 5) await new Promise(r => setTimeout(r, 0)); }
       if (!res.length) break; last = res.reduce((m, r) => (r.v.n < m.v.n || (r.v.n === m.v.n && r.s.length > m.s.length) ? r : m));
       const dC = c => Math.abs(((c - Math.round(magOf(S0.cap)) + 540) % 360) - 180); /* longueurs égales à 100 m près : le cap le plus proche du cap actuel */
-      for (const r of res.filter(r => r.v.n === 0).sort((a, b) => (Math.round(b.s.length / 100) - Math.round(a.s.length / 100)) || (dC(a.c) - dC(b.c)))) { const rr = await reliefOf(r.s, I); if (rr && rr.ok && !rr.parts.length) { best = Object.assign({ fl, tF, H: r.s.hOpen }, r); break; } }
+      for (const r0 of res.filter(r => r.v.n === 0).sort((a, b) => (Math.round(b.s.length / 100) - Math.round(a.s.length / 100)) || (dC(a.c) - dC(b.c)))) {
+        let r = r0; if (!fits(r.s)) { toast(`Recherche de la trace entièrement couverte… cap para ${String(r.c).padStart(3, '0')}° M : la file ne rentre pas, essai en tournant le vecteur`); await new Promise(q => setTimeout(q, 0));
+          const ro = rotFit(r.c, fl, tF, r.s); if (!ro) { noFit = true; continue; } const v2 = await aipCover(ro.s, I, Z); if (!v2 || v2.n) { noFit = true; continue; } r = { c: r.c, s: ro.s, v: v2, h: ro.h, di: ro.di }; }
+        const rr = await reliefOf(r.s, I); if (rr && rr.ok && !rr.parts.length) { best = Object.assign({ fl, tF, H: r.s.hOpen }, r); break; } }
       if (best) break;
       let ch = false;
       if (last.v.lg > 0 && fl - 5 >= 30) { const t2 = tFor(fl - 5, H); if (t2 != null) { fl -= 5; tF = t2; ch = true; const s2 = solveOf(m0, fl, tF); if (s2) H = Math.min(H, s2.hOpen); } }
@@ -1415,12 +1434,17 @@ async function coverSearch() {
   } catch (e) { console.error(e); }
   coverBusy = false;
   const ouvT = s2 => fmtInt(Math.round(altiAt(s2.attachOuv || s2.ouv, s2.hOpen) / 10) * 10), capT = c => String(c).padStart(3, '0') + '° M';
+  if (!best && noFit) { choose(`Des traces sont entièrement couvertes par les zones, mais sur aucune toute la file ne s'ouvre dans la zone de relaxation${hand ? ' avec le cap avion que tu as fixé à la main (il n\'est pas tourné)' : ', même en tournant le vecteur avec le vert ou le rouge sur la trace'}. Rien n'a été changé.`, []); return; }
   if (!best) { choose(`Aucune trace entièrement couverte trouvée${last ? ` (la meilleure, cap para ${capT(last.c)}, FL ${last.s.fl}, ouverture à ${ouvT(last.s)} m, laisse encore une partie hors zone${last.v.lg && last.v.tr ? ' sur le largage et sur la trace' : last.v.lg ? ' sur le largage' : ' sur la trace'})` : ''}. Rien n'a été changé.`, []); return; }
-  const chg = []; if (best.c !== Math.round(magOf(S0.cap))) chg.push(`cap para ${capT(best.c)} au lieu de ${hdg(S0.cap)}`); if (best.s.fl !== fl0) chg.push(`FL ${best.s.fl} au lieu de FL ${fl0}`); if (Math.abs(best.s.hOpen - H0) > 30) chg.push(`ouverture à ${ouvT(best.s)} m au lieu de ${ouvT(S0)} m${lowH ? '' : ` (seulement parce que le FL est plus bas : temps de chute gardé à ${fmt1(best.tF)} s)`}`); else if (Math.abs(best.tF - (+I.tFall || 0)) > 0.4) chg.push(`temps de chute ${fmt1(best.tF)} s au lieu de ${fmt1(+I.tFall || 0)} s, pour garder la même ouverture`);
-  const txt = `Cap para ${capT(best.c)}, FL ${best.s.fl}, ouverture à ${ouvT(best.s)} m : trace de ${fmt1(best.s.length / 1000)} km, entièrement couverte (trace actuelle : ${fmt1(S0.length / 1000)} km).\n${chg.length ? 'Changé : ' + chg.join(' ; ') + '.' : 'Rien à changer : la trace actuelle est déjà entièrement couverte.'}${best.s.fl !== fl0 || Math.abs(best.s.hOpen - H0) > 30 ? ' Le FL ou l\'ouverture n\'ont été baissés qu\'en dernier recours : aucun cap rond ne suffisait.' : ''} Le vecteur se place tout seul. ↶ annule.`;
+  const chg = []; if (best.c !== Math.round(magOf(S0.cap))) chg.push(`cap para ${capT(best.c)} au lieu de ${hdg(S0.cap)}`);
+  if (best.h != null) chg.push(`cap avion ${capT(best.h)} au lieu de ${hdg(S0.acHeading)} (le plus face au vent qui fait s'ouvrir toute la file dans la zone de relaxation)`);
+  if (best.di != null && best.di !== S0.dropIdx) chg.push(`${best.di === 0 ? 'vert' : 'rouge'} sur la trace (au lieu du ${pName(S0.dropIdx)})`); if (best.s.fl !== fl0) chg.push(`FL ${best.s.fl} au lieu de FL ${fl0}`); if (Math.abs(best.s.hOpen - H0) > 30) chg.push(`ouverture à ${ouvT(best.s)} m au lieu de ${ouvT(S0)} m${lowH ? '' : ` (seulement parce que le FL est plus bas : temps de chute gardé à ${fmt1(best.tF)} s)`}`); else if (Math.abs(best.tF - (+I.tFall || 0)) > 0.4) chg.push(`temps de chute ${fmt1(best.tF)} s au lieu de ${fmt1(+I.tFall || 0)} s, pour garder la même ouverture`);
+  const txt = `Cap para ${capT(best.c)}, FL ${best.s.fl}, ouverture à ${ouvT(best.s)} m : trace de ${fmt1(best.s.length / 1000)} km, entièrement couverte (trace actuelle : ${fmt1(S0.length / 1000)} km).\n${chg.length ? 'Changé : ' + chg.join(' ; ') + '.' : 'Rien à changer : la trace actuelle est déjà entièrement couverte.'}${best.s.fl !== fl0 || Math.abs(best.s.hOpen - H0) > 30 ? ' Le FL ou l\'ouverture n\'ont été baissés qu\'en dernier recours : aucun cap rond ne suffisait.' : ''} Toute la file s'ouvre dans la zone de relaxation. Le vecteur se place tout seul. ↶ annule.`;
   if (!chg.length) { choose(txt, []); return; }
   const k = await choose(txt, [['ok', 'Appliquer']]); if (k !== 'ok') return;
-  I.capManual = trueOf(best.c); I.fl = best.s.fl; I.tFall = Math.round(best.tF * 10) / 10; I.manual = null; I.keepH = false; I.along = null; I.vecHeading = null; I.reversed = false; I.cdoRef = null; solKey = null; changed(true); toast(`Trace entièrement couverte : cap para ${capT(best.c)}, FL ${best.s.fl}`);
+  I.capManual = trueOf(best.c); I.fl = best.s.fl; I.tFall = Math.round(best.tF * 10) / 10; I.manual = null; I.keepH = false; I.along = null; I.cdoRef = null;
+  if (best.h != null) { I.vecHeading = trueOf(best.h); I.vecAutoH = I.vecHeading; I.reversed = false; } else if (!hand) { I.vecHeading = null; I.vecAutoH = null; I.reversed = false; } /* v0.82.0 */
+  if (best.di != null && I.team[best.di]) I.dropId = I.team[best.di].id; solKey = null; changed(true); toast(`Trace entièrement couverte : cap para ${capT(best.c)}, FL ${best.s.fl}`);
 }
 /* ===== v0.75.0 (Henri, 21/12/2026) : ZONES DE L'AIP À FAIRE ACTIVER =====
    Besoin d'Henri : en France, pour une ISV, on fait le plus souvent activer des zones PERMANENTES de l'AIP (ENR 5.1, 5.2, 5.5) plutôt que
@@ -1456,7 +1480,7 @@ async function coverSearch() {
    store 'isv.aipFiles' (un fichier par cycle), plus dans current.files ; aipShareInit() y range ceux des anciennes zones. */
 var aipRes = null, aipT = 0, aipSeq = 0, aipPend = false, aipOff = false, aipKeyMem = { s: null, x: '', k: '' };
 var aipData = new Map();
-var C_AIP = '#3d8bff', C_HOLE = '#ff1744';
+var C_AIP = '#3d8bff', C_HOLE = '#ff1744', C_BAD = '#e53935'; /* v0.82.0 : C_BAD = alerte rouge (file hors zone) */
 const AIP_URL = 'https://www.sia.aviation-civile.gouv.fr';
 /* la « bulle » (Henri) : où trouver le fichier — l'adresse du site et quoi taper, pas un lien profond qui changerait à chaque cycle */
 function aipHelp() { return `Fichier des zones de l'AIP : sur le site du SIA, <a href="${AIP_URL}" target="_blank" rel="noopener">www.sia.aviation-civile.gouv.fr</a>, tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML » du cycle en vigueur à la date du saut (gratuit, avec un compte), puis charge ici le fichier .zip téléchargé, tel quel.`; }
@@ -2006,6 +2030,7 @@ function draw(light) {
   if (SH.vec) {
   L.polyline(vl, { color: '#fff', weight: 9, opacity: .9, interactive: false }).addTo(fig);
   L.polyline(vl, { color: '#000', weight: 4.5, interactive: false }).addTo(fig);
+  if (outBad()) sol.outIdx.forEach(i => { const e = V.exits[i]; if (e) L.circleMarker(LL(Calc.fromLocal(e, sol.rse)), { radius: 11, color: C_BAD, weight: 3.5, fill: false, interactive: false }).addTo(fig); }); /* v0.82.0 : ouvertures hors zone */
   V.exits.forEach(e => L.marker(LL(e), { interactive: false, icon: L.divIcon({ className: 'exitp' + (e.i === sol.dropIdx ? ' ref' : ''), iconSize: [12, 12], iconAnchor: [6, 6], html: '<span></span>' }) }).addTo(fig));
   // Poignées : point de largage (déplacer le vecteur), point vert (le faire tourner)
   // v0.5.6 (Henri) : plus de rond blanc ; poignée invisible tout le long du vecteur (trait épais transparent, comme dans les
@@ -2179,6 +2204,7 @@ function updateInfo() {
     return setBanner(null); } /* v0.64.1 (Henri, 08/12) : plus de consigne de guidage dans le bandeau du haut (« Pose la ZMT, puis le PTU », « Pose le PTU », et les mêmes pour une équipe) : le pas à pas le dit déjà. Le bandeau du haut ne sert plus qu'aux poses en cours et aux alertes de calcul. */
   if (!I.ptu) t = null;
   else if (sol && !sol.ok) { t = sol.err; ti = 'Calcul impossible'; }
+  else if (outBad()) { setBanner('⛔ ' + outTxt(), '⛔ File hors de la zone de relaxation', true); return; } /* v0.82.0 : rouge, sans croix */
   else if (sol && sol.warn) { t = '⚠️ ' + sol.warn; ti = '⚠️ Attention'; }
   else if (!F) { t = zeroWind ? null : '⚠️ Pas de prévision de vent pour cette heure : trace calculée SANS VENT.'; ti = '⚠️ Trace sans vent'; }
   setBanner(t, ti);
@@ -2188,14 +2214,15 @@ function updateInfo() {
 function $(id) { return document.getElementById(id) || document.createElement('div'); }
 /* v0.35.7 (Henri : bandeaux trop gros) : titre court + bouton ⓘ ; l'explication s'affiche dans une bulle SOUS le bandeau du haut */
 let bannerShut = null; /* v0.35.9 : consigne fermée par sa croix ; elle ne revient que si le texte change */
-function setBanner(t, title) { const b = $('banner'); hideBannerInfo();
+function setBanner(t, title, bad) { const b = $('banner'); hideBannerInfo();
   let pl = null; try { pl = placing; } catch (e) {}
   if (t !== bannerShut) bannerShut = null;
-  if (!t || (!pl && t === bannerShut)) { b.classList.add('hidden'); return; }
+  b.classList.toggle('bad', !!bad);
+  if (!t || (!bad && !pl && t === bannerShut)) { b.classList.add('hidden'); return; }
   b.dataset.t = t;
   if (title && title !== t) { b.innerHTML = '<span class="bt"></span> <button class="sinfo" title="Explication">i</button>'; b.querySelector('.bt').textContent = title; b.querySelector('.sinfo').onclick = e => { e.stopPropagation(); if (!$('bannerInfo').classList.contains('hidden')) hideBannerInfo(); else showBannerInfo(t); }; }
   else b.textContent = t;
-  b.classList.remove('hidden', 'hasx'); addPlaceCancel(); }
+  b.classList.remove('hidden', 'hasx'); if (!bad) addPlaceCancel(); }
 function showBannerInfo(t) { const el = $('bannerInfo'), b = $('banner'); el.querySelector('span').textContent = t; el.classList.remove('hidden');
   const r = b.getBoundingClientRect(); Object.assign(el.style, { left: `${Math.round(r.left)}px`, width: `${Math.round(r.width)}px`, top: `${Math.round(r.bottom + 6)}px` }); }
 function hideBannerInfo() { const el = document.getElementById('bannerInfo'); if (el) el.classList.add('hidden'); }
@@ -2991,7 +3018,7 @@ function renderVol() {
   if (document.activeElement !== rSel && passInfo(I)) { const L = passLead(I), R = L.prelax || { id: L.id, r: 'green' }, T = passTeams(I), o = (X, r, t) => `<option value="${X.id}|${r}"${R.id === X.id && (R.r || 'green') === r ? ' selected' : ''}>${esc(t)}</option>`;
     rSel.innerHTML = T.map((X, k) => o(X, 'green', `Équipe ${tl(k + 1)} · début de largage (vert)`) + X.team.map((p, i) => o(X, p.id, `Équipe ${tl(k + 1)} · n° ${i + 1}${p.name ? ' ' + p.name : ''}`)).join('') + o(X, 'red', `Équipe ${tl(k + 1)} · fin de largage (rouge)`)).join(''); }
   else if (document.activeElement !== rSel) rSel.innerHTML = `<option value="green"${I.relaxRef === 'green' ? ' selected' : ''}>Début de largage (vert)</option>` + I.team.map((p, i) => `<option value="${p.id}"${p.id === I.relaxRef ? ' selected' : ''}>${esc(pName(i))}</option>`).join('') + `<option value="red"${I.relaxRef === 'red' ? ' selected' : ''}>Fin de largage (rouge)</option>`;
-  $('v_warn').innerHTML = ok ? (sol.warn ? `<b class="warn">⚠️ ${esc(sol.warn)}</b>` : '') : esc(sol && sol.err || '');
+  $('v_warn').innerHTML = ok ? (outBad() ? `<b class="bad">⛔ ${esc(outTxt())}</b>${sol.warn ? '<br>' : ''}` : '') + (sol.warn ? `<b class="warn">⚠️ ${esc(sol.warn)}</b>` : '') : esc(sol && sol.err || '');
   { const cw = ok ? ZF.wxCoverWarn() : ''; if (cw) $('v_warn').innerHTML += `${sol.warn ? '<br>' : ''}<b class="warn">⚠️ ${esc(cw)}</b>`; } /* v0.64.0 : trace hors du fichier météo */
 }
 const sgn = (v, plus) => Math.abs(v) < 0.05 ? '0' : `${plus ? '+' : '−'}${fmt1(Math.abs(v))} s`;
@@ -3101,6 +3128,7 @@ function renderBrief() {
   const row = (k, v, hi) => out.push(`<tr${hi ? ' class="hi"' : ''}><td>${k}</td><td>${v}</td></tr>`);
   const pname = i => I.team[i] && I.team[i].name ? esc(I.team[i].name) : `n° ${i + 1}`;
   sec('Saut');
+  if (outBad()) row('', `<b class="bad">⛔ ${esc(outTxt())}</b>`); /* v0.82.0 : en tête du Briefing (et du PDF) */
   { const rb = relBrief(); if (rb) row('', rb); } /* v0.72.0 (Henri) : alerte relief en tête du Briefing (et du PDF) */
   /* v0.45.0 (Henri) : type de saut en première ligne, pas en jaune. HAHO = ouverture au temps de chute de référence (4 s) ;
      HAMO = hauteur d'ouverture choisie (autre temps de chute, ou vecteur rentré). Pas de HALO : il ne se prépare pas avec l'appli. */
@@ -4423,6 +4451,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
     (apprSegs(12 * u / ppm, passOthMem) || []).forEach(sg => { line(sg.line, 'rgba(0,0,0,.5)', 4.6, [9, 8]); line(sg.line, '#fff', 2.2, [9, 8]); if (!sg.tip) return; const hd = arrowHead(sg.tip, sg.dir, 13 * u / ppm); line(hd, 'rgba(0,0,0,.5)', 5); line(hd, '#fff', 2.6); }); }
   if (SH.vec) { line([sol.vec.green, sol.vec.red], 'rgba(255,255,255,.9)', 9); line([sol.vec.green, sol.vec.red], '#000', 4.5);
   sol.vec.exits.forEach(e => dot(e, e.i === sol.dropIdx ? '#fff' : '#000', e.i === sol.dropIdx ? 4.2 : 3));
+  if (outBad()) sol.outIdx.forEach(i => { const e = sol.vec.exits[i]; if (!e) return; const c = toC(Calc.fromLocal(e, sol.rse)); g.save(); g.strokeStyle = C_BAD; g.lineWidth = 3 * u; g.beginPath(); g.arc(c.x, c.y, 10 * u, 0, 2 * Math.PI); g.stroke(); g.restore(); }); /* v0.82.0 */
   dot(sol.vec.green, C_START, 8); dot(sol.vec.red, C_END, 8);
     { const bg = greenBarb(toC, u); if (bg) { g.save(); g.lineCap = 'round'; /* v0.52.13 : vent de largage à côté du vert */
       const st = (col, w) => { g.strokeStyle = col; g.lineWidth = w; bg.lines.forEach(([p, q]) => { g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }); if (bg.calm) { g.beginPath(); g.arc(bg.T.x, bg.T.y, 2.5 * u, 0, 2 * Math.PI); g.stroke(); } };
@@ -4978,6 +5007,7 @@ const stepHost = st => (st.z ? current : (st.p && passInfo() ? passLead(isv()) :
 /* Étapes qui valent pour l'ISV ouverte : une équipe suivante n'a pas « Point ZMT » ni « PTU » de la zone mais les siens */
 function stepList() { const I = isv(), P = passInfo(I); return STEPS.filter(st => (st.lk ? !!I.link : st.pa ? !!P : !(I.link && (st.id === 'zmt' || st.id === 'ptu')))); }
 function stepState(st) { /* 'done' (vert), 'skip' (passée), 'recheck' (orange : faite mais la trace a bougé), 'todo' */
+  if (st.id === 'vec' && outBad()) { const r0 = (isv().steps || {}).vec; return r0 && r0.s === 'done' ? 'recheck' : 'todo'; } /* v0.82.0 : file hors zone */
   const H = stepHost(st), r = (H.steps || {})[st.id]; /* étapes de la zone (documents, ZMT) gardées par la zone, les autres par l'ISV */
   if (r && r.s === 'skip' && !r.force) return 'skip';
   if (st.pts && st.auto && !st.auto()) return 'todo'; /* v0.42.2, voir ci-dessous */
@@ -5001,7 +5031,8 @@ function stepMoved(st, r) {
   return isv().points.some(q => (st.mv === 'S' ? q.auto === 'S' : q.kind === 'zd') && sStale(q)); }
 async function finalReview() { if (!sol || !sol.ok || !sol.trace) return; const p = openCut(); await new Promise(r => setTimeout(r, 60));
   const pts = sol.trace.map(q => ({ lat: q.lat, lng: q.lng })), z = zmtOf(), I = isv(); if (z) pts.push(z); if (I.ptu) pts.push(I.ptu); fitBox(pts); await p; }
-function stepSet(id, s) { if (s === 'done' && id === 'vec' && relBad()) { toast('Relief : la trace passe trop près du terrain (portion orange). Corrige avant de valider le vecteur.'); return; } /* v0.72.0 */
+function stepSet(id, s) { if (s === 'done' && id === 'vec' && outBad()) { toast('Des ouvertures sont hors de la zone de relaxation (anneaux rouges). Corrige avant de valider le vecteur.'); return; } /* v0.82.0 */
+  if (s === 'done' && id === 'vec' && relBad()) { toast('Relief : la trace passe trop près du terrain (portion orange). Corrige avant de valider le vecteur.'); return; } /* v0.72.0 */
   const st = STEPS.find(x => x.id === id), H = st ? stepHost(st) : isv(); H.steps = H.steps || {}; if (s) H.steps[id] = { s, sig: traceSig() }; else delete H.steps[id];
   if (s === 'done' && id === 'vec' && sol && sol.ok) Object.assign(H.steps[id], { vg: { lat: sol.vec.green.lat, lng: sol.vec.green.lng }, vr: { lat: sol.vec.red.lat, lng: sol.vec.red.lng } });
   /* v0.66.18 (Henri, 09/12) : fin de l'étape 15 (ZPN, prévue ou non) → la coupe s'ouvre toute seule et la carte se cadre sur toute la trace,
