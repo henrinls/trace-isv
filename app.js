@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.92.0';
+const VERSION = '0.92.1';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -4365,7 +4365,7 @@ $('zxOk').addEventListener('click', () => { const k = zxOpen; if (!k) return; zx
 ['zdr', 'zpn'].forEach(k => { $('x_' + k).addEventListener('change', e => { if (e.target.checked) zxPlan(k); else zxDel(k); }); $('x_' + k + 'E').addEventListener('click', () => zxEdit(k, true)); });
 /* boutons du pas à pas : la zone est facultative → « Prévoir » ou « Sans » ; une fois prévue : « Régler » et « Fait » */
 function zxStepBtns(k) { const on = !!(isv().zx && isv().zx[k]), T = ZX_T[k][0];
-  return on ? [['Aller', () => { const r = zxCalc()[k]; if (r && r.ok) map.panTo(LL(r.start), { animate: false }); }, 'go'], ['✓ Fait', () => stepSet(k, 'done'), 'ok']] : [[`Prévoir la ${T}`, () => zxPlan(k), 'go'], [`Sans ${T}`, () => stepSet(k, 'done')]]; }
+  return on ? [['✓ Fait', () => stepSet(k, 'done'), 'ok']] : /* v0.92.1 (Henri) : plus de « Aller » (cocher recentre déjà la carte sur le départ) */ [[`Prévoir la ${T}`, () => zxPlan(k), 'go'], [`Sans ${T}`, () => stepSet(k, 'done')]]; }
 
 /* v0.65.0 (Henri, 08/12/2026) : « Export GPX » ouvre la liste de TOUT ce que contient le fichier, élément par élément, tout coché à
    chaque ouverture ; ce qui est décoché n'est pas écrit. gpxItems() est la SEULE source : la liste affichée et le fichier en sortent
@@ -4887,6 +4887,7 @@ async function exportKind(kind, zid) { /* v (Henri, 25/11/2026) : kind 'zone' = 
   const obj = { app: 'trace-isv', kind, v: 1, exported: new Date().toISOString(), author: who };
   if (one) kind = obj.kind = 'zones';
   if (kind === 'zones') { obj.zones = one ? zones.filter(z => z.id === zid) : zones; /* v0.51.5 : vents joints (ceux de chaque ISV : figés, sinon ceux de sa zone pour sa date) */
+    obj.pw = {}; if (window.pwOf) for (const z of obj.zones) { const v = await window.pwOf(z.id); if (v && v.lines && v.lines.length) obj.pw[z.id] = v; } /* v0.92.1 : lignes électriques du lieu jointes (version autonome) */
     obj.wx = {}; obj.zones.forEach(z => (z.isvs || []).forEach(i => { if (i.link) return; const d = String(i.when || z.when || '').slice(0, 10); if (!d || i.wxf) return; const r = wxCached(z.id, d); if (r && r.time) obj.wx[z.id + '|' + d] = r; })); }
   else obj.profile = prm;
   await shareJson(obj, `${dateStamp()}_Trace_ISV_${one ? 'Lieu_' + safeName((zones.find(z => z.id === zid) || current).name || 'lieu') : kind === 'zones' ? 'Zones' : 'Parametres'}${who ? '_' + safeName(who) : ''}.json`);
@@ -4937,7 +4938,7 @@ function impZonesData(d) {
     if (zones.some(x => x.id === z.id)) { kept++; return; }
     z.isvs.forEach(i => i.team.forEach(p => { if (!prm.canopies.some(c => c.id === p.canopy)) p.canopy = prm.canopies[0].id; }));
     z.isvs.forEach(i => { if (i.link || i.wxf) return; const r = d.wx && d.wx[z.id + '|' + String(i.when || z.when || '').slice(0, 10)]; if (r && r.time) i.wxf = r; }); /* v0.51.5 : vents de l'export gardés */
-    zones.push(z); added++;
+    zones.push(z); added++; if (d.pw && d.pw[z.id] && window.pwPut) window.pwPut(z.id, d.pw[z.id]).catch(() => {}); /* v0.92.1 : lignes électriques jointes */
   });
   store.set('isv.zones', zones); fillInputs(); redraw();
   toast(`Zones${fromWho(d)} : ${added} ajoutée(s)${kept ? `, ${kept} déjà présente(s) gardée(s) telles quelles` : ''}`);
@@ -5580,7 +5581,7 @@ const STEP_SEC = { files: ['Fichiers du lieu', 'SUP AIP', 'Lignes électriques']
   vec: ['Données de vol', 'Avion : approche', 'Marges de largage', 'Altimétrie'] };
 /* v0.91.4 (Henri, 22/12) : « Zones aériennes à activer » retiré de Prépa ISV : rien à y définir, c'est une info déduite, donnée dans le Briefing (Espace aérien). Le bloc est gardé caché (aipFill y écrit toujours). */
 /* v0.92.0 (Henri) : étapes dont les boutons du pas-à-pas doublent ceux de leurs réglages (Charger des fichiers / Internet pour tout, Toucher la carte) */
-const ACC_NOBTN = new Set(['files', 'zmt', 'ptu', 'tzmt', 'tptu']);
+const ACC_NOBTN = new Set(['files', 'team', 'zmt', 'ptu', 'tzmt', 'tptu']); /* v0.92.1 : « Aller » de l'étape Équipe menait à son propre paragraphe */
 const STEP_DUP = new Set(['Fichiers du lieu', 'SUP AIP', 'Lignes électriques', 'Équipe', 'Point ZMT', 'Point d\'entrée PTU']); /* v0.91.7 : « SUP AIP » apparaissait deux fois (ligne de l'état + titre) */ /* sous-titre identique au titre de l'étape : masqué */
 var stepOpenIds = new Set(), stepOpenCur = undefined, stepAccLi = {};
 function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return; tab._acc = 1;

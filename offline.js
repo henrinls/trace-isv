@@ -61,23 +61,16 @@
   function pwFill() { const el = document.getElementById('pwInfo'); if (!el) return; const v = PW.key === pwKey() ? PW.v : undefined;
     el.textContent = PW.busy ? 'Téléchargement des lignes électriques…' : v === undefined ? '' : !v ? 'Aucune ligne électrique pour ce lieu.' :
       `${v.lines.length} tronçon(s) · ${v.src === 'import' ? `importées (« ${v.name} »)` : `OpenStreetMap, mises à jour le ${hm(v.fetched)} : ${v.km} km autour de la ZMT et ${v.wkm || 3} km de part et d'autre de la trace`}${current.show.power ? '' : ' · masquées (bouton Affichage)'}`;
-    $('btnPwGet').classList.toggle('hidden', !ZF.netOk('pw')); }
-  $('btnPwGet').addEventListener('click', () => powerAuto(true));
-  $('btnPwDel').addEventListener('click', async () => { if (!pwData()) return toast('Aucune ligne électrique pour ce lieu'); if (!(await ask('Retirer les lignes électriques de ce lieu ?'))) return;
-    const k = pwKey(); await IDB.del(k); PW.v = null; PW.tried = {}; PW.tried[`${k}|${(zmtOf() || { lat: 0 }).lat.toFixed(3)}`] = 1; pwFill(); redraw(); });
-  $('btnPwExp').addEventListener('click', async () => { const v = pwData(); if (!v || !v.lines.length) return toast('Aucune ligne électrique pour ce lieu');
-    const fc = { type: 'FeatureCollection', name: `Lignes électriques ${current.name || ''}`.trim(), attribution: '© contributeurs OpenStreetMap (ODbL)', trace_isv: { kind: 'power', center: v.center, km: v.km, wkm: v.wkm, cover: v.cover, fetched: v.fetched },
-      features: v.lines.map(l => ({ type: 'Feature', properties: Object.assign({ power: l.k === 'minor' ? 'minor_line' : 'line' }, l.v ? { voltage: l.v } : {}), geometry: { type: 'LineString', coordinates: l.p.map(a => [a[1], a[0]]) } })) };
-    await shareJson(fc, `${fileSafe(current.name || 'zone')}_lignes_electriques.geojson`); });
-  $('btnPwImp').addEventListener('click', async () => { if (!(await askZoneName())) return; $('pwFile').value = ''; $('pwFile').click(); });
-  $('pwFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (!f) return;
-    try { const txt = await f.text(), js = JSON.parse(txt), raw = parseGeoJsonLines(txt); if (!raw.length) return toast('Aucune ligne dans ce fichier');
-      const feats = js.type === 'FeatureCollection' ? js.features || [] : [], meta = js.trace_isv || {};
-      const lines = raw.map((p, i) => { const pr = (feats[i] && feats[i].properties) || {}; return { k: pr.power === 'minor_line' ? 'minor' : 'line', v: pr.voltage || '', p: Array.from(p) }; });
-      const v = { src: 'import', name: f.name, fetched: meta.fetched || Date.now(), center: meta.center || null, km: meta.km || null, wkm: meta.wkm || null, cover: meta.cover || null, lines }, k = pwKey();
-      await IDB.set(k, v); PW.key = k; PW.v = v; pwFill(); redraw();
-      toast(`Lignes électriques importées : ${lines.length} tronçon(s)${current.show.power ? '' : ' · affiche-les avec le bouton Affichage'}`);
-    } catch (er) { console.error(er); toast('Fichier illisible (GeoJSON attendu)'); } });
+  }
+  /* v0.92.1 (Henri, 22/12/2026) : plus de boutons Télécharger maintenant / Retirer / Exporter / Importer.
+     « Par Internet » télécharge tout seul ; « Ne pas afficher » efface les lignes gardées (pwClear) ; un fichier de lignes (GeoJSON, KML, GPX)
+     s'importe par « Charger des fichiers » (pwSetLines) ; l'export du lieu emporte les lignes (pwOf / pwPut), pour la version autonome. */
+  window.pwSetLines = async (name, lines, meta) => { meta = meta || {}; const v = { src: 'import', name, fetched: meta.fetched || Date.now(), center: meta.center || null, km: meta.km || null, wkm: meta.wkm || null, cover: meta.cover || null, lines }, k = pwKey();
+    await IDB.set(k, v); PW.key = k; PW.v = v; current.show.power = true; persist(); pwFill(); redraw(); return lines.length; };
+  window.pwClear = async () => { const k = pwKey(); try { await IDB.del(k); } catch (e) {} PW.key = k; PW.v = null; PW.tried = {}; PW.tried[`${k}|${(zmtOf() || { lat: 0 }).lat.toFixed(3)}`] = 1; pwFill(); redraw(); };
+  window.pwSrc = () => { const v = pwData(); return v ? { src: v.src, name: v.name, n: v.lines.length } : null; };
+  window.pwOf = zid => IDB.get('power:' + zid).catch(() => null);
+  window.pwPut = (zid, v) => IDB.set('power:' + zid, v);
 
   // ---------- Appli standalone : un seul fichier HTML ----------
   async function buildStandalone() {
