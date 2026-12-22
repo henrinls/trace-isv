@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.2';
+const VERSION = '0.91.3';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1811,7 +1811,7 @@ const aipZoneT = z => `${z.lim}${z.nolim ? ' (limites non lues dans le fichier)'
 /* Prépa ISV : le bloc « Zones aériennes à activer » */
 function aipFill() { const box = $('aipBox'); if (!box) return; const f = aipFile(), hasZ = (current.zrt || []).length > 0, r = aipNow(), H = [];
   const bulle = `<div class="bulle">ⓘ ${aipHelp()} <button class="aipPick">📂 Charger des fichiers</button></div>`;
-  if (!f) H.push(`<p class="hint">Aucun fichier des zones de l'AIP n'est chargé pour cette zone${hasZ ? ' : seules les ZRT importées sont prises en compte' : ''}.</p>`, bulle);
+  if (!f) H.push(`<p class="hint">Aucun fichier des zones de l'AIP n'est chargé pour ce lieu${hasZ ? ' : seules les ZRT importées sont prises en compte' : ''}.</p>`, bulle);
   else if (aipStale(f)) H.push(`<p class="hint"><b class="warn">⚠️ Le fichier chargé est celui du cycle du ${ZF.frDate(f.eff)} au ${ZF.frDate(f.end)} : il n'est pas en vigueur le ${ZF.frDate(current.when.slice(0, 10))}. Les zones ont pu changer : charge le cycle de la date du saut.</b></p>`, bulle);
   if (!sol || !sol.ok) H.push('<p class="hint">Pose la ZMT et le PTU : les zones à faire activer se calculent sur la trace.</p>');
   else if (f || hasZ) { if (!r) H.push('<p class="hint">Calcul en cours…</p>');
