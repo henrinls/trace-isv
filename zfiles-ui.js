@@ -191,7 +191,10 @@
   const ICON = { bg: '🗺', alt: '⛰', wx: '🌬', zrt: '🚫', aip: '✈️' };
 
   // ---------- état des 5 données de la zone, avec les cases Internet ----------
-  function status(box) { const N = current.net, bg = Z.files().filter(f => f.type === 'bg'), alt = Z.ofType('alt'), wx = Z.ofType('wx'), zmt = zmtOf(); box.innerHTML = '';
+  /* v0.91.7 : blocs rangés sous leur ligne de l'état (liste des SUP AIP sous « SUP AIP », réglages des lignes électriques sous « Lignes électriques ») ;
+     on les remet chez eux avant de vider l'état, sinon ils seraient détruits */
+  const ATT = [['zrtList', 'SUP AIP'], ['pwBox', 'Lignes électriques']], home = {};
+  function status(box) { ATT.forEach(([id]) => { const e = $(id); if (e && home[id] && box.contains(e)) home[id].p.insertBefore(e, home[id].n); }); const N = current.net, bg = Z.files().filter(f => f.type === 'bg'), alt = Z.ofType('alt'), wx = Z.ofType('wx'), zmt = zmtOf(); box.innerHTML = '';
     const line = (label, txt, warn, ctl) => { const d = el('div', 'zfs'); d.innerHTML = `<b>${label}</b><span>${txt}${warn ? ` <b class="warn">${warn}</b>` : ''}</span>`; if (ctl) d.append(ctl); box.append(d); };
     const chk = (k, has) => { if (SA) return null; const l = el('label', 'chk'); l.innerHTML = `<input type="checkbox"${N[k] ? ' checked' : ''}> ${has ? 'compléter par Internet' : 'Internet'}`; l.firstChild.addEventListener('change', e => setNet(k, e.target.checked)); return l; };
     const cnt = (L, none) => (L.length ? `${L.length} fichier${L.length > 1 ? 's' : ''}` : none);
@@ -199,7 +202,7 @@
     line('Altitudes', cnt(alt, N.alt ? 'par Internet' : 'aucun fichier : pas d\'altitudes'), alt.length && zmt && Z.MEM.demList.length && Z.elevSync(zmt) == null && !N.alt ? '⚠️ la ZMT est hors des cartes chargées' : '', chk('alt', alt.length));
     const H = wx.length ? Z.wxHours(true) : []; line('Météo', cnt(wx, N.wx ? 'par Internet' : 'aucun fichier : calcul sans vent'), wx.length && H.length && !H.includes(current.when) && !N.wx ? `⚠️ pas de vent dans les fichiers pour le ${fmtWhen(current.when)}` : '', chk('wx', wx.length));
     { const A = aipFiles(), cur = typeof aipFile === 'function' ? aipFile() : null, d = current.when.slice(0, 10), out = cur && (d < cur.eff || d > cur.end); /* v0.75.0 : zones de l'AIP, avec la bulle qui dit où trouver le fichier (Henri) */
-      line('Zones de l\'AIP', cur ? `cycle du ${Z.frDate(cur.eff)} au ${Z.frDate(cur.end)}${A.length > 1 ? ` (${A.length} fichiers)` : ''}, commun à toutes les zones` : 'aucun fichier', out ? `⚠️ pas en vigueur le ${Z.frDate(d)} : charge le cycle de cette date` : '', null);
+      line('Zones de l\'AIP', cur ? `cycle du ${Z.frDate(cur.eff)} au ${Z.frDate(cur.end)}${A.length > 1 ? ` (${A.length} fichiers)` : ''}, commun à tous les lieux` : 'aucun fichier', out ? `⚠️ pas en vigueur le ${Z.frDate(d)} : charge le cycle de cette date` : '', null);
       if (!cur || out) { const b = el('div', 'bulle'); b.innerHTML = 'ⓘ ' + (typeof aipHelp === 'function' ? aipHelp() : ''); box.append(b); } }
     { const ns = current.zrt.filter(z => z.sup).length; line('SUP AIP', ns ? `${ns} PDF` : 'aucun', '', null); }
     if (!SA) { const s = el('select'); s.innerHTML = '<option value="0">Ne pas afficher</option><option value="1">Par Internet</option>'; s.value = N.pw ? '1' : '0'; s.addEventListener('change', e => setNet('pw', e.target.value === '1')); line('Lignes électriques', '', '', s); }
@@ -218,11 +221,15 @@
 
   // ---------- onglet Zones : « Fichiers de la zone » ----------
   function render() { const box = $('zfStatus'), ul = $('zfList'); if (!box || !ul) return; status(box); ul.innerHTML = '';
-    $('btnZfNet').classList.toggle('hidden', SA); const F = Z.files().concat(aipFiles()); if (!F.length) ul.innerHTML = '<li class="mut">Aucun fichier chargé pour ce lieu.</li>';
+    $('btnZfNet').classList.toggle('hidden', SA); const F = Z.files().concat(aipFiles());
+    /* v0.91.7 (Henri, 22/12) : chaque fichier sous la ligne qu'il traite (météo sous Météo, fichier AIP sous Zones de l'AIP…), plus de liste à part */
+    const LBL = { bg: 'Fond de carte', alt: 'Altitudes', wx: 'Météo', aip: 'Zones de l\'AIP', zrt: 'SUP AIP' }, lineOf = t => [...box.querySelectorAll('.zfs')].find(d => d.firstChild && d.firstChild.textContent === LBL[t]), subs = {};
+    const subOf = t => { if (subs[t]) return subs[t]; const ln = lineOf(t); if (!ln) return ul; const u = el('ul', 'zfSub'); ln.after(u); return (subs[t] = u); };
+    if (box.id === 'zfStatus') ATT.forEach(([id, lb]) => { const e = $(id), ln = [...box.querySelectorAll('.zfs')].find(d => d.firstChild && d.firstChild.textContent === lb); if (!e || !ln) return; if (!home[id]) home[id] = { p: e.parentNode, n: e.nextSibling }; ln.after(e); e.classList.add('zfSub'); });
     F.forEach(m => { const li = el('li'), part = m.state === 'part', miss = !part && Z.MEM.missing.has(m.id);
       li.innerHTML = `<span class="zn">${ICON[m.type] || ''} <b>${esc(m.name)}</b> <small class="mut">${mo(m.size)} · ${esc(descr(m))}${part ? ' · <b class="warn">découpage interrompu</b>' : ''}${miss ? ' · <b class="warn">données absentes de ce téléphone : recharge le fichier</b>' : ''}</small></span>`;
       if (part) { const b = el('button', '', '▶'); b.title = 'Reprendre le découpage'; b.onclick = () => resume(m.id); li.append(b); }
-      const d = el('button', '', '🗑'); d.title = m.type === 'aip' ? 'Retirer ce fichier de toutes les zones' : 'Retirer ce fichier de la zone'; d.onclick = async () => { if (m.type === 'aip') { if (!(await ask(`Retirer « ${m.name} » ? Il est commun à toutes les zones : il sera retiré partout.`))) return; await aipRemove(m.id); render(); return; } if (!(await ask(`Retirer « ${m.name} » de la zone ?`))) return; await Z.removeFile(m.id); render(); }; li.append(d); ul.append(li); }); }
+      const d = el('button', '', '🗑'); d.title = m.type === 'aip' ? 'Retirer ce fichier de tous les lieux' : 'Retirer ce fichier du lieu'; d.onclick = async () => { if (m.type === 'aip') { if (!(await ask(`Retirer « ${m.name} » ? Il est commun à tous les lieux : il sera retiré partout.`))) return; await aipRemove(m.id); render(); return; } if (!(await ask(`Retirer « ${m.name} » du lieu ?`))) return; await Z.removeFile(m.id); render(); }; li.append(d); subOf(m.type).append(li); }); }
   $('btnZf').addEventListener('click', pick);
   $('btnZfNet').addEventListener('click', async () => { if (await ask('Autoriser Internet pour tout dans ce lieu (fond de carte, altitudes, météo, lignes électriques) ? Ce qui vient d\'un fichier reste prioritaire ; Internet ne fait que compléter.', undefined, null, 'Autoriser')) netAll(); });
 

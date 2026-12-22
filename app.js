@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.6';
+const VERSION = '0.91.8';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3221,7 +3221,7 @@ $('v_relax').addEventListener('change', e => { const I = isv(); if (passInfo(I))
 
 // ---------- Onglet Briefing (v0.12.0 ; v0.13.0 : ordre et contenu revus par Henri) : lecture seule ----------
 const C_GREEN_DOT = '#1ec83c', C_RED_DOT = '#ff3b30';
-/* v0.58.0 (Henri) : sens du PTU. Par défaut celui du calcul (côté de la ZMT quand on arrive au PTU par la trace) ; Henri peut l'imposer
+/* v0.58.0 (Henri) : sens de la PTU. Par défaut celui du calcul (côté de la ZMT quand on arrive au PTU par la trace) ; Henri peut l'imposer
    dans Prépa ISV (I.handManual = 'droite' | 'gauche'), et c'est ce choix qui part dans le Briefing, la feuille de route et le PDF. */
 function handOf(s, I) { I = I || isv(); const m = I && I.handManual; return (m === 'droite' || m === 'gauche') && zmtOf(I) ? m : (s ? s.hand : null); }
 /* v0.58.0 (Henri) : consigne CDO, écrite pareil partout (Consignes para, Chute et ouverture) : « 4 s » en HAHO, hauteur arrondie à la centaine au-dessus en HAMO */
@@ -3269,7 +3269,7 @@ function renderBrief() {
   row('CDO', cdoText(s), true);
   row('Cap para', capBrief(s), true);
   row('Hauteur d\'arrivée au PTU', `${fmtInt(I.hPtu)} m au-dessus du sol de la ZMT`); /* v0.18.1 : en blanc (Henri) */
-  if (zmtOf() && F) { const w = Calc.spdDir(Calc.windAt(F, zmtOf().lat, zmtOf().lng, elev0() + 10)); row('Vent au sol (ZMT)', `${fmt1(w.spd)} m/s du ${hdg(w.dir)}`); /* v0.66.10 (Henri) : en m/s ; le vent au largage reste en kt */ } /* v0.66.9 (Henri) : déplacé de Saut vers Consignes para, entre hauteur au PTU et sens du PTU */
+  if (zmtOf() && F) { const w = Calc.spdDir(Calc.windAt(F, zmtOf().lat, zmtOf().lng, elev0() + 10)); row('Vent au sol (ZMT)', `${fmt1(w.spd)} m/s du ${hdg(w.dir)}`); /* v0.66.10 (Henri) : en m/s ; le vent au largage reste en kt */ } /* v0.66.9 (Henri) : déplacé de Saut vers Consignes para, entre hauteur au PTU et sens de la PTU */
   row('PTU', (handOf(s) ? `main ${handOf(s)}` : 'dans l\'axe') + ' <button class="seept seeptu">🗺 Voir sur la carte</button>', true); /* v0.66.8 (Henri) : ZMT et PTU ensemble */
   zxBrief(I, s).forEach(([k, v]) => row(k, v)); /* v0.66.0 (Henri) : ZDR puis ZPN, même ordre des mots : côté, points, écart */
   end(); out.push('</div>');
@@ -4187,7 +4187,7 @@ function parseTraces(txt) {
   return lines;
 }
 function renderZrt() {
-  const ul = $('zrtList'); ul.innerHTML = ''; if (!current.zrt.length) ul.innerHTML = '<li class="mut">Aucun SUP AIP ni calque.</li>';
+  const ul = $('zrtList'); ul.innerHTML = ''; if (!current.zrt.length) ul.innerHTML = '' /* v0.91.7 : la ligne « SUP AIP » de l'état dit déjà « aucun » */;
   current.zrt.forEach(z => {
     const li = document.createElement('li'); li.innerHTML = `<span class="zn"><b style="color:${layerKind(z).c}">${esc(layerKind(z).t)}</b> · ${esc(z.name)}${z.sup ? ` <small class="mut">${z.lines.length} zone${z.lines.length > 1 ? 's' : ''}${ZF.supPeriod(z.sup) ? ' · valable ' + esc(ZF.supPeriod(z.sup)) : ''}${z.lines.some(l => l.ed) ? ' · modifiée à la main' : ''}</small>` : ''}</span>`;
     if (z.sup) { const v = document.createElement('button'); v.textContent = '🔍'; v.title = 'Revoir et corriger les zones lues dans le SUP AIP'; v.onclick = () => ZF.ui.reverify(z); li.append(v); } /* v0.64.0 */
@@ -5563,7 +5563,7 @@ window.selPower = l => selSet(selPower(l));
 const STEP_SEC = { files: ['Fichiers du lieu', 'SUP AIP', 'Lignes électriques'], team: ['Équipe', '#linkBox'], zmt: ['Point ZMT'], ptu: ['Point d\'entrée PTU'],
   vec: ['Données de vol', 'Avion : approche', 'Marges de largage', 'Altimétrie'] };
 /* v0.91.4 (Henri, 22/12) : « Zones aériennes à activer » retiré de Prépa ISV : rien à y définir, c'est une info déduite, donnée dans le Briefing (Espace aérien). Le bloc est gardé caché (aipFill y écrit toujours). */
-const STEP_DUP = new Set(['Fichiers du lieu', 'Équipe', 'Point ZMT', 'Point d\'entrée PTU']); /* sous-titre identique au titre de l'étape : masqué */
+const STEP_DUP = new Set(['Fichiers du lieu', 'SUP AIP', 'Lignes électriques', 'Équipe', 'Point ZMT', 'Point d\'entrée PTU']); /* v0.91.7 : « SUP AIP » apparaissait deux fois (ligne de l'état + titre) */ /* sous-titre identique au titre de l'étape : masqué */
 var stepOpenIds = new Set(), stepOpenCur = undefined, stepAccLi = {};
 function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return; tab._acc = 1;
   const groups = []; let g = null, head = true;
@@ -5584,6 +5584,8 @@ function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return
       zx.els.forEach(e => { if (e.tagName === 'H3') { e.remove(); return; } const isZpn = !!(e.querySelector && e.querySelector('#x_zpn')) || e.id === 'x_zpnS'; (isZpn ? zp : zr).append(e); }); } }
   /* v0.91.2 (Henri, 22/12 : « les mêmes champs, modifiables, rangés dans le pas-à-pas ») : CAP PARA et cap avion à l'étape 6 ; liste des points concernés aux étapes 7 à 12 */
   { const box = stepAccLi.caps.querySelector('.ssec'); ['v_cap', 'v_acH'].forEach(id => { const st = $(id) && $(id).parentNode, lb = st && st.previousElementSibling; if (lb && lb.tagName === 'LABEL') box.append(lb); if (st) box.append(st); }); }
+  /* v0.91.7 : réglages des lignes électriques regroupés (#pwBox), rangés sous la ligne « Lignes électriques » de l'état des fichiers (zfiles-ui) */
+  { const h = [...stepAccLi.files.querySelectorAll('h3')].find(x => x.textContent.startsWith('Lignes électriques')); if (h) { const bx = document.createElement('div'); bx.id = 'pwBox'; let e = h.nextElementSibling; const L0 = []; while (e && e.tagName !== 'H3') { L0.push(e); e = e.nextElementSibling; } h.after(bx); L0.forEach(x => bx.append(x)); } }
   ['oso', 'cl', 'zd', 'cut', 'sumz', 'inter'].forEach(id => { const ul2 = document.createElement('ul'); ul2.className = 'spts'; stepAccLi[id].querySelector('.ssec').append(ul2); });
   /* en-tête : Tout déplier / Tout replier ; ancienne aide de la liste remplacée */
   { const hint = ul.nextElementSibling; if (hint && hint.classList.contains('hint')) hint.textContent = 'Touche le titre d\'une étape pour la déplier ou la replier. Couleur du titre : jaune = à faire, vert = faite, orange = à revérifier (la trace a bougé), gris = passée. « Aller » : la carte, au bon endroit ; ✓ Fait ; Passer ; ↺ remettre à faire.';
