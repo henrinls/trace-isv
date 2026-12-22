@@ -28,7 +28,9 @@
       if (kind === 'Espace') { const t = tag(b, 'TypeEspace'); if (KEEP[t]) E.set(pk, { t, nom: unx(tag(b, 'Nom')), terr: (/^\[(\w+)\]/.exec(lk) || [])[1] || '' }); return; }
       if (kind === 'Partie') { const e = (/<Espace pk="(\d+)"/.exec(b) || [])[1]; if (!E.has(e)) return;
         const g = []; tag(b, 'Geometrie').split(/\s+/).forEach(x => { const c = x.split(','); if (c.length === 2 && isFinite(+c[0]) && isFinite(+c[1])) g.push(Math.round(+c[0] * 1e5) / 1e5, Math.round(+c[1] * 1e5) / 1e5); });
-        if (g.length >= 2) P.push({ pk, e, np: unx(tag(b, 'NomPartie')), nu: unx(tag(b, 'NomUsuel')), g }); return; }
+        /* v0.88.0 : rayon d'un cercle donné par le contour (« cir(lat lon:4:KM:…) », géométrie réduite au centre) — ex. Pje 427 Ancelle 4 km, Pje 431 Aime 2 km */
+        let r = null; { const m = /cir\([-\d. ]+:([\d.]+):(KM|NM|M)\b/i.exec(tag(b, 'Contour')); if (m) { const u = m[2].toUpperCase(); r = +m[1] * (u === 'NM' ? 1852 : u === 'KM' ? 1000 : 1); if (!(r > 0)) r = null; } }
+        if (g.length >= 2) P.push({ pk, e, np: unx(tag(b, 'NomPartie')), nu: unx(tag(b, 'NomUsuel')), g, r }); return; }
       const p = (/<Partie pk="(\d+)"/.exec(b) || [])[1]; if (!p) return;
       const o = { lo: lim(tag(b, 'PlancherRefUnite'), tag(b, 'Plancher'), tag(b, 'Plancher2')), hi: lim(tag(b, 'PlafondRefUnite'), tag(b, 'Plafond'), tag(b, 'Plafond2')), hc: tag(b, 'HorCode'), ht: hor(tag(b, 'HorTxt')).slice(0, 220) };
       const act = fr(tag(b, 'Activite')), raw = unx(tag(b, 'Remarque')).split('\\\\')[0], rem = fr(tag(b, 'Remarque')); if (act) o.act = act.slice(0, 200);
@@ -42,7 +44,7 @@
         const rest = buf.slice(end), k = rest.search(OPEN); buf = k >= 0 ? rest.slice(k) : rest.slice(-300); },
       end() { /* les volumes sont après les parties dans le fichier : l'assemblage se fait à la fin */
         const zones = []; P.forEach(p => { const e = E.get(p.e), v = V.get(p.pk); if (!e || !v) return; const g = p.g; let s = 90, n = -90, w = 180, x = -180; for (let i = 0; i < g.length; i += 2) { s = Math.min(s, g[i]); n = Math.max(n, g[i]); w = Math.min(w, g[i + 1]); x = Math.max(x, g[i + 1]); }
-          zones.push({ id: `${e.t} ${e.nom}${p.np && p.np !== '.' ? ' ' + p.np : ''}`, t: e.t, k: KEEP[e.t], terr: e.terr, nm: p.nu, g, b: [s, w, n, x], v }); });
+          zones.push(Object.assign({ id: `${e.t} ${e.nom}${p.np && p.np !== '.' ? ' ' + p.np : ''}`, t: e.t, k: KEEP[e.t], terr: e.terr, nm: p.nu, g, b: [s, w, n, x], v }, p.r ? { r: p.r } : {})); });
         return { eff, pub, zones }; } };
   }
   /* dernier jour de validité d'un cycle AIRAC : 28 jours */
