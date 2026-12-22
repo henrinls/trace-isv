@@ -126,8 +126,8 @@
         good.push({ f, raw, n }); } catch (e) { console.error(e); rep.push({ name: f.name, ok: false, txt: 'fichier illisible' }); } }
     if (!good.length) return;
     const kind = 'autre'; /* v0.89.0 (Henri, 22/12/2026) : un KML, GPX ou GeoJSON n'est qu'un calque d'affichage : plus de question de type (seuls le fichier AIP et les SUP AIP comptent) */
-    good.forEach(g => { const z = { id: uid('r'), kind, name: g.f.name.replace(/\.(kml|kmz|gpx|geojson|json)$/i, ''), show: true, lines: g.raw.map(l => ({ c: !!l.closed, p: Array.from(l) })) }; current.zrt.push(z);
-      const P = [].concat(...z.lines.map(l => l.p)), la = P.map(q => q[0]), lo = P.map(q => q[1]); rep.push({ name: g.f.name, ok: true, type: 'zrt', bounds: { s: Math.min(...la), n: Math.max(...la), w: Math.min(...lo), e: Math.max(...lo) }, txt: `${LAYER_KINDS[kind].t} · ${z.lines.length} contour${z.lines.length > 1 ? 's' : ''} (sans plancher ni plafond : le fichier n'en donne pas)` }); }); }
+    good.forEach(g => { const z = { id: layId(), t: 'imp', kd: kind, name: g.f.name.replace(/\.(kml|kmz|gpx|geojson|json)$/i, ''), show: true, lines: g.raw.map(l => ({ c: !!l.closed, p: Array.from(l) })) }; layersOf(isv()).push(z); /* v0.90.0 : calque importé de l'ISV ouverte */
+      const P = [].concat(...z.lines.map(l => l.p)), la = P.map(q => q[0]), lo = P.map(q => q[1]); rep.push({ name: g.f.name, ok: true, type: 'zrt', bounds: { s: Math.min(...la), n: Math.max(...la), w: Math.min(...lo), e: Math.max(...lo) }, txt: `Calque de l'ISV « ${isv().name} » · ${z.lines.length} contour${z.lines.length > 1 ? 's' : ''} (affichage seulement)` }); }); }
   async function impDem(f, k, rep) { try { const d = k === 'dted' ? Terrain.parseDted(await f.arrayBuffer()) : await Terrain.parseUsgs(f, p => { $('zbS').textContent = `${f.name} · ${Math.round(p * 50)} %`; });
       const m = { id: uid('f'), type: 'alt', fmt: k, name: f.name, size: f.size, added: Date.now(), bounds: d.bounds, res: Math.round(d.res * 10) / 10, zmin: Math.round(d.zmin), zmax: Math.round(d.zmax), state: 'ok' };
       await DB.set('data', 'f:' + m.id, d); Z.MEM.dem.set(m.id, d); Z.files().push(m); altFresh = true;
@@ -201,7 +201,7 @@
     { const A = aipFiles(), cur = typeof aipFile === 'function' ? aipFile() : null, d = current.when.slice(0, 10), out = cur && (d < cur.eff || d > cur.end); /* v0.75.0 : zones de l'AIP, avec la bulle qui dit où trouver le fichier (Henri) */
       line('Zones de l\'AIP', cur ? `cycle du ${Z.frDate(cur.eff)} au ${Z.frDate(cur.end)}${A.length > 1 ? ` (${A.length} fichiers)` : ''}, commun à toutes les zones` : 'aucun fichier', out ? `⚠️ pas en vigueur le ${Z.frDate(d)} : charge le cycle de cette date` : '', null);
       if (!cur || out) { const b = el('div', 'bulle'); b.innerHTML = 'ⓘ ' + (typeof aipHelp === 'function' ? aipHelp() : ''); box.append(b); } }
-    { const ns = current.zrt.filter(z => z.sup).length, nc = current.zrt.length - ns; line('SUP AIP', ns ? `${ns} PDF` : 'aucun', '', null); line('Calques', nc ? `${nc} fichier${nc > 1 ? 's' : ''} (affichage seulement)` : 'aucun (KML, KMZ, GPX, GeoJSON)', '', null); }
+    { const ns = current.zrt.filter(z => z.sup).length; line('SUP AIP', ns ? `${ns} PDF` : 'aucun', '', null); }
     if (!SA) { const s = el('select'); s.innerHTML = '<option value="0">Ne pas afficher</option><option value="1">Par Internet</option>'; s.value = N.pw ? '1' : '0'; s.addEventListener('change', e => setNet('pw', e.target.value === '1')); line('Lignes électriques', '', '', s); }
     else line('Lignes électriques', 'par fichier GeoJSON (Zones › Lignes électriques)', '', null); }
   function setNet(k, v) { current.net[k] = !!v; if (k === 'pw' && !v) { current.show.power = false; delete current.show.pwTmp; }

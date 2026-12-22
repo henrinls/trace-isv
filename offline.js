@@ -21,7 +21,8 @@
   window.powerLines = () => { const v = pwData(); return v && v.lines ? v.lines : []; };
   const renderer = L.canvas({ padding: 0.3 });
   let attrOn = false;
-  window.drawPower = (layer, on) => { const Ls = on ? powerLines() : []; Ls.forEach(l => { L.polyline(l.p, { renderer, color: '#000', weight: l.k === 'minor' ? 3.4 : 4.6, opacity: 0.45, interactive: false }).addTo(layer); L.polyline(l.p, { renderer, color: '#ffc400', weight: l.k === 'minor' ? 1.5 : 2.4, opacity: 0.95, interactive: false }).addTo(layer); });
+  window.drawPower = (layer, on) => { const Ls = on ? powerLines() : []; Ls.forEach(l => { L.polyline(l.p, { renderer, color: '#000', weight: l.k === 'minor' ? 3.4 : 4.6, opacity: 0.45, interactive: false }).addTo(layer); L.polyline(l.p, { renderer, color: '#ffc400', weight: l.k === 'minor' ? 1.5 : 2.4, opacity: 0.95, interactive: false }).addTo(layer);
+    if (window.selPower && !(typeof placing !== 'undefined' && placing)) L.polyline(l.p, { renderer, opacity: 0, weight: 14, interactive: true, bubblingMouseEvents: false }).addTo(layer).on('click', ev => { L.DomEvent.stop(ev); if (Date.now() < suppressClickUntil) return; window.selPower(l); }); }); /* v0.90.0 : toucher une ligne = la sélectionner */
     const want = Ls.length > 0; if (want !== attrOn && map.attributionControl) { attrOn = want; const t = 'Lignes électriques © contributeurs OpenStreetMap'; if (want) map.attributionControl.addAttribution(t); else map.attributionControl.removeAttribution(t); } };
   /* v0.52.1 (Henri) : carré de prm.plKm autour de la ZMT ET couloir de prm.plTraceKm de part et d'autre de la trace (et autour des points
      OSO), pour choisir les zones de posé alternatives tout du long. Seules les parties pas encore couvertes sont téléchargées. */

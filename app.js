@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.89.0';
+const VERSION = '0.90.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -29,7 +29,7 @@ const PH_MES = {
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
 const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
-const DEFAULT_PARAMS = { lieuKm: 50, /* v0.89.0 (Henri) : lieux proposés pour une nouvelle ZMT à moins de 50 km */ canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, sumProm: 300, sumGlide: 20, sumDup: 600, /* v0.73.0 : sommets proposés — domination minimale, finesse en moins pour le tri (%), distance sous laquelle un sommet déjà posé n'est pas doublé */ relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, aipKm: 100, aipPjeNm: 2, aipUp: 300, aipActKm: 3, /* v0.75.0 : zones de l'AIP (rayon de recherche autour de la ZMT, marges de chaque côté et au-dessus de la trace, distance des activités signalées) */ ptuCircle: 300, /* v0.75.0 (Henri) : rayon du cercle repère autour de la ZMT pour poser le PTU */ /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
+const DEFAULT_PARAMS = { holdMs: 400, /* v0.90.0 (Henri) : appui long = 0,4 s */ lieuKm: 50, /* v0.89.0 (Henri) : lieux proposés pour une nouvelle ZMT à moins de 50 km */ canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, sumProm: 300, sumGlide: 20, sumDup: 600, /* v0.73.0 : sommets proposés — domination minimale, finesse en moins pour le tri (%), distance sous laquelle un sommet déjà posé n'est pas doublé */ relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, aipKm: 100, aipPjeNm: 2, aipUp: 300, aipActKm: 3, /* v0.75.0 : zones de l'AIP (rayon de recherche autour de la ZMT, marges de chaque côté et au-dessus de la trace, distance des activités signalées) */ ptuCircle: 300, /* v0.75.0 (Henri) : rayon du cercle repère autour de la ZMT pour poser le PTU */ /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
 const pad2 = n => String(n).padStart(2, '0');
@@ -184,6 +184,7 @@ function upgrade(z) {
   z.isvs.forEach(x => { if (x.link && x.zst === undefined) { const L = z.isvs.find(q => q.id === x.link.to && !q.link); x.zst = x.ptu ? 'ok' : 'todo'; if (L && L.ptu && x.ptu && !x.ozmt && Math.abs(L.ptu.lat - x.ptu.lat) < 1e-5 && Math.abs(L.ptu.lng - x.ptu.lng) < 1e-5) x.zsrc = L.id; } });
   if (!z.isvs.some(i => i.id === z.cur)) z.cur = z.isvs[0].id;
   z.zrt = Array.isArray(z.zrt) ? z.zrt : [];
+  layZoneMigrate(z); z.isvs.forEach(i => layMigrate(i, z)); /* v0.90.0 : calques */
   /* v0.64.0 : fichiers de la zone (fond, altitudes, météo) et droits Internet ; zone d'avant la v0.64.0 : ce qu'elle avait (prm.netLegacy) */
   z.files = Array.isArray(z.files) ? z.files : [];
   { const d = z.net && typeof z.net === 'object' ? z.net : (prm.netLegacy === 'none' ? ZF.NET_NONE() : ZF.NET_ALL()); z.net = { bg: !!d.bg, alt: !!d.alt, wx: !!d.wx, pw: !!d.pw }; }
@@ -441,7 +442,7 @@ function longPressDrag(marker, onMove, onEnd, onStart) {
       const d = map.dragging && map.dragging._draggable; if (d) d.finishDrag(true); // stoppe le déplacement de carte commencé
       map.dragging.disable(); el.classList.add('lifting');
       if (navigator.vibrate) try { navigator.vibrate(25); } catch (er) {}
-    }, HOLD_MS);
+    }, holdMs()); /* v0.90.0 : durée réglable (Param., 0,4 s) */
     document.addEventListener('touchmove', move, { passive: false }); document.addEventListener('mousemove', move);
     document.addEventListener('touchend', up); document.addEventListener('touchcancel', up); document.addEventListener('mouseup', up);
   };
@@ -459,6 +460,9 @@ function longPressDrag(marker, onMove, onEnd, onStart) {
     const ll = map.containerPointToLatLng([p.clientX - r.left, p.clientY - r.top]);
     marker.setLatLng(ll); onMove({ lat: ll.lat, lng: ll.lng });
   };
+  el.addEventListener('contextmenu', e => { /* v0.90.0 : clic droit = le menu tout de suite */ e.preventDefault(); e.stopPropagation(); if (placing || typeof LPMove === 'undefined') return;
+    const r = map.getContainer().getBoundingClientRect(), q = map.containerPointToLatLng([e.clientX - r.left, e.clientY - r.top]), P = { lat: q.lat, lng: q.lng };
+    suppressClickUntil = Date.now() + 400; LPMove.open(e.clientX, e.clientY, marker._lpMenu ? marker._lpMenu(P) : LPMove.defaultItems(marker, P, onMove, onEnd, onStart)); });
   const up = () => {
     clearTimeout(timer); timer = null; off();
     if (marker._lpDragging) {
@@ -981,7 +985,7 @@ function ouvHandles(pts, prefix, icon, z, kind, onTap, skip) { /* skip(i) (v0.66
     if (skip && skip(i)) { if (mk[key] && !isDragging(mk[key])) { handles.removeLayer(mk[key]); delete mk[key]; } continue; }
     keep(key, pts[i], icon, z);
     mk[key]._kind = typeof kind === 'function' ? kind(i) : kind;
-    if (isNew) { ouvGesture(mk[key]); mk[key].on('click', () => { if (Date.now() < suppressClickUntil) return; if (mk[key] && mk[key]._onTap) mk[key]._onTap(); }); }
+    if (isNew) { ouvGesture(mk[key]); mk[key].on('click', () => { if (Date.now() < suppressClickUntil) return; if (mk[key] && mk[key]._onTap && mk[key]._onTap()) return; selSet(selOuv(prefix, i)); }); } /* v0.90.0 : sinon, sélectionner */
     mk[key]._onTap = onTap ? () => onTap(i) : null; }
   Object.keys(mk).filter(k => k.startsWith(prefix) && /^\d+$/.test(k.slice(prefix.length)) && +k.slice(prefix.length) >= n).forEach(k => { if (isDragging(mk[k])) return; handles.removeLayer(mk[k]); delete mk[k]; });
 }
@@ -1081,7 +1085,8 @@ function vecHitLine(V, I) {
     /* v0.49.1 (Henri) : zone de recherche d'une voile libérée affichée → toucher le point de sortie d'un para sur le vecteur le choisit */
     line.on('click', ev => { if (!current.show.lost || !sol || !sol.ok || Date.now() < suppressClickUntil) return; const c = map.latLngToContainerPoint(ev.latlng); let best = -1, bd = 22;
       sol.vec.exits.forEach((x, k) => { const d = map.latLngToContainerPoint(LL(x)).distanceTo(c); if (d < bd) { bd = d; best = k; } });
-      if (best >= 0 && lostPick(best)) L.DomEvent.stop(ev); });
+      if (best >= 0 && lostPick(best)) { ev._lost = 1; L.DomEvent.stop(ev); } });
+    line.on('click', ev => { if (Date.now() < suppressClickUntil || placing || ev._lost) return; L.DomEvent.stop(ev); selSet(selVec()); }); /* v0.90.0 : toucher le vecteur = le sélectionner */
     vecHit = { line, h: { _lpDragging: false, getElement: () => line._path, setLatLng: () => {} }, el: null, off: null };
   } else if (!vecHit.h._lpDragging) vecHit.line.setLatLngs(pts);
   if (!handles.hasLayer(vecHit.line)) vecHit.line.addTo(handles);
@@ -1748,7 +1753,7 @@ function aipDrawLoose(SH) { aipLooseAt = null; if (aipOff || !SH.aip) return; co
   const Z = aipZonesFor({ ptu: c }, data, aipZrtZones()).zones.filter(z => z.k !== 'A' || z.free), kOf = g => g.length + '|' + g[0] + '|' + g[1], byG = new Map();
   Z.forEach(z => { if (!z.g || z.g.length < 6) return; const k = kOf(z.g); if (!byG.has(k)) byG.set(k, []); if (!byG.get(k).some(q => q.id === z.id)) byG.get(k).push(z); });
   const clk = (t, g, col) => e => { let pl = null; try { pl = placing; } catch (x) {} if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; }
-    if (Date.now() < suppressClickUntil || !t) return; toast(t, 7000); zoneHi(g, col); };
+    if (Date.now() < suppressClickUntil || !t) return; selSet(selAip(t, g, col)); }; /* v0.90.0 : toucher = sélectionner (reste souligné jusqu'au prochain toucher) */
   byG.forEach(Zs => { const z0 = Zs[0], P0 = Zs.every(z => z.k === 'P'), col = P0 ? C_HOLE : C_AIP, t = Zs.map(aipInfo).join(' — '), P = aipLL(z0.g);
     L.polygon(P, { color: col, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig);
     L.polyline(P.concat([P[0]]), { aipHit: true, opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, z0.g, col)).bringToBack();
@@ -1768,7 +1773,7 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) { aip
      (b) pendant une pose (ZMT, PTU, point…), un toucher sur une zone est rendu à la carte, sinon on ne pourrait rien poser sur un contour */
   const info = g => (byG.get(kOf(g)) || []).map(aipInfo).join(' — '), clk = (t, g, col) => e => { let pl = null; try { pl = placing; } catch (x) {}
     if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; }
-    if (Date.now() < suppressClickUntil || !t) return; toast(t, 7000); zoneHi(g, col); };
+    if (Date.now() < suppressClickUntil || !t) return; selSet(selAip(t, g, col)); }; /* v0.90.0 : toucher = sélectionner (reste souligné jusqu'au prochain toucher) */
   const hit = (g, t, col) => { if (!t) return; const P = aipLL(g); L.polyline(P.concat([P[0]]), { aipHit: true, opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, g, col || C_AIP)).bringToBack(); };
   const solid = new Set();
   r.proh.forEach(z => { solid.add(kOf(z.g)); const t = info(z.g); L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); hit(z.g, t, C_HOLE); edgeLabel(aipLL(z.g), `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 8 * (z.name.length + 3), clk(t, z.g, C_HOLE)); });
@@ -2038,6 +2043,7 @@ function draw(light) {
   if (window.drawPower) drawPower(fig, !!SH.power); /* v0.52.0 : lignes électriques (masquées par défaut) */
   current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const kc = (LAYER_KINDS[ln.kd] || layerKind(z)).c; L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig);
     if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ /* v0.80.0 : le long d'un contour visible (edgeLabels) */ edgeLabel(ln.p, `<b style="color:${kc}">${esc(ln.n)}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 7.5 * Math.max(String(ln.n).length, ((ln.lo || '?') + ' / ' + (ln.hi || '?')).length)); } }); });
+  drawImpLayers(SH); /* v0.90.0 : calques importés de l'ISV */
   // ZMT et PTU
   { const zc = SH.ptuc !== false && SH.ptu ? zmtOf(I) : null; /* v0.75.0 (Henri) : cercle repère très fin autour de la ZMT, pour poser le PTU à peu près dedans ; aucun contrôle, aucune alerte */ if (zc) L.circle(LL(zc), { radius: Math.max(1, +prm.ptuCircle || 300), color: '#ffd400', weight: 1, opacity: .7, dashArray: '3 6', fill: false, interactive: false }).addTo(fig); }
   keep('zmt', SH.ptu ? zmtOf(I) : null, zmtIcon, 300, ll => { const H = zmtHost(I); H.o[H.p] = ll; /* v0.51.0 : la ZMT est portée par l'équipe qui la tient (elle peut être partagée) */ passMem = {}; solKey = null; dragRecalc(); }, () => { solKey = null; persist(); refreshZmtElev(I); fillInputs(); redraw(); const z = zmtOf(I); if (z) lieuCheck(I, z); },
@@ -2050,11 +2056,12 @@ function draw(light) {
   // Points de l'ISV
   const seen = {}, PB = window._stepsReady ? probSet() : { ids: new Set(), ks: new Set() };
   isv().points.forEach(pt => {
-    if (!(pt.kind === 'alt' ? SH.alt : (pt.auto === 'S' || pt.kind === 'zd') ? SH.sum : SH.free)) return; /* v0.45.0 : masqué par le bouton Affichage */
+    if (!(pt.kind === 'alt' ? SH.alt : (pt.auto === 'S' || pt.kind === 'zd') ? SH.sum : layShown(pt.lay))) return; /* v0.45.0 : masqué par le bouton Affichage ; v0.90.0 : point libre = son calque */
     seen['pt_' + pt.id] = 1;
     const ic = pt.kind === 'alt' ? L.divIcon({ className: 'tgt alt', iconSize: [30, 30], iconAnchor: [15, 15], html: `<span></span><b>${esc(pointLabel(pt))}</b>` })
       : L.divIcon({ className: 'crossp', iconSize: [26, 26], iconAnchor: [13, 13], html: `<i class="dia" style="background:${sStale(pt) || PB.ids.has(pt.id) || PB.ids.has(pt.zid) ? C_WARN : pt.auto === 'S' ? C_ZD : pt.color || '#fff'}"></i><b style="color:${sStale(pt) || PB.ids.has(pt.id) || PB.ids.has(pt.zid) ? C_WARN : pt.auto === 'S' ? C_ZD : pt.color || '#fff'}">${esc(pointLabel(pt))}</b>` }); /* v0.19.1 : losange comme les repères de prepo-PA (avant : croix) */
-    keep('pt_' + pt.id, pt, ic, 250, ll => { if ((pt.auto === 'S' || pt.kind === 'zd') && sol && sol.ok && sol.trace.length > 1) { ll = Calc.nearestOn(sol.trace, ll).pt; if (mk['pt_' + pt.id]) mk['pt_' + pt.id].setLatLng(LL(ll)); } /* v0.23.0 (Henri) : un sommet S reste sur la trace (projeté à la perpendiculaire) */ pt.lat = ll.lat; pt.lng = ll.lng; }, () => { if (pt.auto === 'S') { placeSummit(pt, { lat: pt.lat, lng: pt.lng }); return; } if (pt.kind === 'zd') pt.sig = traceSig(); persist(); pt.elev = null; pointElev(pt); syncSumWarn(); redraw(); }, () => pointMenu(pt));
+    keep('pt_' + pt.id, pt, ic, 250, ll => { if ((pt.auto === 'S' || pt.kind === 'zd') && sol && sol.ok && sol.trace.length > 1) { ll = Calc.nearestOn(sol.trace, ll).pt; if (mk['pt_' + pt.id]) mk['pt_' + pt.id].setLatLng(LL(ll)); } /* v0.23.0 (Henri) : un sommet S reste sur la trace (projeté à la perpendiculaire) */ pt.lat = ll.lat; pt.lng = ll.lng; }, () => { if (pt.auto === 'S') { placeSummit(pt, { lat: pt.lat, lng: pt.lng }); return; } if (pt.kind === 'zd') pt.sig = traceSig(); persist(); pt.elev = null; pointElev(pt); syncSumWarn(); redraw(); }, () => selSet(selPoint(pt))); /* v0.90.0 : toucher = sélectionner ; menu = appui long ou clic droit */
+    if (mk['pt_' + pt.id]) mk['pt_' + pt.id]._lpMenu = () => selPoint(pt).menu();
   });
   Object.keys(mk).filter(k => k.startsWith('pt_') && !seen[k]).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; });
   drawShapes(SH); /* v0.59.0 : formes libres (et leurs poignées en mode Déformer) */
@@ -2081,6 +2088,7 @@ function draw(light) {
   const T = sol.trace.map(LL);
   L.polyline(T, { color: '#000', weight: 7, opacity: .55, interactive: false }).addTo(fig);
   L.polyline(T, { color: C_TRACE, weight: 3.6, interactive: false }).addTo(fig);
+  if (!placing) gest(L.polyline(T, { opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig), ev => { const c = map.latLngToContainerPoint(ev.latlng); let bi = 0, bd = Infinity; for (let k = 0; k + 1 < sol.trace.length; k++) { const a = map.latLngToContainerPoint(LL(sol.trace[k])), b = map.latLngToContainerPoint(LL(sol.trace[k + 1])), d = L.LineUtil.pointToSegmentDistance(c, a, b); if (d < bd) { bd = d; bi = k; } } selSet(selTraceSeg(bi)); }).bringToBack(); /* v0.90.0 : toucher la trace = sélectionner le segment */
   if (SH.sum) zdSpans().forEach(z => L.polyline(traceSlice(sol.trace, z.s0, z.s1).map(LL), { color: z.stale || PB.ids.has(z.zid) ? C_WARN : C_ZD, weight: 7, opacity: .75, dashArray: '10 8', interactive: false }).addTo(fig)); /* v0.27.0 : zones délicates */
   const TP = sol.trace.map(p => map.latLngToContainerPoint(LL(p))), k0 = TP.length - 1;
   const flat = Math.abs(TP[k0].x - TP[0].x) > Math.abs(TP[k0].y - TP[0].y); let lastLab = null;
@@ -2088,11 +2096,11 @@ function draw(light) {
   sol.trace.forEach((p, i) => {
     if (i === k0) return; // le PTU a son propre point
     if (p.saut === 2) return; /* v0.72.0 : haut d'une marche, même endroit que le point SAUT */
-    if (p.saut === 1) { lastLab = TP[i]; L.marker(LL(p), { interactive: true, icon: dotIcon(C_TRACE, 12, sautName(p), flat ? ' up' : '') }).addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; sautTap(p); }); return; }
+    if (p.saut === 1) { lastLab = TP[i]; gest(L.marker(LL(p), { interactive: true, icon: dotIcon(C_TRACE, 12, sautName(p), flat ? ' up' : '') }).addTo(fig), () => selSet(selWp(i)), () => selWp(i).menu()); return; }
     const far = !lastLab || TP[i].distanceTo(lastLab) >= (flat ? 26 : 20) || i === 0, farPtu = TP[i].distanceTo(TP[k0]) >= 30;
     const show = far && (farPtu || i === 0); if (show) lastLab = TP[i]; /* hauteurs toujours affichées (bouton Infos retiré en v0.5.3) */
-    const vm = L.marker(LL(p), { interactive: MI[i] != null, icon: dotIcon(MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, /* v0.29.0 : points d'alerte en violet */ MI[i] != null ? 12 : 8, /* v0.22.0 : point de passage -MINI en blanc (appli seulement, pas dans les exports) */ ((show && !(i === 0 && ouvNear)) || MI[i] != null) ? fmtInt(pha(p)) + miniTag(MI, i) : '', flat ? ' up' : '') }).addTo(fig);
-    if (MI[i] != null) vm.on('click', () => { if (Date.now() < suppressClickUntil) return; miniBack(i); });
+    const vm = L.marker(LL(p), { interactive: true, icon: dotIcon(MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, /* v0.29.0 : points d'alerte en violet */ MI[i] != null ? 12 : 8, /* v0.22.0 : point de passage -MINI en blanc (appli seulement, pas dans les exports) */ ((show && !(i === 0 && ouvNear)) || MI[i] != null) ? fmtInt(pha(p)) + miniTag(MI, i) : '', flat ? ' up' : '') }).addTo(fig);
+    gest(vm, () => selSet(selWp(i)), MI[i] != null ? () => selWp(i).menu() : null); /* v0.90.0 : toucher = sélectionner ; -MINI : Reculer / Avancer par le menu */
   });
   relDraw(); /* v0.72.0 : portions de trace trop près du relief */
   }
@@ -2341,6 +2349,7 @@ function fillInputs() {
   $('zmtInfo').textContent = zmtOf() ? fmtPos(zmtOf()) : 'Pas encore placée.';
   $('ptuInfo').textContent = I.ptu ? fmtPos(I.ptu) : 'Pas encore placé.';
   $('btnPlaceZ').classList.toggle('on', placing === 'Z'); $('btnPlaceP').classList.toggle('on', placing === 'P');
+  setVal('p_lieuKm', prm.lieuKm); setVal('p_holdMs', prm.holdMs); /* v0.89.0 (oubli corrigé en 0.90.0) ; v0.90.0 */
   setVal('p_margin', prm.margin); setVal('p_perfMargin', prm.perfMargin); setVal('p_routeTol', prm.routeTol); setVal('p_plKm', prm.plKm); setVal('p_plTraceKm', prm.plTraceKm); setVal('p_gpxTick', prm.gpxTick); setVal('p_gpxZoneSym', prm.gpxZoneSym); setVal('p_vff', prm.vff); setVal('p_sumMargin', prm.sumMargin); setVal('p_relRound', prm.relRound); setVal('p_sumProm', prm.sumProm); setVal('p_sumGlide', prm.sumGlide); setVal('p_relCapMax', prm.relCapMax); setVal('p_courtKm', prm.courtKm); setVal('p_osoKm', prm.osoKm); setVal('p_zdAfterKm', prm.zdAfterKm); setVal('p_osoFt', prm.osoFt); setVal('p_tRef', prm.tRef); setVal('p_lostVmin', prm.lostVmin); setVal('p_lostVmax', prm.lostVmax); setVal('p_offKm', prm.offKm); setVal('p_zrtBtnMax', prm.zrtBtnMax); setVal('p_wxGapH', prm.wxGapH); setVal('p_tileQ', prm.tileQ); ['zpnH', 'zpnOff', 'zpnSpan', 'zpnStep', 'zdrDrop', 'zdrAng', 'zdrOff', 'zdrEnd', 'zdrSeeM', 'aipKm', 'aipPjeNm', 'aipUp', 'aipActKm', 'ptuCircle', 'lieuKm'].forEach(k => setVal('p_' + k, prm[k])); zxFill(); try { aipFill(); } catch (e) { console.error(e); } setVal('p_zfMemMo', prm.zfMemMo); setVal('p_zfWaitS', prm.zfWaitS); setVal('p_tileMax', prm.tileMax); setVal('p_bgUnder', isNetSrc(prm.bgUnder) ? prm.bgUnder : 'esri');
   setVal('a_long', I.secLong); setVal('a_lat', I.secLat);
   syncQuick(); syncJump();
@@ -2375,8 +2384,6 @@ const SHOW_ITEMS = [
   ['ptuc', 'Cercle PTU', '<circle cx="12" cy="12" r="8.5" fill="none" stroke="#ffd400" stroke-width="1.4" stroke-dasharray="2.5 3"/><circle cx="12" cy="12" r="2.6" fill="#ffd400" stroke="#111"/>', true],
   ['alt', 'Zones de posé', '<circle cx="12" cy="12" r="6" fill="none" stroke="#000" stroke-width="4.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#ff2020" stroke-width="2.6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" stroke="#ff2020" stroke-width="2.2"/>', true],
   ['sum', 'Sommets, zones délicates', '<rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)" fill="#b388ff" stroke="#111" stroke-width="2"/>', true],
-  ['free', 'Points libres', '<rect x="7" y="7" width="10" height="10" transform="rotate(45 12 12)" fill="#fff" stroke="#111" stroke-width="2"/>', true],
-  ['shape', 'Formes libres', '<path d="M3 17l6-9 5 6 7-9" fill="none" stroke="#000" stroke-width="5"/><path d="M3 17l6-9 5 6 7-9" fill="none" stroke="#fff" stroke-width="2.6"/>', true],
   ['vec', 'Vecteur de largage', '<path d="M5 19L19 5" stroke="#fff" stroke-width="6"/><path d="M5 19L19 5" stroke="#000" stroke-width="3"/><circle cx="5" cy="19" r="4" fill="#1ec83c" stroke="#111"/><circle cx="19" cy="5" r="4" fill="#ff2020" stroke="#111"/>', true],
   ['appr', 'Approche et dégagement', '<path d="M3 20L15 8" stroke="#fff" stroke-width="2.4" stroke-dasharray="4 3"/><path d="M12 6h7v7" fill="none" stroke="#fff" stroke-width="2.4"/>', true],
   ['oso', 'Points OSO et haut', '<circle cx="6" cy="16" r="4" fill="#9a9a9a" stroke="#000" stroke-width="1.5"/><circle cx="15" cy="17" r="4" fill="#ffe600" stroke="#000" stroke-width="1.5"/><path d="M17 3l5 9H12z" fill="#ffd400" stroke="#000" stroke-width="1.2"/>', true],
@@ -2416,6 +2423,7 @@ function syncShowPop() {
       if (k === 'power' || k === 'relax' || k === 'aip') { const S = current.show, c = tmpCtx()[k]; S.man = Object.assign({}, S.man); if (c) S.man[k] = c; else delete S.man[k]; }
       if (k === 'power' && current.show.power && window.powerAuto) setTimeout(() => window.powerAuto(false), 0); /* allumées à la main : lignes de la zone téléchargées si elles manquent */
       persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
+  layShowSection(pop); /* v0.90.0 : calques de l'ISV */
   pop.appendChild($('bgBox')); /* v0.89.0 : fond de carte et photos géoréférencées (venus de l'onglet Zones), en bas du menu */
   const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`;
   pop.scrollTop = sc0;
@@ -2593,7 +2601,7 @@ $('t_hour').addEventListener('change', e => setTWhen(tWhen.slice(0, 11) + e.targ
 
 // ---------- Placement de la ZMT, du PTU et des points ----------
 function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepBar); powerTmpSync();
-  if (placing && typeof placing === 'object' && /^shape/.test(placing.kind)) { shapeBanner(); return; } /* v0.59.0 */
+  if (placing && typeof placing === 'object' && /^shape/.test(placing.kind)) { shapeBanner(); layChip(); return; } /* v0.59.0 ; v0.90.0 : puce du calque */
   if (ptOpen && !placing) { setBanner('Choisis le type de point à droite du ＋ Point.', 'Type de point ?'); return; }
   if (placing === 'TZ' || placing === 'TP' || placing === 'TM') { const n = teamNo(isv()); /* v0.51.0 : pose d'une équipe du passage */
     setBanner(placing === 'TZ' ? `Touche la carte pour poser la ZMT de l'équipe ${tl(n)}. Pour prendre la même zone qu'une autre équipe, touche SA ZMT : son PTU est repris avec.` : placing === 'TP' ? `Touche la carte pour poser le PTU de l'équipe ${tl(n)}. Pointillé intérieur : possible sans rien bouger ; pointillé extérieur : possible en décalant le passage. Pour déplacer sa ZMT, touche-la.` : `Touche le nouvel emplacement de la ZMT de l'équipe ${tl(n)}.`,
@@ -2601,6 +2609,7 @@ function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepB
   setBanner(placing === 'Z' ? 'Touche la carte pour placer la zone de posé (ZMT).' : placing === 'P' ? 'Touche la carte pour placer le point d\'entrée PTU.'
     : placing ? (placing.kind === 'move' ? `Touche la carte pour le nouvel emplacement de « ${placing.name} ».` : placing.kind === 'alt' ? 'Touche la carte pour placer la zone de posé alternative.' : placing.kind === 'zd' ? (placing.stage === 'deb' ? 'Touche la trace au DÉBUT de la zone délicate.' : 'Touche la trace à la FIN de la zone délicate.') : 'Touche la carte pour placer le point libre.') : null,
     placing === 'Z' ? 'Pose de la ZMT' : placing === 'P' ? 'Pose du PTU' : placing ? (placing.kind === 'move' ? `Déplacer « ${placing.name} »` : placing.kind === 'alt' ? 'Pose d\'une zone alternative' : placing.kind === 'zd' ? (placing.stage === 'deb' ? 'Zone délicate : début' : 'Zone délicate : fin') : 'Pose d\'un point libre') : null);
+  layChip();
   if (!placing) updateInfo();
 }
 function startPlacing(what) { placing = placing === what ? null : what; stopMeasure(); if (placing) closeSheet(); placeBanner(); fillInputs(); }
@@ -2664,6 +2673,7 @@ async function addPoint(p, spec) {
   const n = await ask(spec.kind === 'alt' ? `Nom de la zone de posé alternative (l'écart de hauteur avec le sol de la ZMT est ajouté tout seul, P = plus haut, N = plus bas)${auto ? ` : « ${auto} » proposé d'après sa position, garde-le ou écris un autre nom` : ''} :` : 'Nom du point :', auto);
   if (n === null) return;
   const pt = { id: uid('q'), kind: spec.kind, name: cleanPtName(n), nameAuto: !!auto && cleanPtName(n) === cleanPtName(auto), lat: p.lat, lng: p.lng, color: spec.kind === 'alt' ? '#ff2020' : spec.color, elev: typeof p.z === 'number' ? Math.round(p.z) : null };
+  if (layFree(pt)) pt.lay = layTarget().id; /* v0.90.0 : dans le calque actif */
   isv().points.push(pt); persist(); redraw(); fillInputs(); if (pt.elev == null) pointElev(pt);
 }
 /* v0.20.0 (Henri) : point libre posé sur le point temporaire de la coupe → sommet « S » sans question de nom ;
@@ -2713,7 +2723,7 @@ $('btnAddPt').addEventListener('click', async () => { if (!(await askZoneName())
 function pointMenu(pt) {
   $('peMove').textContent = '📍 Repositionner (toucher la carte)'; $('peShape').classList.add('hidden'); /* v0.59.0 : boutons partagés avec le menu des formes */
   $('peText').innerHTML = `<b>${pt.kind === 'alt' ? 'Zone de posé alternative' : pt.kind === 'zd' ? 'Zone délicate' : 'Point libre'}</b><br><small>${fmtPos(pt)}${typeof pt.elev === 'number' ? ' · ' + fmtInt(pt.elev) + ' m' : ''}</small>`;
-  $('peName').value = ptName(pt); $('peName').readOnly = !!pt.auto; /* v0.20.0 : S et P nommés tout seuls, pas de renommage */
+  $('peName').value = ptName(pt); $('peName').readOnly = !!pt.auto; layPeBtn('pt', pt); /* v0.20.0 : S et P nommés tout seuls, pas de renommage */
   const close = () => { $('ptEdit').classList.add('hidden'); $('peOk').onclick = $('peCancel').onclick = $('peDel').onclick = $('peMove').onclick = null; };
   $('peOk').onclick = () => { if (!pt.auto) { const v = cleanPtName($('peName').value); if (!(pt.nameAuto && v === cleanPtName(ptName(pt)))) { pt.name = v; pt.nameAuto = false; } } close(); persist(); redraw(); fillInputs(); };
   $('peMove').onclick = () => { if (!pt.auto) { const v = cleanPtName($('peName').value); if (!(pt.nameAuto && v === cleanPtName(ptName(pt)))) { pt.name = v; pt.nameAuto = false; } } close(); persist(); redraw();
@@ -2742,11 +2752,11 @@ function shpLen(P) { let L = 0; for (let i = 1; i < P.length; i++) L += Calc.dis
 const shHandle = cls => L.divIcon({ className: 'shh ' + cls, iconSize: [26, 26], iconAnchor: [13, 13], html: '<span></span>' });
 function drawShapes(SH) {
   const I = isv(), ed = placing && typeof placing === 'object' && placing.kind === 'shapeEdit' ? placing.id : null, seen = {};
-  if (SH.shape !== false || ed) (I.shapes || []).forEach(f => {
+  (I.shapes || []).forEach(f => { if (f.id !== ed && !layShown(f.lay)) return; /* v0.90.0 : visible si son calque l'est */
     const P = shpLine(f).map(LL); if (P.length < 2) return; const on = f.id === ed;
     L.polyline(P, { color: '#000', weight: 6.5, opacity: .45, interactive: false, lineJoin: 'round' }).addTo(fig);
     L.polyline(P, { color: on ? '#ffd400' : '#fff', weight: 3, opacity: .95, interactive: false, lineJoin: 'round', dashArray: on ? '8 6' : null }).addTo(fig);
-    if (!placing) L.polyline(P, { color: '#000', weight: 22, opacity: 0, bubblingMouseEvents: false }).on('click', ev => { L.DomEvent.stop(ev); if (Date.now() < suppressClickUntil) return; shapeMenu(f); }).addTo(fig); /* bande invisible pour toucher la forme au doigt */
+    if (!placing) gest(L.polyline(P, { color: '#000', weight: 22, opacity: 0, bubblingMouseEvents: false }).addTo(fig), () => selSet(selShape(f)), () => selShape(f).menu()); /* bande invisible pour toucher la forme au doigt ; v0.90.0 : toucher = sélectionner, appui long = menu */
     if (f.name) lbl(shpLabelAt(f), esc(f.name)).addTo(fig);
   });
   const f = ed ? shpOf(ed) : null;
@@ -2781,14 +2791,14 @@ async function shapeClick(what, p) {
   if (what.kind === 'shapeMove') { const f = shpOf(what.id); placing = null; if (f) { const d = Calc.toLocal(shpCenter(f), q); if (f.type === 'ell') f.c = q; else f.pts = f.pts.map(x => Calc.fromLocal(x, d)); persist(); toast(`« ${f.name || SHP_T[f.type]} » déplacée`); } placeBanner(); redraw(); return; }
   if (what.type === 'ell') { /* cercle : le centre, puis les poignées */
     const R = Math.max(20, Math.round(mPerPx(q) * Math.min(map.getSize().x, map.getSize().y) * 0.18 / 10) * 10);
-    const f = { id: uid('f'), type: 'ell', name: '', c: q, a: R, b: R, rot: 0 }; (isv().shapes = isv().shapes || []).push(f);
+    const f = { id: uid('f'), type: 'ell', name: '', c: q, a: R, b: R, rot: 0, lay: layTarget().id }; (isv().shapes = isv().shapes || []).push(f);
     placing = { kind: 'shapeEdit', id: f.id, fresh: true }; persist(); placeBanner(); redraw(); return; }
   what.pts.push(q); placeBanner(); redraw();
 }
 async function shapeDone() { /* bouton ✓ du bandeau, ou toucher la carte en mode Déformer */
   const P = placing; if (!P || typeof P !== 'object') return;
   if (P.kind === 'shape') { const min = P.type === 'poly' ? 3 : 2; if (P.pts.length < min) { toast(`Touche au moins ${min} points`); return; }
-    const f = { id: uid('f'), type: P.type, name: '', pts: P.pts.slice() }; placing = null; placeBanner(); await shapeName(f);
+    const f = { id: uid('f'), type: P.type, name: '', pts: P.pts.slice(), lay: layTarget().id }; placing = null; placeBanner(); await shapeName(f);
     (isv().shapes = isv().shapes || []).push(f); persist(); redraw(); toast(`${SHP_T[f.type]} ajouté${f.type === 'poly' ? 'e' : ''} : touche-la pour la déformer`); return; }
   if (P.kind === 'shapeEdit') { const f = shpOf(P.id); placing = null; placeBanner(); if (f && P.fresh) await shapeName(f); persist(); redraw(); }
 }
@@ -2807,7 +2817,7 @@ function addBannerDone(t) { const b = $('banner'); if (b.querySelector('.bdone')
 function shapeMenu(f) {
   const P = shpLine(f), dim = f.type === 'ell' ? (Math.abs(f.a - f.b) < 1 ? `cercle de ${fmtInt(2 * f.a)} m de diamètre` : `ellipse de ${fmtInt(2 * f.a)} × ${fmtInt(2 * f.b)} m`) : `${f.pts.length} points · ${f.type === 'poly' ? 'périmètre' : 'longueur'} ${fmtDist(shpLen(P))}`;
   $('peText').innerHTML = `<b>Forme libre : ${SHP_T[f.type].toLowerCase()}</b><br><small>${dim} · toujours exportée dans le GPX</small>`;
-  $('peName').value = f.name || ''; $('peName').readOnly = false;
+  $('peName').value = f.name || ''; $('peName').readOnly = false; layPeBtn('sh', f);
   $('peMove').textContent = '📍 Déplacer en entier (toucher la carte)'; $('peShape').classList.remove('hidden');
   const save = () => { f.name = cleanPtName($('peName').value); };
   const close = () => { $('ptEdit').classList.add('hidden'); $('peOk').onclick = $('peCancel').onclick = $('peDel').onclick = $('peMove').onclick = $('peShape').onclick = null; };
@@ -3874,7 +3884,7 @@ const onPrm = (id, key, min, max) => onNum(id, v => { prm[key] = v; saveProfile(
 /* v0.45.0 (Henri) : Param › Valeurs par défaut — [clé, mini, maxi] ; champs d_<clé> ; l'ouvreur de sécurité garde sa clé prm.osoFt */
 const DEF_FIELDS = [['hPtu', 0, 5000], ['nParas', 1, 60], ['mte', 30, 400], ['dt', 0, 120], ['tGreen', 0, 120], ['tRed', 0, 120], ['fl', 30, 450], ['acMs', 20, 200], ['secLong', 0, 20000], ['secLat', 0, 10000], ['apprNm', 0, 50], ['exitNm', 0, 50], ['linkDelay', 0, 600]];
 DEF_FIELDS.forEach(([k, mn, mx]) => onNum('d_' + k, v => { prm.def[k] = k === 'nParas' ? Math.round(v) : v; saveProfile(); }, mn, mx));
-onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_relRound', 'relRound', 1, 100); onPrm('p_sumProm', 'sumProm', 0, 3000); onPrm('p_sumGlide', 'sumGlide', 0, 100); onPrm('p_relCapMax', 'relCapMax', 10, 180); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000], ['aipKm', 5, 500], ['aipPjeNm', 0.1, 10], ['aipUp', 0, 3000], ['aipActKm', 0, 50], ['ptuCircle', 50, 5000], ['lieuKm', 1, 1000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
+onPrm('p_lieuKm', 'lieuKm', 1, 500); onPrm('p_holdMs', 'holdMs', 150, 2000); onPrm('p_routeTol', 'routeTol', 1, 5000); onPrm('p_plKm', 'plKm', 1, 60); onPrm('p_plTraceKm', 'plTraceKm', 0.2, 20); onPrm('p_gpxTick', 'gpxTick', 5, 1000); $('p_gpxZoneSym').addEventListener('change', e => { prm.gpxZoneSym = String(e.target.value || '').trim() || 'Waypoint'; saveProfile(); fillInputs(); }); onPrm('p_zdAfterKm', 'zdAfterKm', 0, 50); onPrm('p_lostVmin', 'lostVmin', 0.5, 60); onPrm('p_lostVmax', 'lostVmax', 0.5, 60); onPrm('p_margin', 'margin', 0, 80); onPrm('p_perfMargin', 'perfMargin', 0, 80); onPrm('p_vff', 'vff', 20, 100); onPrm('p_sumMargin', 'sumMargin', 0, 2000); onPrm('p_relRound', 'relRound', 1, 100); onPrm('p_sumProm', 'sumProm', 0, 3000); onPrm('p_sumGlide', 'sumGlide', 0, 100); onPrm('p_relCapMax', 'relCapMax', 10, 180); onPrm('p_courtKm', 'courtKm', 0, 100); onPrm('p_osoKm', 'osoKm', 0, 100); onPrm('p_osoFt', 'osoFt', 0, 20000); onPrm('p_tRef', 'tRef', 1, 60); onPrm('p_offKm', 'offKm', 1, 500); onPrm('p_zrtBtnMax', 'zrtBtnMax', 1, 30); onPrm('p_wxGapH', 'wxGapH', 0, 24); [['zpnH', 100, 12000], ['zpnOff', 10, 5000], ['zpnSpan', 100, 5000], ['zpnStep', 10, 1000], ['zdrDrop', 0, 10000], ['zdrAng', 5, 85], ['zdrOff', 10, 5000], ['zdrEnd', 100, 12000], ['zdrSeeM', 200, 20000], ['aipKm', 5, 500], ['aipPjeNm', 0.1, 10], ['aipUp', 0, 3000], ['aipActKm', 0, 50], ['ptuCircle', 50, 5000], ['lieuKm', 1, 1000]].forEach(([k, a, b]) => onPrm('p_' + k, k, a, b)); onPrm('p_zfMemMo', 'zfMemMo', 0, 500); onPrm('p_zfWaitS', 'zfWaitS', 0, 120); onPrm('p_tileQ', 'tileQ', 40, 100); onPrm('p_tileMax', 'tileMax', 500, 400000);
 
 // ---------- Zones et ISV ----------
 function resetMarkers() { Object.keys(mk).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; }); solKey = ''; }
@@ -4032,8 +4042,8 @@ $('btnDupIsv').addEventListener('click', async () => {
   I.name = isvAutoName(I); I.team.forEach(p => { const old = p.id; p.id = uid('p'); if (I.dropId === old) I.dropId = p.id; if (I.relaxRef === old) I.relaxRef = p.id; }); I.points.forEach(pt => { pt.id = uid('q'); }); (I.shapes || []).forEach(f => { f.id = uid('f'); });
   current.isvs.push(I); openIsv(I.id);
 });
-function zrtNote() { if (!current.id || current.zrtNote89) return; const n = (current.zrt || []).filter(z => !z.sup && (z.lines || []).some(l => (l.kd || z.kind || 'zrt') !== 'autre')).length; current.zrtNote89 = 1; persist();
-  if (n) choose(`${n > 1 ? `${n} calques importés (KML, GPX, GeoJSON) étaient comptés` : 'Un calque importé (KML, GPX, GeoJSON) était compté'} comme ZRT ou zone de danger. Ils ne comptent plus dans le calcul : seuls le fichier AIP (zip du SIA) et les SUP AIP (PDF) disent quelles zones couvrent l'ISV. Ils restent affichés comme calques.`, []); }
+function zrtNote() { if (!current.id || current.zrtNote89) return; const n = current.layNote || 0; current.zrtNote89 = 1; delete current.layNote; persist(); /* v0.90.0 : compté au passage en calques (layZoneMigrate) */
+  if (n) choose(`${n > 1 ? `${n} calques importés (KML, GPX, GeoJSON) étaient comptés` : 'Un calque importé (KML, GPX, GeoJSON) était compté'} comme ZRT ou zone de danger. Ils ne comptent plus dans le calcul : seuls le fichier AIP (zip du SIA) et les SUP AIP (PDF) disent quelles zones couvrent l'ISV. Ils restent affichés comme calques de chaque ISV (Affichage › Calques).`, []); }
 function loadZone(id, keepIsvTab) {
   const z = zones.find(x => x.id === id); if (!z) return;
   current = upgrade(clone(z));
@@ -4279,7 +4289,7 @@ function zxDraw(SH) {
   ['zdr', 'zpn'].forEach(k => { const r = Z[k], on = zxOpen === k; if (!r || !r.ok || (!SH[k] && !on)) return; const P = r.line.map(LL);
     L.polyline(P, { color: '#000', weight: 6, opacity: .5, interactive: false, lineJoin: 'round' }).addTo(fig);
     L.polyline(P, { color: on ? '#ffd400' : C_TRACE, weight: 2.6, dashArray: '9 6', interactive: false, lineJoin: 'round' }).addTo(fig);
-    if (!placing) L.polyline(P, { color: '#000', weight: 22, opacity: 0, bubblingMouseEvents: false }).on('click', ev => { L.DomEvent.stop(ev); if (Date.now() < suppressClickUntil) return; zxEdit(k); }).addTo(fig); /* toucher la zone = rouvrir son bandeau de réglage */
+    if (!placing) gest(L.polyline(P, { color: '#000', weight: 22, opacity: 0, bubblingMouseEvents: false }).addTo(fig), () => selSet(selZx(k)), () => selZx(k).menu()); /* v0.90.0 : toucher = sélectionner ; réglage par le menu (avant : toucher = rouvrir le bandeau de réglage) */
     /* noms et hauteurs seulement quand la zone est assez grande à l'écran pour être lue (en vue d'ensemble : les lignes seules) */
     const px = P.map(q => map.latLngToContainerPoint(q)); let len = 0; for (let i = 1; i < px.length; i++) len += px[i].distanceTo(px[i - 1]); if (len < 70 && !on) return;
     if (k === 'zdr') lbl(zxMid(r.line), 'ZDR').addTo(fig);
@@ -4337,6 +4347,7 @@ const GPX_ORD = ['vec', 'ouv', 'trace', 'wp', 'zdr', 'zpn', 'ptu', 'zmt', 'alt',
 /* v0.66.0 (Henri, 08/12) : la liste contient tout ce qui est PRÉVU ; à chaque ouverture, est coché ce qui est AFFICHÉ et décoché ce qui est
    masqué dans Affichage. Interrupteur dont dépend chaque famille (OUV et les points de passage vont avec la trace) : */
 const GPX_SK = { vec: 'vec', ouv: 'trace', trace: 'trace', wp: 'trace', zdr: 'zdr', zpn: 'zpn', ptu: 'ptu', zmt: 'ptu', alt: 'alt', zd: 'sum', sum: 'sum', free: 'free', shp: 'shape' };
+function gpxLayOff(k) { const I = isv(), o = k.startsWith('pt') ? (I.points || []).find(p => 'pt' + p.id === k) : (I.shapes || []).find(f => 'sh' + f.id === k); return !!(o && !layShown(o.lay)); } /* v0.90.0 */
 function gpxItems() {
   const I = isv(), s = sol, x = t => esc(t).replace(/'/g, '&apos;'), ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lng.toFixed(7)}"`;
   const wpt = (p, name, sym, ele) => `  <wpt ${ll(p)}>${ele != null ? `<ele>${Math.round(ele)}</ele>` : ''}<name>${x(name)}</name><sym>${x(sym)}</sym></wpt>\n`;
@@ -4375,7 +4386,7 @@ function gpxText(off) {
 }
 /* Liste à cocher : un groupe (case qui coche ou décoche tous ses éléments) dès qu'une famille a au moins deux éléments */
 function gpxPick() { return new Promise(res => {
-  const A0 = gpxItems(), A = A0.filter(a => !a.hid), box = $('gxList'), dlg = $('gpxDlg'), off = new Set(A.filter(a => current.show[GPX_SK[a.g]] === false).map(a => a.k)); box.innerHTML = ''; /* v0.66.0 : décoché d'office = masqué dans Affichage */
+  const A0 = gpxItems(), A = A0.filter(a => !a.hid), box = $('gxList'), dlg = $('gpxDlg'), off = new Set(A.filter(a => (a.g === 'free' || a.g === 'shp') ? gpxLayOff(a.k) : current.show[GPX_SK[a.g]] === false).map(a => a.k)); box.innerHTML = ''; /* v0.66.0 : décoché d'office = masqué dans Affichage */
   const row = (cls, t, d) => { const l = document.createElement('label'); l.className = 'chk ' + cls; l.innerHTML = `<input type="checkbox" checked><span>${esc(t)}</span>${d ? `<small>${esc(d)}</small>` : ''}`; box.append(l); return l.firstChild; };
   const heads = [], sync = () => { heads.forEach(h => { const n = h.L.filter(a => !off.has(a.k)).length; h.c.checked = n > 0; h.c.indeterminate = n > 0 && n < h.L.length; }); const n = A.length - off.size; $('gxOk').textContent = `Exporter (${n})`; $('gxOk').disabled = !n; };
   const set = (L, on) => { L.forEach(a => { on ? off.delete(a.k) : off.add(a.k); a.c.checked = on; }); sync(); };
@@ -4544,6 +4555,7 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   const SH = current.show; /* v0.45.0 : ce qui est masqué par le bouton Affichage l'est aussi dans le PDF */
   if (SH.power && window.powerLines) powerLines().forEach(l => { const q = l.p.map(a => ({ lat: a[0], lng: a[1] })); line(q, 'rgba(0,0,0,.45)', l.k === 'minor' ? 3 : 4.4); line(q, '#ffc400', l.k === 'minor' ? 1.4 : 2.2); }); /* v0.52.0 */
   current.zrt.forEach(z => { if (z.show !== false) z.lines.forEach(ln => line(ln.p.map(a => ({ lat: a[0], lng: a[1] })), layerKind(z).c, 2.2, [10, 6])); });
+  layersOf(isv()).forEach(l => { if (l.t === 'imp' && l.show !== false) (l.lines || []).forEach(ln => line(ln.p.map(a => ({ lat: a[0], lng: a[1] })).concat(ln.c && ln.p.length > 2 ? [{ lat: ln.p[0][0], lng: ln.p[0][1] }] : []), (LAYER_KINDS[l.kd] || LAYER_KINDS.autre).c, 2.2, [10, 6])); }); /* v0.90.0 : calques importés */
   if (!PP && SH.aip) { const AR = aipNow(); if (AR && AR.ok) { const ring = g2 => { const o = []; for (let i = 0; i < g2.length; i += 2) o.push({ lat: g2[i], lng: g2[i + 1] }); o.push(o[0]); return o; }; /* v0.75.0 : contours des zones à faire activer (bleu), zones interdites traversées et parties hors zone (rouge) */
       AR.proh.forEach(z => line(ring(z.g), C_HOLE, 2.6)); aipGroups(AR).forEach(G => line(ring(G.g), C_AIP, 2.2)); (AR.pje || []).forEach(z => line(ring(z.g), C_AIP, 2.2)); /* v0.81.0 : parachutage qui couvre la trace, comme une zone à activer */ AR.lines.forEach(Ln => { if (Ln.P.length < 2) return; if (Ln.nom) { line(Ln.P, 'rgba(0,0,0,.55)', 7); line(Ln.P, C_HOLE, 4.4); } else line(Ln.P, C_HOLE, 2.2, [2, 7]); }); } }
   let av = null; /* point haut et altimétrie : servent aussi au bandeau du bas (piège v0.51.0 : déclaré dans le bloc, il n'existait plus après) */
@@ -4604,8 +4616,8 @@ async function renderPdfCanvas(opts) { /* opts (v0.39.0) : { W, H } = carte seul
   if (!PP) { const G = []; passOthMem.forEach(o => { if (!o.I.ptu || (I.ptu && Calc.dist(o.I.ptu, I.ptu) <= 30)) return; const g = G.find(x => Calc.dist(x.ll, o.I.ptu) < 30); if (g) g.n.push(o.n); else G.push({ ll: o.I.ptu, n: [o.n] }); });
     G.forEach(g => { const c2 = dot(g.ll, C_PTU, 4.5); shadowText('PTU É' + g.n.map(tl).join(', É'), c2.x + 9 * u, c2.y, C_PTU, 10); }); } /* v0.51.2 : PTU partagés regroupés, comme sur la carte */ /* v0.51.2 : ZMT des autres équipes du passage */
   if (SH.ptu) { const c = dot(I.ptu, C_PTU, 8); shadowText(`PTU ${fmtInt(I.hPtu)} m`, c.x - 12 * u, c.y, C_PTU, 11, 'right'); }
-  isv().points.forEach(pt => { if (!(pt.kind === 'alt' ? SH.alt : (pt.auto === 'S' || pt.kind === 'zd') ? SH.sum : SH.free)) return; if (pt.kind === "alt") { cible(pt, '#ff2020', pointLabel(pt)); if (SH.aip) { const AR = aipNow(), al = AR && AR.ok && (AR.alts || []).find(x => x.id === pt.id); if (al) { const c = toC(pt); shadowText(al.txt, c.x + 16 * u, c.y + 2 * u, '#ff8c00', 9); } } } else { const col = sStale(pt) || PB.ids.has(pt.id) || PB.ids.has(pt.zid) ? C_WARN : pt.auto === 'S' ? C_ZD : pt.color || '#fff', c = toC(pt), s = 5.5 * u; g.save(); g.translate(c.x, c.y); g.rotate(Math.PI / 4); g.fillStyle = col; g.strokeStyle = '#111'; g.lineWidth = 1.6 * u; g.fillRect(-s, -s, 2 * s, 2 * s); g.strokeRect(-s, -s, 2 * s, 2 * s); g.restore(); const lb = pointLabel(pt); if (lb) shadowText(lb, c.x + 12 * u, c.y, col, 11); } });
-  if (SH.shape !== false) (isv().shapes || []).forEach(f => { const P = shpLine(f).map(toC); if (P.length < 2) return; /* v0.59.0 : formes libres */
+  isv().points.forEach(pt => { if (!(pt.kind === 'alt' ? SH.alt : (pt.auto === 'S' || pt.kind === 'zd') ? SH.sum : layShown(pt.lay))) return; if (pt.kind === "alt") { cible(pt, '#ff2020', pointLabel(pt)); if (SH.aip) { const AR = aipNow(), al = AR && AR.ok && (AR.alts || []).find(x => x.id === pt.id); if (al) { const c = toC(pt); shadowText(al.txt, c.x + 16 * u, c.y + 2 * u, '#ff8c00', 9); } } } else { const col = sStale(pt) || PB.ids.has(pt.id) || PB.ids.has(pt.zid) ? C_WARN : pt.auto === 'S' ? C_ZD : pt.color || '#fff', c = toC(pt), s = 5.5 * u; g.save(); g.translate(c.x, c.y); g.rotate(Math.PI / 4); g.fillStyle = col; g.strokeStyle = '#111'; g.lineWidth = 1.6 * u; g.fillRect(-s, -s, 2 * s, 2 * s); g.strokeRect(-s, -s, 2 * s, 2 * s); g.restore(); const lb = pointLabel(pt); if (lb) shadowText(lb, c.x + 12 * u, c.y, col, 11); } });
+  (isv().shapes || []).forEach(f => { if (!layShown(f.lay)) return; const P = shpLine(f).map(toC); if (P.length < 2) return; /* v0.59.0 : formes libres */
     g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); P.forEach((c, i) => (i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y))); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 4.6 * u; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2.2 * u; g.stroke(); g.restore();
     if (f.name) { const c = toC(shpLabelAt(f)); shadowText(f.name, c.x + 6 * u, c.y - 7 * u, '#fff', 10); } });
   /* v0.66.4 (Henri) : EXCEPTION du PDF — ni points d'ouverture roses, ni projections du vert et du rouge, ni points OSO gris et jaunes,
@@ -5311,3 +5323,228 @@ Undo.init({ toast, ignore: ['rts', 'locMem', 'ptuElev', 'ptuElevKey', 'ozmtElev'
     current = upgrade(Object.assign(o.z, keep));
     resetMarkers(); placing = null; suspended = null; setBanner(null); stopMeasure(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ draw(); persist(); ensureWx(false);
   } });
+
+// ---------- v0.90.0 (Henri, 22/12/2026) : calques ----------
+/* Un calque appartient à l'ISV (I.layers) et n'a aucun effet sur le calcul. Deux sortes :
+   - calque de dessin (t 'draw') : points libres (I.points, kind 'free' sans auto) et formes libres (I.shapes) portent lay = id du calque ;
+     on dessine dans le dernier calque rendu actif (I.layAct) ; sans calque de dessin, le premier dessin crée « Mes dessins » ;
+   - calque importé (t 'imp') : KML, KMZ, GPX, GeoJSON (lines comme les anciennes couches ZRT) ; jamais de dessin dedans.
+   Les anciens points et formes libres → un calque « Mes dessins » par ISV ; les anciennes couches importées du lieu (hors SUP AIP) → calques
+   importés de chaque ISV du lieu (elles ne comptent plus dans la couverture : message unique, zrtNote). */
+function layId() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function layFree(p) { return p && p.kind === 'free' && !p.auto; }
+function layMigrate(I, z) {
+  if (!Array.isArray(I.layers)) I.layers = [];
+  const has = id => I.layers.some(l => l.id === id && l.t === 'draw');
+  const loose = (I.points || []).filter(p => layFree(p) && !has(p.lay)).concat((I.shapes || []).filter(f => !has(f.lay)));
+  if (loose.length) { let D = I.layers.find(l => l.t === 'draw' && l.name === 'Mes dessins');
+    if (!D) { D = { id: layId(), name: 'Mes dessins', t: 'draw', show: !(z && z.show && z.show.free === false && z.show.shape === false) }; I.layers.unshift(D); }
+    loose.forEach(x => { x.lay = D.id; }); if (!has(I.layAct)) I.layAct = D.id; }
+}
+function layZoneMigrate(z) { /* anciennes couches KML/GPX/GeoJSON du lieu → calques importés de chaque ISV */
+  const old = (z.zrt || []).filter(x => !x.sup); if (!old.length) return;
+  z.isvs.forEach(I => { if (I.link) return; if (!Array.isArray(I.layers)) I.layers = [];
+    old.forEach(x => { if (!I.layers.some(l => l.id === x.id)) I.layers.push({ id: x.id, name: x.name || 'Calque', t: 'imp', show: x.show !== false, kd: x.kind || 'autre', lines: clone(x.lines || []) }); }); });
+  const n = old.filter(x => (x.lines || []).some(l => (l.kd || x.kind || 'zrt') !== 'autre')).length; if (n) z.layNote = n;
+  z.zrt = z.zrt.filter(x => x.sup);
+}
+function layersOf(I) { I = I || isv(); if (!Array.isArray(I.layers)) I.layers = []; return I.layers; }
+function layGet(id, I) { return layersOf(I).find(l => l.id === id) || null; }
+function layShown(id, I) { const l = layGet(id, I); return !l || l.show !== false; }
+function layItems(l, I) { I = I || isv(); return l.t === 'imp' ? (l.lines || []).length : (I.points || []).filter(p => layFree(p) && p.lay === l.id).length + (I.shapes || []).filter(f => f.lay === l.id).length; }
+function layDrawList(I) { return layersOf(I).filter(l => l.t === 'draw'); }
+function layNewName(base, I) { const N = new Set(layersOf(I).map(l => l.name)); if (!N.has(base)) return base; let k = 2; while (N.has(`${base} ${k}`)) k++; return `${base} ${k}`; }
+function layTarget(I) { I = I || isv(); /* calque où va le prochain dessin */
+  let l = layGet(I.layAct, I); if (l && l.t === 'draw') return l;
+  l = layDrawList(I).slice(-1)[0];
+  if (!l) { l = { id: layId(), name: layNewName('Mes dessins', I), t: 'draw', show: true }; layersOf(I).push(l); toast(`Calque « ${l.name} » créé : tes dessins y sont rangés`); }
+  I.layAct = l.id; return l; }
+async function layCreate(I) { I = I || isv(); const n = await ask('Nom du nouveau calque :', layNewName('Calque', I)); if (n === null) return null;
+  const l = { id: layId(), name: String(n).trim() || layNewName('Calque', I), t: 'draw', show: true }; layersOf(I).push(l); I.layAct = l.id; persist(); return l; }
+/* toutes les ISV, tous lieux confondus (pour copier ou déplacer un calque) */
+function layIsvTargets() { const out = []; const Z = zones.map(z => (z.id === current.id ? current : z)); if (!current.id) Z.unshift(current);
+  Z.forEach(z => (z.isvs || []).forEach(I => { if (I !== isv() && !I.link) out.push({ z, I }); })); return out; }
+function layClone(l, src, dst) { /* copie du calque l (de l'ISV src) dans dst ; nouveaux identifiants */
+  const n = clone(l); n.id = layId(); n.name = layNewName(l.name, dst); layersOf(dst).push(n);
+  if (l.t === 'draw') { dst.points = dst.points || []; dst.shapes = dst.shapes || [];
+    (src.points || []).filter(p => layFree(p) && p.lay === l.id).forEach(p => { const q = clone(p); q.id = uid('q'); q.lay = n.id; dst.points.push(q); });
+    (src.shapes || []).filter(f => f.lay === l.id).forEach(f => { const g = clone(f); g.id = uid('f'); g.lay = n.id; dst.shapes.push(g); }); }
+  return n; }
+function layRemove(l, I) { I = I || isv(); I.layers = layersOf(I).filter(x => x.id !== l.id);
+  if (l.t === 'draw') { I.points = (I.points || []).filter(p => !(layFree(p) && p.lay === l.id)); I.shapes = (I.shapes || []).filter(f => f.lay !== l.id); }
+  if (I.layAct === l.id) I.layAct = (layDrawList(I).slice(-1)[0] || {}).id || null; }
+/* ---- export : KML (avec les couleurs, pour une carte) ou GPX (sans les couleurs, pour un GPS) ---- */
+function layGeo(l, I) { I = I || isv(); /* { pts: [{lat,lng,name,color}], lines: [{name, p:[{lat,lng}], closed, color}] } */
+  if (l.t === 'imp') { const c = (LAYER_KINDS[l.kd] || LAYER_KINDS.autre).c; return { pts: [], lines: (l.lines || []).map((ln, k) => ({ name: ln.n || `${l.name} ${k + 1}`, p: ln.p.map(a => ({ lat: a[0], lng: a[1] })).concat(ln.c && ln.p.length > 2 ? [{ lat: ln.p[0][0], lng: ln.p[0][1] }] : []), closed: !!ln.c, color: c })) }; }
+  return { pts: (I.points || []).filter(p => layFree(p) && p.lay === l.id).map(p => ({ lat: p.lat, lng: p.lng, name: pointLabel(p) || 'POINT', color: p.color || '#ffffff', ele: p.elev })),
+    lines: (I.shapes || []).filter(f => f.lay === l.id).map(f => ({ name: f.name || SHP_T[f.type], p: shpLine(f), closed: f.type !== 'line', color: '#ffffff' })).filter(x => x.p.length > 1) }; }
+function kmlColor(hex) { let h = String(hex || '#ffffff').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); h = h.padEnd(6, 'f'); return 'ff' + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); }
+function layKml(l, I) { const G = layGeo(l, I), x = t => esc(String(t)), c = p => `${p.lng.toFixed(7)},${p.lat.toFixed(7)},0`;
+  const sty = new Map(); const sid = (col, k) => { const id = `${k}${col.replace('#', '')}`; sty.set(id, k === 'p' ? `<Style id="${id}"><IconStyle><color>${kmlColor(col)}</color></IconStyle><LabelStyle><color>${kmlColor(col)}</color></LabelStyle></Style>` : `<Style id="${id}"><LineStyle><color>${kmlColor(col)}</color><width>3</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>`); return id; };
+  const pm = G.pts.map(p => `<Placemark><name>${x(p.name)}</name><styleUrl>#${sid(p.color, 'p')}</styleUrl><Point><coordinates>${c(p)}</coordinates></Point></Placemark>`)
+    .concat(G.lines.map(ln => `<Placemark><name>${x(ln.name)}</name><styleUrl>#${sid(ln.color, 'l')}</styleUrl>${ln.closed ? `<Polygon><outerBoundaryIs><LinearRing><coordinates>${ln.p.map(c).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon>` : `<LineString><coordinates>${ln.p.map(c).join(' ')}</coordinates></LineString>`}</Placemark>`));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(l.name)}</name>\n${[...sty.values()].join('\n')}\n${pm.join('\n')}\n</Document></kml>\n`; }
+function layGpx(l, I) { const G = layGeo(l, I), x = t => esc(String(t)).replace(/'/g, '&apos;'), ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lng.toFixed(7)}"`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="trace-isv" xmlns="http://www.topografix.com/GPX/1/1">\n`
+    + G.pts.map(p => `  <wpt ${ll(p)}>${typeof p.ele === 'number' ? `<ele>${Math.round(p.ele)}</ele>` : ''}<name>${x(p.name)}</name><sym>Waypoint</sym></wpt>\n`).join('')
+    + G.lines.map(ln => `  <trk><name>${x(ln.name)}</name><trkseg>\n${ln.p.map(p => `    <trkpt ${ll(p)}></trkpt>\n`).join('')}  </trkseg></trk>\n`).join('') + '</gpx>\n'; }
+async function shareText(text, name, type) { const file = new File([text], name, { type });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+    else { const url = URL.createObjectURL(file); const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); } }
+  catch (e) { if (e && e.name !== 'AbortError') toast('Export impossible'); } }
+function layFileName(l, ext) { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${String(l.name).replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, '_') || 'Calque'}.${ext}`; }
+async function layExport(l) { if (!layItems(l)) { toast('Calque vide : rien à exporter'); return; }
+  const k = await choose(`Exporter le calque « ${l.name} »`, [['gpx', 'Pour un GPS — sans les couleurs (GPX)'], ['kml', 'Pour une carte — avec les couleurs (KML)']]); if (!k) return;
+  if (k === 'kml') await shareText(layKml(l), layFileName(l, 'kml'), 'application/vnd.google-earth.kml+xml'); else await shareText(layGpx(l), layFileName(l, 'gpx'), 'application/gpx+xml'); }
+/* ---- actions d'un calque (son nom dans Affichage) ---- */
+async function layActions(l) { const I = isv(), B = [];
+  if (l.t === 'draw' && I.layAct !== l.id) B.push(['act', 'Rendre actif (on dessine dedans)']);
+  B.push(['ren', 'Renommer'], ['exp', 'Exporter…'], ['cp', 'Copier vers une autre ISV…'], ['mv', 'Déplacer vers une autre ISV…'], ['del', 'Supprimer']);
+  const n = layItems(l, I), k = await choose(`Calque « ${l.name} » · ${l.t === 'imp' ? 'importé' : 'de dessin'} · ${n} élément${n > 1 ? 's' : ''}${I.layAct === l.id ? ' · actif' : ''}`, B); if (!k) return;
+  if (k === 'act') { I.layAct = l.id; persist(); syncShowPop(); toast(`Les prochains dessins iront dans « ${l.name} »`); return; }
+  if (k === 'ren') { const v = await ask('Nouveau nom du calque :', l.name); if (v === null || !String(v).trim()) return; l.name = String(v).trim(); persist(); syncShowPop(); return; }
+  if (k === 'exp') { await layExport(l); return; }
+  if (k === 'del') { if (!(await ask(`Supprimer le calque « ${l.name} » et ses ${n} élément${n > 1 ? 's' : ''} ?`))) return; layRemove(l, I); persist(); syncShowPop(); redraw(); fillInputs(); return; }
+  const T = layIsvTargets(); if (!T.length) { toast('Aucune autre ISV'); return; }
+  const t = await choose(`${k === 'cp' ? 'Copier' : 'Déplacer'} « ${l.name} » vers :`, T.map((o, i) => [String(i), o.I.name || 'ISV'])); if (t === null) return;
+  const o = T[+t], n2 = layClone(l, I, o.I);
+  if (k === 'mv') layRemove(l, I);
+  if (o.z !== current) { o.z.updated = Date.now(); store.set('isv.zones', zones); }
+  persist(); syncShowPop(); redraw(); fillInputs(); toast(`Calque ${k === 'cp' ? 'copié' : 'déplacé'} dans « ${o.I.name} »${n2.name !== l.name ? ` (nommé « ${n2.name} »)` : ''}`); }
+/* ---- un élément d'un calque de dessin vers un autre calque ---- */
+async function layElemTo(kind, obj) { const I = isv(), cur = layGet(obj.lay, I), D = layDrawList(I).filter(l => l.id !== obj.lay);
+  const t = await choose(`« ${kind === 'pt' ? (pointLabel(obj) || 'point') : (obj.name || SHP_T[obj.type].toLowerCase())} » est dans le calque « ${cur ? cur.name : '?'} ». Vers quel calque ?`, D.map(l => [l.id, l.name]).concat([['new', '＋ Nouveau calque']])); if (!t) return;
+  const dst = t === 'new' ? await layCreate(I) : layGet(t, I); if (!dst) return;
+  const op = await choose(`Vers « ${dst.name} »`, [['cp', 'Copier'], ['mv', 'Déplacer']]); if (!op) return;
+  if (op === 'mv') obj.lay = dst.id; else { const c = clone(obj); c.id = uid(kind === 'pt' ? 'q' : 'f'); c.lay = dst.id; (kind === 'pt' ? I.points : (I.shapes = I.shapes || [])).push(c); }
+  if (dst.show === false) dst.show = true; persist(); redraw(); syncShowPop(); toast(`${op === 'mv' ? 'Déplacé' : 'Copié'} dans « ${dst.name} »`); }
+/* contour d'un calque importé → forme libre d'un calque de dessin */
+async function layLineCopy(l, k) { const I = isv(), ln = (l.lines || [])[k]; if (!ln) return;
+  const D = layDrawList(I), t = await choose(`Copier « ${ln.n || l.name} » vers quel calque de dessin ?`, D.map(x => [x.id, x.name]).concat([['new', '＋ Nouveau calque']])); if (!t) return;
+  const dst = t === 'new' ? await layCreate(I) : layGet(t, I); if (!dst) return;
+  const P = ln.p.map(a => ({ lat: a[0], lng: a[1] })); if (ln.c && P.length > 2 && Calc.dist(P[0], P[P.length - 1]) < 1) P.pop();
+  (I.shapes = I.shapes || []).push({ id: uid('f'), type: ln.c && P.length > 2 ? 'poly' : 'line', name: cleanPtName(ln.n || ''), pts: P, lay: dst.id });
+  dst.show = true; persist(); redraw(); syncShowPop(); toast(`Copié dans « ${dst.name} »`); }
+/* ---- dessin des calques importés ---- */
+function drawImpLayers(SH) { const I = isv(); layersOf(I).forEach(l => { if (l.t !== 'imp' || l.show === false) return; const kc = (LAYER_KINDS[l.kd] || LAYER_KINDS.autre).c;
+  (l.lines || []).forEach((ln, k) => { L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig);
+    if (!placing) { const h = L.polyline(ln.c ? ln.p.concat([ln.p[0]]) : ln.p, { opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false, layHit: true }).addTo(fig); gest(h, () => selSet(selImpLine(l, k)), () => selImpLine(l, k).menu()); h.bringToBack(); } }); }); }
+function layLineTap(l, k) { layLineCopy(l, k); }
+function layPeBtn(kind, obj) { const b = $('peLay'); if (!b) return; const ok = kind === 'sh' || layFree(obj); b.classList.toggle('hidden', !ok); if (!ok) return;
+  const l = layGet(obj.lay); b.textContent = `🗂 Calque « ${l ? l.name : '?'} » : déplacer ou copier…`; b.onclick = () => { $('ptEdit').classList.add('hidden'); layElemTo(kind, obj); }; }
+/* ---- puce « Calque : … ▾ » pendant un dessin ---- */
+function layDrawing() { const P = placing; return !!(P && typeof P === 'object' && (P.kind === 'free' || (P.kind === 'shape'))); }
+function layChip() { const b = $('banner'); if (!b || !layDrawing() || b.querySelector('.laychip')) return; const I = isv(), l = layGet(I.layAct, I), D = layDrawList(I);
+  const c = document.createElement('button'); c.className = 'laychip'; c.textContent = `Calque : ${l && l.t === 'draw' ? l.name : (D.length ? D[D.length - 1].name : 'Mes dessins (nouveau)')} ▾`;
+  c.onclick = async e => { e.stopPropagation(); const t = await choose('Dessiner dans quel calque ?', layDrawList(I).map(x => [x.id, x.name + (x.id === I.layAct ? ' (actif)' : '')]).concat([['new', '＋ Nouveau calque']])); if (!t) return;
+    if (t === 'new') { if (!(await layCreate(I))) return; } else I.layAct = t; persist(); placeBanner(); };
+  b.append(c); }
+/* ---- Affichage › Calques ---- */
+function layShowSection(pop) { const I = isv(), Ls = layersOf(I);
+  const h = document.createElement('div'); h.className = 'bgph layh'; h.textContent = 'Calques'; pop.appendChild(h);
+  Ls.forEach(l => { const row = document.createElement('div'), on = l.show !== false, kc = l.t === 'imp' ? (LAYER_KINDS[l.kd] || LAYER_KINDS.autre).c : '#fff'; row.className = 'layRow';
+    const sw = document.createElement('button'); sw.className = 'laySw' + (on ? ' on' : ''); sw.title = on ? 'Masquer' : 'Afficher';
+    sw.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24">${l.t === 'imp' ? `<path d="M4 6h16v12H4z" fill="${kc}" fill-opacity=".12" stroke="${kc}" stroke-width="2" stroke-dasharray="5 3"/>` : '<path d="M3 17l6-9 5 6 7-9" fill="none" stroke="#000" stroke-width="5"/><path d="M3 17l6-9 5 6 7-9" fill="none" stroke="#fff" stroke-width="2.6"/><rect x="15" y="15" width="6" height="6" transform="rotate(45 18 18)" fill="#fff" stroke="#111"/>'}</svg>`;
+    sw.addEventListener('click', e => { e.stopPropagation(); l.show = !on; persist(); syncShowPop(); redraw(); });
+    const nm = document.createElement('button'); nm.className = 'layNm' + (on ? ' on' : ''); const n = layItems(l, I);
+    nm.innerHTML = '<span></span><small></small>'; nm.querySelector('span').textContent = l.name; nm.querySelector('small').textContent = `${l.t === 'imp' ? 'importé' : 'dessin'} · ${n}${I.layAct === l.id && l.t === 'draw' ? ' · actif' : ''}`;
+    nm.addEventListener('click', e => { e.stopPropagation(); layActions(l); });
+    row.append(sw, nm); pop.appendChild(row); });
+  const add = document.createElement('div'); add.className = 'layRow'; const a = document.createElement('button'), im = document.createElement('button');
+  a.className = 'layAdd'; a.textContent = '＋ Nouveau calque'; a.addEventListener('click', async e => { e.stopPropagation(); if (await layCreate(I)) { syncShowPop(); toast('Calque créé : il est actif, tes prochains dessins y vont'); } });
+  im.className = 'layAdd'; im.textContent = '⬇ Importer un calque'; im.addEventListener('click', e => { e.stopPropagation(); $('layFile').click(); });
+  add.append(a, im); pop.appendChild(add);
+  if (!Ls.length) { const p = document.createElement('p'); p.className = 'layHint'; p.textContent = 'Aucun calque. Le premier point ou la première forme libre dessinés créent « Mes dessins ». Importer : KML, KMZ, GPX ou GeoJSON (affichage seulement).'; pop.appendChild(p); } }
+$('layFile').addEventListener('change', e => { const F = [...e.target.files]; e.target.value = ''; if (F.length && window.ZFdrop) window.ZFdrop(F); });
+
+// ---------- v0.90.0 (Henri, 22/12/2026) : gestes — toucher bref = sélectionner ----------
+/* Toucher bref (clic) : l'élément est sélectionné (souligné) et le bandeau du bas donne son nom et ses caractéristiques ; il le reste jusqu'à
+   un nouveau toucher sur lui (désélection), le toucher d'un autre élément, ou un toucher sur la carte vide. Appui de prm.holdMs (0,4 s) :
+   l'élément est saisi (halo, vibration) ; glisser = le déplacer, relâcher sans bouger = son menu (dont Supprimer). Clic droit (ordinateur)
+   = le menu tout de suite. Glisser sans appui = la carte. Les marqueurs déplaçables passent par longPressDrag ; les traits par gest(). */
+const selLayer = L.layerGroup().addTo(map);
+let selCur = null;
+function holdMs() { return Math.max(150, +prm.holdMs || 400); }
+function selSet(o) { if (!o) return; if (selCur && selCur.key === o.key) { selClear(); return; } selCur = o; selRender(); }
+function selClear() { if (!selCur) return; selCur = null; selRender(); }
+function selRender() { selLayer.clearLayers(); const b = $('selBar'); if (!b) return;
+  if (selCur && selCur.alive && !selCur.alive()) selCur = null;
+  if (!selCur) { b.classList.add('hidden'); document.body.classList.remove('selOn'); return; }
+  let g = null; try { g = selCur.geo ? selCur.geo() : null; } catch (e) { g = null; }
+  const col = selCur.col || '#ffd400';
+  if (g && g.pt) { L.circleMarker(LL(g.pt), { radius: 19, color: '#000', weight: 6, opacity: .5, fill: false, interactive: false }).addTo(selLayer); L.circleMarker(LL(g.pt), { radius: 19, color: col, weight: 3, fill: false, interactive: false }).addTo(selLayer); }
+  if (g && g.line && g.line.length > 1) { const P = g.line.map(LL).concat(g.closed ? [LL(g.line[0])] : []); L.polyline(P, { color: '#fff', weight: 10, opacity: .9, interactive: false, lineJoin: 'round' }).addTo(selLayer); L.polyline(P, { color: col, weight: 5, opacity: 1, interactive: false, lineJoin: 'round' }).addTo(selLayer); }
+  let info = ''; try { info = typeof selCur.info === 'function' ? selCur.info() : (selCur.info || ''); } catch (e) { info = ''; }
+  $('selName').textContent = typeof selCur.label === 'function' ? selCur.label() : selCur.label; $('selInfo').textContent = info;
+  $('selMenu').classList.toggle('hidden', !selCur.menu); b.classList.remove('hidden'); document.body.classList.add('selOn'); }
+$('selX').addEventListener('click', e => { e.stopPropagation(); selClear(); });
+$('selMenu').addEventListener('click', e => { e.stopPropagation(); if (!selCur || !selCur.menu) return; const r = $('selMenu').getBoundingClientRect(); LPMove.open(r.left + r.width / 2, r.top, selCur.menu(null)); });
+/* menu d'un élément à l'écran (x, y : point d'appui) */
+function gestMenu(x, y, items) { suppressClickUntil = Date.now() + 400; LPMove.open(x, y, typeof items === 'function' ? items() : items); }
+/* gestes d'un trait ou d'un marqueur non déplaçable : toucher bref = tap(ev), appui long relâché ou clic droit = menu() */
+function gest(layer, tap, menu) {
+  layer.on('click', ev => { L.DomEvent.stop(ev); if (Date.now() < suppressClickUntil) return; if (placing) { map.fire('click', { latlng: ev.latlng, layerPoint: ev.layerPoint, containerPoint: ev.containerPoint, originalEvent: ev.originalEvent }); return; } tap(ev); });
+  layer.on('contextmenu', ev => { L.DomEvent.stop(ev); if (ev.originalEvent) ev.originalEvent.preventDefault(); if (placing) return; const items = menu ? menu(ev) : null; if (items && items.length) gestMenu(ev.originalEvent.clientX, ev.originalEvent.clientY, items); else tap(ev); });
+  if (!menu) return layer;
+  const bind = () => { const el = layer.getElement ? layer.getElement() : layer._path; if (!el || el._gest) return; el._gest = 1; let tm = null, st = null, held = false;
+    const pt = e => (e.touches ? (e.touches[0] || e.changedTouches[0]) : e);
+    const off = () => { document.removeEventListener('touchmove', mv); document.removeEventListener('mousemove', mv); document.removeEventListener('touchend', up); document.removeEventListener('mouseup', up); document.removeEventListener('touchcancel', up); };
+    const mv = e => { const p = pt(e); if (!p || !st) return; if (!held && tm && Math.hypot(p.clientX - st.x, p.clientY - st.y) > MOVE_TOL) { clearTimeout(tm); tm = null; } if (held) e.preventDefault(); };
+    const up = () => { clearTimeout(tm); tm = null; off(); if (!held) return; held = false; el.classList.remove('lifting'); map.dragging.enable(); if (placing) return;
+      const r = map.getContainer().getBoundingClientRect(), ll = map.containerPointToLatLng([st.x - r.left, st.y - r.top]), items = menu({ latlng: ll });
+      if (items && items.length) gestMenu(st.x, st.y, items); else suppressClickUntil = Date.now() + 400; };
+    const down = e => { if (e.button === 2 || (e.touches && e.touches.length > 1) || placing) return; const p = pt(e); st = { x: p.clientX, y: p.clientY }; held = false; clearTimeout(tm);
+      tm = setTimeout(() => { tm = null; held = true; const d = map.dragging && map.dragging._draggable; if (d) d.finishDrag(true); map.dragging.disable(); el.classList.add('lifting'); if (navigator.vibrate) try { navigator.vibrate(25); } catch (er) {} }, holdMs());
+      document.addEventListener('touchmove', mv, { passive: false }); document.addEventListener('mousemove', mv); document.addEventListener('touchend', up); document.addEventListener('mouseup', up); document.addEventListener('touchcancel', up); };
+    el.addEventListener('touchstart', down, { passive: true }); el.addEventListener('mousedown', down); };
+  layer.on('add', () => setTimeout(bind, 0)); if (layer._map) setTimeout(bind, 0);
+  return layer; }
+/* toucher la carte vide : désélectionner (pendant une pose, la carte pose : voir map.on('click')) */
+map.on('click', () => { if (!placing && selCur) selClear(); });
+/* ---- descriptions des éléments ---- */
+const selTypeOf = pt => (pt.kind === 'alt' ? 'Zone de posé alternative' : pt.kind === 'zd' ? 'Zone délicate' : pt.auto === 'S' ? 'Sommet' : 'Point libre');
+function selPoint(pt) { const id = pt.id, cur = () => isv().points.find(q => q.id === id);
+  return { key: 'pt:' + id, alive: () => !!cur(), label: () => pointLabel(cur()) || selTypeOf(cur()), col: pt.kind === 'alt' ? '#ff2020' : '#ffd400', geo: () => ({ pt: cur() }),
+    info: () => { const p = cur(), l = layFree(p) ? layGet(p.lay) : null; return `${selTypeOf(p)}${l ? ` · calque « ${l.name} »` : ''} · ${fmtPos(p)}${typeof p.elev === 'number' ? ` · sol ${fmtInt(p.elev)} m` : ''}`; },
+    menu: () => { const p = cur(); if (!p) return []; const M = [];
+      if (!p.auto) M.push({ label: '✏️ Renommer, couleur…', fn: () => pointMenu(p) });
+      M.push({ label: '📍 Repositionner (toucher la carte)', fn: () => startPlacing({ kind: 'move', id: p.id, name: pointLabel(p) || selTypeOf(p).toLowerCase() }) });
+      if (layFree(p)) M.push({ label: '🗂 Vers un autre calque…', fn: () => layElemTo('pt', p) });
+      M.push({ label: '🗑 Supprimer', fn: async () => { if (await ask(`Supprimer « ${pointLabel(p) || selTypeOf(p).toLowerCase()} » ?`)) { delPoint(p); selClear(); } } }); return M; } }; }
+function selShape(f) { const id = f.id, cur = () => (isv().shapes || []).find(x => x.id === id);
+  return { key: 'sh:' + id, alive: () => !!cur(), label: () => cur().name || SHP_T[cur().type], geo: () => { const g = cur(); return { line: shpLine(g) }; },
+    info: () => { const g = cur(), l = layGet(g.lay), P = shpLine(g); return `${SHP_T[g.type]} · calque « ${l ? l.name : '?'} » · ${g.type === 'ell' ? (Math.abs(g.a - g.b) < 1 ? `${fmtInt(2 * g.a)} m de diamètre` : `${fmtInt(2 * g.a)} × ${fmtInt(2 * g.b)} m`) : `${g.pts.length} points · ${fmtDist(shpLen(P))}`}`; },
+    menu: () => { const g = cur(); if (!g) return []; return [{ label: '✏️ Renommer…', fn: () => shapeMenu(g) }, { label: '✏️ Déformer (poignées)', fn: () => { placing = { kind: 'shapeEdit', id: g.id }; placeBanner(); redraw(); } },
+      { label: '📍 Déplacer en entier (toucher la carte)', fn: () => { placing = { kind: 'shapeMove', id: g.id }; placeBanner(); redraw(); } }, { label: '🗂 Vers un autre calque…', fn: () => layElemTo('sh', g) },
+      { label: '🗑 Supprimer', fn: async () => { if (await ask(`Supprimer « ${g.name || SHP_T[g.type].toLowerCase()} » ?`)) { isv().shapes = (isv().shapes || []).filter(x => x.id !== g.id); persist(); redraw(); selClear(); } } }]; } }; }
+function selImpLine(l, k) { const lid = l.id, cur = () => { const L0 = layGet(lid); return L0 && (L0.lines || [])[k] ? { L0, ln: L0.lines[k] } : null; };
+  return { key: `imp:${lid}:${k}`, alive: () => !!cur(), label: () => cur().ln.n || cur().L0.name, col: (LAYER_KINDS[l.kd] || LAYER_KINDS.autre).c,
+    geo: () => ({ line: cur().ln.p.map(a => ({ lat: a[0], lng: a[1] })), closed: !!cur().ln.c }),
+    info: () => { const P = cur().ln.p.map(a => ({ lat: a[0], lng: a[1] })); return `Calque importé « ${cur().L0.name} » · ${cur().ln.c ? 'contour fermé' : 'ligne'} · ${P.length} points · ${fmtDist(shpLen(cur().ln.c ? P.concat([P[0]]) : P))}`; },
+    menu: () => [{ label: '🗂 Copier vers un calque de dessin…', fn: () => layLineCopy(layGet(lid), k) }] }; }
+function selZmt() { return { key: 'zmt', alive: () => !!zmtOf(), label: 'ZMT', col: '#ffd400', geo: () => ({ pt: zmtOf() }), info: () => { const z = zmtOf(), e = zmtElev(); return `Zone de mise à terre · ${fmtPos(z)}${typeof e === 'number' ? ` · sol ${fmtInt(e)} m` : ''}`; } }; }
+function selPtu() { return { key: 'ptu', alive: () => !!isv().ptu, label: 'PTU', col: C_PTU, geo: () => ({ pt: isv().ptu }), info: () => `Point d'entrée · arrivée à ${fmtInt(isv().hPtu)} m sol ZMT · ${fmtPos(isv().ptu)}` }; }
+function selVec() { return { key: 'vec', alive: () => !!(sol && sol.ok), label: 'Vecteur de largage', col: '#ffffff', geo: () => ({ line: [sol.vec.green, sol.vec.red] }),
+    info: () => `Cap avion ${hdg(sol.acHeading)} · ${fmtDist(Calc.dist(sol.vec.green, sol.vec.red))} · ${sol.vec.exits.length} sortie${sol.vec.exits.length > 1 ? 's' : ''} · FL ${Math.round(+isv().fl || 0)}`,
+    menu: P => (vecHit && vecHit.h._lpMenu ? vecHit.h._lpMenu(P && P.latlng ? { lat: P.latlng.lat, lng: P.latlng.lng } : (sol.vec.attach || sol.vec.green)) : []) }; }
+function selOuv(prefix, i) { const nm = () => { const ex = sol.vec.exits[i], pa = isv().team[ex ? ex.i : i]; return pa ? (pa.name || `para ${i + 1}`) : `para ${i + 1}`; };
+  const T = { ouvP: 'Ouverture', ouvE: 'Vert / rouge reporté à l\'ouverture', osoL: 'Ouverture OSO', osoP: 'Posé OSO (point haut)' };
+  return { key: `${prefix}:${i}`, alive: () => !!(sol && sol.ok && mk[prefix + i]), label: () => `${T[prefix] || 'Point'}${prefix === 'ouvE' ? '' : ' · ' + nm()}`, col: C_TRACE, geo: () => ({ pt: mk[prefix + i].getLatLng() }),
+    info: () => { const p = mk[prefix + i].getLatLng(); return `${prefix === 'ouvP' && i === sol.dropIdx ? 'Para sur la trace (OUV) · ' : ''}${prefix === 'ouvP' ? `ouverture à ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))} m · ` : ''}${fmtPos({ lat: p.lat, lng: p.lng })}`; } }; }
+function selTraceSeg(i) { return { key: 'tr:' + i, alive: () => !!(sol && sol.ok && sol.trace[i + 1]), label: 'Trace', col: C_TRACE, geo: () => ({ line: [sol.trace[i], sol.trace[i + 1]] }),
+    info: () => { const a = sol.trace[i], b = sol.trace[i + 1], T = sol.trace; let tot = 0; for (let k = 1; k < T.length; k++) tot += Calc.dist(T[k - 1], T[k]);
+      return `Segment de ${fmtInt(pha(a))} m à ${fmtInt(pha(b))} m · ${fmtDist(Calc.dist(a, b))} · cap ${hdg(Calc.bearingOf(Calc.toLocal(a, b)))} · trace entière ${fmtDist(tot)}`; } }; }
+function selWp(i) { const MI = traceMini(); return { key: 'wp:' + i, alive: () => !!(sol && sol.ok && sol.trace[i]), label: () => (sol.trace[i].saut ? sautName(sol.trace[i]) : `Point de passage ${fmtInt(pha(sol.trace[i]))}`), col: C_TRACE, geo: () => ({ pt: sol.trace[i] }),
+    info: () => { const p = sol.trace[i]; let d = 0; for (let k = 1; k <= i; k++) d += Calc.dist(sol.trace[k - 1], sol.trace[k]); return `Hauteur ${fmtInt(pha(p))} m sol ZMT · à ${fmtDist(d)} de l'ouverture · ${fmtPos(p)}`; },
+    menu: sol.trace[i].saut === 1 ? () => [{ label: '🗑 Supprimer ce SAUT…', fn: () => sautTap(sol.trace[i]) }] : MI[i] != null ? () => [{ label: '⇄ Reculer / avancer le -MINI…', fn: () => miniBack(i) }] : null }; }
+function selZx(k) { return { key: 'zx:' + k, alive: () => { const r = zxCalc()[k]; return !!(r && r.ok); }, label: k === 'zdr' ? 'ZDR' : 'ZPN', col: C_TRACE, geo: () => ({ line: zxCalc()[k].line }),
+    info: () => { const r = zxCalc()[k]; return k === 'zdr' ? `Zone de descente rapide · du point ${fmtInt(r.h1)} au point ${fmtInt(r.h2)} · ${fmtDist(shpLen(r.line))}` : `Zone de perte de niveau · ${r.pts.length} points · ${fmtDist(shpLen(r.line))}`; },
+    menu: () => [{ label: '⚙ Régler…', fn: () => zxEdit(k) }] }; }
+function selAip(t, g, col) { return { key: 'aip:' + (g ? g.length + '|' + g[0] + '|' + g[1] : t), label: () => String(t).split(' · ').slice(0, 2).join(' · '), info: () => String(t).split(' · ').slice(2).join(' · '), col, geo: () => (g ? { line: aipLL(g).map(q => ({ lat: q[0] !== undefined ? q[0] : q.lat, lng: q[1] !== undefined ? q[1] : q.lng })), closed: true } : null) }; }
+function selPower(l) { return { key: 'pw:' + (l.id || l.p[0].join(',')), label: 'Ligne électrique', col: '#ffc400', geo: () => ({ line: l.p.map(a => ({ lat: a[0], lng: a[1] })) }), info: () => `${l.k === 'minor' ? 'Ligne de distribution' : 'Ligne de transport'}${l.v ? ` · ${String(l.v).split(';').map(v => (+v >= 1000 ? `${Math.round(+v / 1000)} kV` : v)).join(', ')}` : ''} · ${fmtDist(shpLen(l.p.map(a => ({ lat: a[0], lng: a[1] }))))}` }; }
+window.selPower = l => selSet(selPower(l));
+
+/* v0.90.0 : après chaque dessin, la sélection suit l'élément (ou disparaît avec lui) ; ZMT et PTU touchables */
+{ const d0 = draw; draw = function () { const r = d0.apply(this, arguments);
+    [['zmt', selZmt], ['ptu', selPtu]].forEach(([k, f]) => { const m = mk[k]; if (m && !m._selB) { m._selB = 1; m.on('click', () => { if (Date.now() < suppressClickUntil || placing) return; selSet(f()); }); } });
+    try { selRender(); } catch (e) { console.error(e); } return r; }; }
