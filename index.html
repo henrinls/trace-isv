@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.90.0">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.91.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.90.0">
+<link rel="stylesheet" href="style.css?v=0.91.0">
 </head>
 <body>
 <div id="map"></div>
@@ -24,7 +24,7 @@
       <button id="btnUndo" class="pill" title="Annuler la dernière action" disabled></button>
       <button id="btnRedo" class="pill" title="Rétablir l'action annulée" disabled></button>
     </div>
-    <!-- v0.90.0 (Henri, 22/12/2026) : une seule barre pour la fenêtre, dans l'ordre de ses onglets -->
+    <!-- v0.91.0 (Henri, 22/12/2026) : une seule barre pour la fenêtre, dans l'ordre de ses onglets -->
     <div id="tabBar">
       <button id="btnParams" data-t="params" title="Paramètres"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></svg><span class="plab">Param.</span></button><button id="qIsv" data-t="isv" title="Préparer l'ISV, étape par étape"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></svg><span class="plab">Prépa ISV</span></button><button id="qBrief" data-t="brief" title="Briefing : export, consignes, largage, navigation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18M4 4v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4M12 16v4M9 20h6M8 12l3-3 2 2 3-3"/></svg><span class="plab">Briefing</span></button>
     </div>
@@ -97,7 +97,7 @@
 <div id="measureBox" class="hidden"></div>
 <div id="bgMix" class="hidden"><span id="bgMixA"></span><input type="range" id="bgMixR" min="0" max="100" step="1" aria-label="Part du 2e fond"><span id="bgMixB"></span></div>
 
-<!-- v0.90.0 (Henri, 22/12/2026) : « Mes ISV », regroupées par lieu (plus d'onglet Zones) -->
+<!-- v0.91.0 (Henri, 22/12/2026) : « Mes ISV », regroupées par lieu (plus d'onglet Zones) -->
 <div id="isvMenu" class="hidden">
   <div class="imh"><b>Mes ISV</b><button id="isvMenuX" class="spx" title="Fermer">✕</button></div>
   <div class="imb"><button id="btnNewIsv" class="primary">＋ Nouvelle ISV</button><button id="btnDupIsv">⧉ Dupliquer l'ISV ouverte</button><button id="btnAddTeam">＋ Équipe suivante sur le même passage</button></div>
@@ -106,7 +106,7 @@
   <input type="file" id="importIsvFile" accept=".json,application/json" class="hidden">
   <p class="hint">Touche une ISV pour l'ouvrir, le nom d'un lieu pour ses actions (renommer, hors-ligne, exporter, supprimer). Rangées par date, heure, puis FL du plus haut au plus bas : la H1 et la H2 d'un même créneau sont côte à côte. Exporter l'ISV : si elle est liée à d'autres équipes du même passage, tout le passage part dans le fichier. Importer : les ISV du fichier sont ajoutées au lieu ouvert, sans rien modifier ni effacer.</p>
 </div>
-<!-- v0.90.0 : fond de carte et photos géoréférencées, dans le menu Affichage -->
+<!-- v0.91.0 : fond de carte et photos géoréférencées, dans le menu Affichage -->
 <div id="bgHold" class="hidden"><div id="bgBox">
     <div class="bgph">Fond de carte</div>
     <div id="bgList" class="bglist"></div>
@@ -226,7 +226,7 @@
     <p class="zxst" id="x_zpnS"></p>
     <p class="hint">Cocher une zone la dessine avec les valeurs par défaut (Param. › ZDR et ZPN), recentre la carte sur son départ et ouvre son bandeau de réglage : départ, fin, côté, écart. La ZDR est toujours du côté opposé à la ZPN. Toucher une zone sur la carte rouvre son bandeau. Elles suivent la trace si elle bouge.</p>
 
-    <!-- v0.90.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
+    <!-- v0.91.0 (Henri, 21/12/2026) : zones de l'AIP (et ZRT importées) à faire activer pour cette ISV -->
     <h3>Zones aériennes à activer</h3>
     <div id="aipBox"></div>
     <p class="hint">L'appli croise l'ISV avec les zones permanentes de l'AIP (ENR 5.1, 5.2 et 5.5, fichier du SIA) et avec les ZRT importées (KML ou SUP AIP, affichées et valables à la date du saut), puis donne le plus petit ensemble de zones à faire activer. Les zones à faire activer sont celles de la trace affichée ; la carte montre en pointillé, pour information, celles des autres traces de la zone de relaxation. Le parachutage déclaré d'un terrain (ENR 5.5) compte comme couvert : rien à activer, pas de rouge. Le fichier de l'AIP est commun à toutes les zones : un seul par cycle. Volume compté : le vecteur de largage et la chute, puis la trace sous voile jusqu'au PTU (ZPN et ZDR comprises), sur la largeur du couloir du contrôle du relief, avec une marge au-dessus de la trace (Param. › Zones aériennes) ; rien en dessous. Une zone de posé alternative qui n'est pas couverte à sa verticale le dit en orange sur la carte. L'approche et le dégagement de l'avion ne sont pas comptés. Les horaires viennent du fichier du SIA, en abréviations de l'AIP ; l'activation elle-même (NOTAM, protocole) reste à demander au gestionnaire.</p>
@@ -249,13 +249,14 @@
 
   <!-- ===== Briefing (v0.12.0) : tout ce qui est calculé, en lecture seule ===== -->
   <div id="tab-brief" class="tab hidden">
-    <label>Équipe du passage</label><select id="briefTeam"></select>
-    <div id="briefSteps"></div>
+    <!-- v0.91.0 (Henri) : Export en haut du Briefing : les exports partent aux équipiers avant le briefing -->
     <h3>Export</h3>
     <div class="row grid2"><button id="btnPdf" class="primary">📄 PDF A4</button><button id="btnGpx" class="primary">🧭 Export GPX</button></div>
     <div class="row"><button id="btnTxt" class="wide">📝 Feuille de route (.txt)</button></div>
     <div class="row"><button id="btnPassPdf" class="wide hidden">✈️ PDF du passage (équipage)</button></div>
     <p class="hint">PDF : une page A4 paysage, carte cap para vers le haut et Briefing. GPX : la liste de tout ce que contient le fichier s'ouvre (vecteur, OUV, trace, points de passage, ZDR, ZPN, PTU, ZMT, zones de posé alternatives, tes points et tes formes). Est coché ce qui est affiché sur la carte, décoché ce qui est masqué dans Affichage ; coche ou décoche avant d'exporter. Feuille de route : pour naviguer sans GPS, un tableau par couple voile + MTE de l'équipe — à chaque point de la trace, la hauteur, la distance et le temps depuis le point OUV, puis le cap, la distance et le temps jusqu'au point suivant.</p>
+    <label>Équipe du passage</label><select id="briefTeam"></select>
+    <div id="briefSteps"></div>
 
     <div id="briefBody"></div>
   </div>
@@ -270,7 +271,7 @@
     <p class="hint">Une voile = un modèle et une surface (ft²). Ses performances (Vz, finesse, donc Vx, et perte à l'ouverture) sont la moyenne de toutes les mesures du même modèle, ramenées à 1 000 m (atmosphère standard) et 150 kg : une mesure faite sur une Phantom 400 sert aussi à la 490 et à la 260, par la charge alaire. Une mesure s'ajoute en important deux traces GPX (Garmin : les heures ; Impact : l'altitude ; l'appli calcule la Vz et, si tu as changé de cap, la vitesse air et la finesse) ou à la main (hauteurs à l'altimètre et chrono). L'historique des mesures est gardé ; chaque mesure se modifie ou se supprime.</p>
 
     <h3>Internet et fichiers</h3>
-    <p class="hint">L'appli ne va sur Internet que pour ce qu'une zone autorise (☰ Zones › Fichiers de la zone) : une nouvelle zone n'autorise rien. La recherche d'un lieu sur Internet ne part que par son bouton.</p>
+    <p class="hint">L'appli ne va sur Internet que pour ce qu'un lieu autorise (Prépa ISV › Fichiers du lieu) : un nouveau lieu n'autorise rien. La recherche d'un lieu sur Internet ne part que par son bouton.</p>
     <p class="hint" id="saNote"></p>
     <div class="row" id="saRow"><button id="btnStandalone" class="wide">📦 Créer l'appli standalone (fichier HTML)</button></div>
     <p class="hint" id="saHint">Crée un seul fichier HTML qui contient toute l'appli, toujours en mode autonome (sans Internet), pour un poste Intradef ou un PC autonome : enregistre-le, passe-le par clé USB, ouvre-le avec <b>Edge</b>. À chaque nouvelle version de l'appli, recrée-le. Les préparations restent dans le navigateur du poste, pas dans le fichier.</p>
@@ -298,7 +299,7 @@
     </div>
     <p class="hint">Fichier météo : pour une heure de saut située entre deux heures du fichier (celui d'AROME en donne une toutes les 2 h), les vents, la température et la pression sont pris au prorata du temps entre les deux ; l'appli écrit alors « vents interpolés entre … et … ». Rien n'est inventé avant la première heure ni après la dernière.</p>
     <p class="hint">Un GeoTIFF est découpé en images de 256 points ; au-delà du nombre maximal, le détail est réduit d'un cran (et l'appli le dit).</p>
-    <p class="hint">Bouton « ⬇︎ hors-ligne » de chaque zone qui a droit à Internet (onglet Zones) : altitudes et photos d'Internet de ce rayon gardées sur le téléphone ; photos fines seulement à 5 km de la ZMT.</p>
+    <p class="hint">Action « hors-ligne » de chaque lieu qui a droit à Internet (Mes ISV › toucher le nom du lieu) : altitudes et photos d'Internet de ce rayon gardées sur le téléphone ; photos fines seulement à 5 km de la ZMT.</p>
 
     <h3>Chute et ouverture</h3>
     <div class="grid2">
@@ -525,30 +526,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.90.0"></script>
-<script src="vendor/leaflet-rotate.js?v=0.90.0"></script>
-<script src="vendor/mgrs.min.js?v=0.90.0"></script>
-<script src="geo.js?v=0.90.0"></script>
-<script src="undo.js?v=0.90.0"></script>
-<script src="clubs.js?v=0.90.0"></script>
-<script src="wmm.js?v=0.90.0"></script>
-<script src="calc.js?v=0.90.0"></script>
-<script src="canopy.js?v=0.90.0"></script>
-<script src="pass.js?v=0.90.0"></script>
-<script src="zpn.js?v=0.90.0"></script>
-<script src="aip.js?v=0.90.0"></script>
-<script src="terrain.js?v=0.90.0"></script>
-<script src="grib.js?v=0.90.0"></script>
-<script src="tiles.js?v=0.90.0"></script>
-<script src="supaip.js?v=0.90.0"></script>
-<script src="zfiles.js?v=0.90.0"></script>
-<script src="windpick.js?v=0.90.0"></script>
-<script src="pdfview.js?v=0.90.0"></script>
-<script src="lpmove.js?v=0.90.0"></script>
-<script src="fonds.js?v=0.90.0"></script>
-<script src="app.js?v=0.90.0"></script>
-<script src="mypos.js?v=0.90.0"></script>
-<script src="offline.js?v=0.90.0"></script>
-<script src="zfiles-ui.js?v=0.90.0"></script>
+<script src="vendor/leaflet.js?v=0.91.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.91.0"></script>
+<script src="vendor/mgrs.min.js?v=0.91.0"></script>
+<script src="geo.js?v=0.91.0"></script>
+<script src="undo.js?v=0.91.0"></script>
+<script src="clubs.js?v=0.91.0"></script>
+<script src="wmm.js?v=0.91.0"></script>
+<script src="calc.js?v=0.91.0"></script>
+<script src="canopy.js?v=0.91.0"></script>
+<script src="pass.js?v=0.91.0"></script>
+<script src="zpn.js?v=0.91.0"></script>
+<script src="aip.js?v=0.91.0"></script>
+<script src="terrain.js?v=0.91.0"></script>
+<script src="grib.js?v=0.91.0"></script>
+<script src="tiles.js?v=0.91.0"></script>
+<script src="supaip.js?v=0.91.0"></script>
+<script src="zfiles.js?v=0.91.0"></script>
+<script src="windpick.js?v=0.91.0"></script>
+<script src="pdfview.js?v=0.91.0"></script>
+<script src="lpmove.js?v=0.91.0"></script>
+<script src="fonds.js?v=0.91.0"></script>
+<script src="app.js?v=0.91.0"></script>
+<script src="mypos.js?v=0.91.0"></script>
+<script src="offline.js?v=0.91.0"></script>
+<script src="zfiles-ui.js?v=0.91.0"></script>
 </body>
 </html>
