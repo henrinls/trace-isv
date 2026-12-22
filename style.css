@@ -529,3 +529,22 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #selBar button{flex:none;min-width:40px;height:38px;border-radius:9px;background:#333;color:#fff;border:1px solid #666;font-size:17px;font-weight:700;padding:0 8px}
 #selBar button.hidden{display:none}
 body.selOn #stepBar{visibility:hidden}
+/* v0.91.0 : Prépa ISV = pas-à-pas dépliable */
+.accAll{display:flex;gap:6px;margin:4px 0 2px}.accAll button{flex:1;min-height:32px;border-radius:8px;background:#2a2a2a;border:1px solid #555;color:#ddd;font-size:13px}
+#stepList.acc li{display:block;padding:0;gap:0}
+#stepList.acc .sth{display:flex;align-items:center;gap:8px;padding:8px 2px 2px;cursor:pointer}
+#stepList.acc .sn{flex:1;font-weight:700;cursor:pointer}
+#stepList.acc li.todo .sn{color:#ffd400}#stepList.acc li.done .sn{color:#3ad25a}#stepList.acc li.recheck .sn{color:#ff8c00}#stepList.acc li.skip .sn{color:#999}
+#stepList.acc li.cur .sh,#stepList.acc li.cur .sth{background:rgba(255,212,0,.07);border-radius:8px}
+#stepList.acc .chev{color:#aaa;font-size:14px;width:18px;text-align:center}
+#stepList.acc .ssum{font-size:12px;color:#aaa;padding:0 2px 7px 30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stepList.acc li.open .ssum{white-space:normal}
+#stepList.acc .stb{display:none;margin:0 0 10px 10px;padding:2px 2px 8px 12px;border-left:3px solid #ffd400}
+#stepList.acc li.done .stb{border-left-color:#3ad25a}#stepList.acc li.skip .stb{border-left-color:#777}#stepList.acc li.recheck .stb{border-left-color:#ff8c00}
+#stepList.acc li.open .stb{display:block}
+#stepList.acc .sd{font-size:13px;color:#ddd;margin:2px 0 6px}
+#stepList.acc .sbtn{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+#stepList.acc .sbtn button{min-width:0;height:auto;min-height:34px;padding:4px 12px;font-size:13.5px;font-weight:600}
+#stepList.acc .sbtn button.go{background:#ffd400;color:#111;border-color:#ffd400}#stepList.acc .sbtn button.ok{background:#1f5e2c;border-color:#3ad25a}
+#stepList.acc .stb h3{font-size:12.5px;margin:12px 0 4px}#stepList.acc .stb h3.dup{display:none}
+#stepList.acc .stb button{max-width:100%}

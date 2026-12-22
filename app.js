@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.90.0';
+const VERSION = '0.91.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3241,7 +3241,7 @@ function renderBrief() {
   { const cw = ZF.wxCoverWarn(); if (cw) row('', `<b class="warn">⚠️ ${esc(cw)}</b>`); }
   if (zeroWind) row('', '<b class="warn">ESSAI VENT 0</b>');
   end();
-  if (!ok) { out.push(`<p class="hint">${esc(s && s.err ? s.err : 'Place la ZMT (onglet Zones) puis le PTU (onglet Prépa ISV).')}</p>`); box.innerHTML = out.join(''); return; }
+  if (!ok) { out.push(`<p class="hint">${esc(s && s.err ? s.err : 'Pose la ZMT puis le PTU (Prépa ISV, étapes 3 et 4).')}</p>`); box.innerHTML = out.join(''); return; }
   if (s.warn) out.push(`<p class="hint"><b class="warn">⚠️ ${esc(s.warn)}</b></p>`);
   sec(`Équipe (${I.team.length})`);
   const osoSame = I.team.every(p => paraOso(p) === paraOso(I.team[0])); /* v0.45.0 : ouvreur de sécurité par para */
@@ -4889,7 +4889,7 @@ $('btnImportIsv').addEventListener('click', () => { $('importIsvFile').value = '
 $('importIsvFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impIsvData(d); });
 function impIsvData(d) {
   if (d.app && d.app !== 'trace-isv') return toast('Ce fichier vient d\'une autre appli');
-  if (!Array.isArray(d.isvs) || !d.isvs.length) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des zones : importe-le depuis l\'onglet Zones' : d.profile ? 'Ce fichier contient des paramètres : importe-le depuis l\'onglet Paramètres' : 'Fichier illisible'); return; }
+  if (!Array.isArray(d.isvs) || !d.isvs.length) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des lieux : importe-le par Param. › Sauvegarde des lieux et des ISV' : d.profile ? 'Ce fichier contient des paramètres : importe-le depuis l\'onglet Paramètres' : 'Fichier illisible'); return; }
   const map = {}, X = d.isvs.map(i => { const o = upIsv(clone(i)); map[o.id] = uid('i'); return o; }), Z = d.zone && d.zone.zmt ? d.zone : null;
   X.forEach(o => { o.id = map[o.id]; if (o.link) { if (map[o.link.to]) o.link.to = map[o.link.to]; else delete o.link; } if (o.zsrc) { if (map[o.zsrc]) o.zsrc = map[o.zsrc]; else delete o.zsrc; }
     if (o.prelax && o.prelax.id) { if (map[o.prelax.id]) o.prelax.id = map[o.prelax.id]; else delete o.prelax; }
@@ -4915,7 +4915,7 @@ function impZonesData(d) {
 }
 $('importProfFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impProfData(d); });
 function impProfData(d) {
-  if (!d.profile || typeof d.profile !== 'object' || !Array.isArray(d.profile.canopies)) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des zones : importe-le depuis l\'onglet Zones' : 'Fichier illisible'); return; }
+  if (!d.profile || typeof d.profile !== 'object' || !Array.isArray(d.profile.canopies)) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des lieux : importe-le par Param. › Sauvegarde des lieux et des ISV' : 'Fichier illisible'); return; }
   Object.keys(DEFAULT_PARAMS).forEach(k => { if (d.profile[k] !== undefined) prm[k] = d.profile[k]; }); canMigrate(prm.canopies); canDeriveAll(); /* v0.63.0 : profil importé d'avant les mesures */ saveProfile(); changed();
   toast(`Paramètres${fromWho(d)} importés`);
 }
@@ -5003,6 +5003,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
    trace repasse « à revérifier » (orange) si la trace bouge. Certaines étapes se cochent toutes seules (constat de l'appli). */
 function goSec(tab, text) {
   openSheet(tab);
+  if (tab === 'isv') { const h0 = [...document.querySelectorAll('#tab-isv h3')].find(x => x.textContent.trim().startsWith(text)), li0 = h0 && h0.closest('#stepList > li'); if (li0) { stepOpenTo(li0.dataset.id, h0); return; } } /* v0.91.0 : paragraphe rangé dans une étape */
   requestAnimationFrame(() => { const s = $('sheet'), h = [...document.querySelectorAll(`#tab-${tab} h3`)].find(x => x.textContent.trim().startsWith(text)); if (!h) return;
     let a = h.previousElementSibling; if (!a || !a.classList.contains('anc')) { a = document.createElement('div'); a.className = 'anc'; h.parentNode.insertBefore(a, h); } /* ancre non collante (piège du titre collant) */
     const t = s.querySelector('.tabs'); s.scrollTop += a.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(h).marginTop) || 0) - t.getBoundingClientRect().bottom; });
@@ -5145,7 +5146,7 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
   /* v0.89.0 : étape « Créer la zone » supprimée — le lieu se crée tout seul à la pose de la ZMT (ou au chargement des premiers fichiers) */
   /* v0.64.0 (Henri, 08/12) : fond de carte, altitudes, ZRT et météo = une seule étape. Deux boutons : charger d'un coup tous les fichiers
      de la zone, ou autoriser Internet pour tout. Faite dès qu'un fichier est là ou qu'un accès Internet est donné. */
-  { id: 'files', z: 1, t: 'Fichiers du lieu', note: () => (aipWant() ? 'il manque le fichier AIP' : ''), pop: () => (aipWant() ? `Il manque le fichier des zones de l'AIP. Site du SIA, <a href="${AIP_URL}" target="_blank" rel="noopener">www.sia.aviation-civile.gouv.fr</a> : tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML », puis charge ici le .zip tel quel.` : ''), get own() { return aipWant(); }, d() { return aipWant() ? 'Il manque le fichier des zones de l\'AIP : sans lui, l\'appli ne peut pas te dire quelles zones aériennes faire activer pour cette ISV, ni te montrer si le vecteur de largage en sort. Sur le site du SIA (www.sia.aviation-civile.gouv.fr), tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML » du cycle en vigueur à la date du saut, puis charge le .zip tel quel. « Sans zones de l\'AIP » : l\'appli ne te le redemande plus pour cette zone ; tu peux toujours le charger plus tard dans ☰ Zones › Charger des fichiers.' : this._d; }, _d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP, zones de l\'AIP = le .zip « Données aéronautiques XML » du site du SIA) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète dans ☰ Zones › Fichiers de la zone.',
+  { id: 'files', z: 1, t: 'Fichiers du lieu', note: () => (aipWant() ? 'il manque le fichier AIP' : ''), pop: () => (aipWant() ? `Il manque le fichier des zones de l'AIP. Site du SIA, <a href="${AIP_URL}" target="_blank" rel="noopener">www.sia.aviation-civile.gouv.fr</a> : tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML », puis charge ici le .zip tel quel.` : ''), get own() { return aipWant(); }, d() { return aipWant() ? 'Il manque le fichier des zones de l\'AIP : sans lui, l\'appli ne peut pas te dire quelles zones aériennes faire activer pour cette ISV, ni te montrer si le vecteur de largage en sort. Sur le site du SIA (www.sia.aviation-civile.gouv.fr), tape « XML » dans la barre de recherche, télécharge « Données aéronautiques XML » du cycle en vigueur à la date du saut, puis charge le .zip tel quel. « Sans zones de l\'AIP » : l\'appli ne te le redemande plus pour ce lieu ; tu peux toujours le charger plus tard dans Prépa ISV › Fichiers du lieu.' : this._d; }, _d: 'Charge d\'un coup tous les fichiers de la zone (fond de carte GeoTIFF ou MBTiles, altitudes, météo GRIB, ZRT en KML ou PDF de SUP AIP, zones de l\'AIP = le .zip « Données aéronautiques XML » du site du SIA) : l\'appli les trie toute seule. Sinon, « Internet pour tout ». Sans l\'un ni l\'autre, l\'appli ne va rien chercher sur Internet. Tout se retrouve et se complète ci-dessous.',
     auto: () => filesAny() && !aipAsk(), /* v0.76.0 (Henri, 21/12) : l'étape ne se valide plus sans fichier AIP, sauf ZRT chargée ou « Sans zones de l'AIP » */
     btns: () => (aipWant() ? [['✈️ Charger le fichier AIP', () => ZF.ui.pick(), 'go'], ['Sans zones de l\'AIP', () => { current.aipSkip = true; persist(); hideStepInfo(); syncSteps(); }]]
       : [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']])), go: () => goSec('isv', 'Fichiers du lieu') },
@@ -5248,23 +5249,16 @@ function syncSteps() {
   if (fi < 0 || !open(states[fi])) stepFocus = null;
   const i = stepFocus ? fi : states.findIndex(open);
   curStepId = i >= 0 && guideOn() ? SL[i].id : null; powerTmpSync();
-  /* liste en tête de Prépa ISV */
-  const ul = $('stepList');
-  if (ul) { ul.innerHTML = ''; SL.forEach((st, k) => { const s = states[k], li = document.createElement('li'); li.className = 'st ' + s;
-      li.innerHTML = `<span class="si">${STEP_ICON[s]}</span><span class="sn">${k + 1}. ${esc(stepT(st))}${s === 'recheck' ? ' <small>à revérifier</small>' : s === 'skip' ? ' <small>passée</small>' : ''}${s !== 'skip' && s !== 'done' && st.note && st.note() ? ` <small>${esc(st.note())}</small>` : ''}</span>`;
-      li.querySelector('.sn').onclick = () => { if (st.go) { closeSheet(); st.go(); } };
-      const b = document.createElement('button'); const can = !st.auto && !st.chk;
-      if (s === 'done' && can || s === 'skip') { b.textContent = '↺'; b.title = 'Remettre à faire'; b.onclick = () => { stepSet(st.id, null); stepFocus = st.id; closeSheet(); syncSteps(); }; } /* v0.37.0 (Henri) : ↺ = remettre à faire ET retour à la carte, bandeau sur CETTE étape */
-      else if (s !== 'done' && can) { b.textContent = '✓'; b.title = 'Fait'; b.onclick = () => stepSet(st.id, 'done'); }
-      else b.style.visibility = 'hidden';
-      li.append(b); ul.append(li); }); }
+  /* v0.91.0 : liste en tête de Prépa ISV = le pas-à-pas dépliable */
+  try { renderStepAcc(SL, states, i); } catch (e) { console.error(e); }
   /* bandeau */
   const bar = $('stepBar'); if (!bar) return;
   if (i < 0) { bar.classList.add('hidden'); syncStepBar(); return; }
   const st = SL[i], s = states[i], pr = st.chk ? stepProblems(st.chk) : [], nt = st.note ? st.note() : '', sub = st.id + (nt ? '+' + nt : '');
   /* v0.35.7 (Henri : bandeaux trop gros) : explication derrière un bouton ⓘ (bulle au-dessus du bandeau, ✕ pour fermer) ; seul un contrôle en défaut reste écrit */
   bar.innerHTML = `<div class="sh">Étape ${i + 1}/${n} · ${esc(stepT(st))}${s === 'recheck' ? ' <span class="rc">à revérifier</span>' : ''}${nt ? ` <span class="rc">${esc(nt)}</span>` : ''} <button class="sinfo" title="Explication">i</button></div><div class="sb"></div>`; /* v0.35.11 (Henri) : plus la liste des défauts dans le bandeau (les points en défaut sont orange sur la carte) ; elle reste dans la bulle ⓘ */
-  bar.querySelector('.sinfo').onclick = () => !$('stepInfo').classList.contains('hidden') ? hideStepInfo() : showStepInfo( /* v0.35.13 (Henri) : réappui sur ⓘ = fermer */(s === 'recheck' ? 'À revérifier : la trace a bougé depuis que cette étape a été faite. ' : '') + (st.id === 'vec' ? aipVecT() : '') + (st.id === 'vec' && relBad() ? `Relief : il manque ${fmtInt(relNow().miss)} m sous la trace (portion orange, triangle orange sur le terrain le plus haut). ` : '') + stepD(st) + (pr.length ? ' En défaut (orange sur la carte) : ' + pr.map(x => x.txt).join(' ; ') : ''));
+  bar.querySelector('.sinfo').onclick = () => { hideStepInfo(); stepOpenTo(st.id); }; /* v0.91.0 (Henri) : ⓘ ouvre l'étape dépliée dans Prépa ISV */
+  if (0) bar.querySelector('.sinfo').onclick = () => !$('stepInfo').classList.contains('hidden') ? hideStepInfo() : showStepInfo( /* v0.35.13 (Henri) : réappui sur ⓘ = fermer */(s === 'recheck' ? 'À revérifier : la trace a bougé depuis que cette étape a été faite. ' : '') + (st.id === 'vec' ? aipVecT() : '') + (st.id === 'vec' && relBad() ? `Relief : il manque ${fmtInt(relNow().miss)} m sous la trace (portion orange, triangle orange sur le terrain le plus haut). ` : '') + stepD(st) + (pr.length ? ' En défaut (orange sur la carte) : ' + pr.map(x => x.txt).join(' ; ') : ''));
   const subNew = stepInfoFor !== sub; if (subNew) hideStepInfo(); stepInfoFor = sub;
   const sb = bar.querySelector('.sb'), btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; sb.append(b); };
   if (pr.length) { btn('Reculer le point d\'alerte', () => miniBack(pr[0].k)); btn('Poser une zone', placeAlt); }
@@ -5548,3 +5542,72 @@ window.selPower = l => selSet(selPower(l));
 { const d0 = draw; draw = function () { const r = d0.apply(this, arguments);
     [['zmt', selZmt], ['ptu', selPtu]].forEach(([k, f]) => { const m = mk[k]; if (m && !m._selB) { m._selB = 1; m.on('click', () => { if (Date.now() < suppressClickUntil || placing) return; selSet(f()); }); } });
     try { selRender(); } catch (e) { console.error(e); } return r; }; }
+
+// ---------- v0.91.0 (Henri, 22/12/2026) : Prépa ISV = le pas-à-pas ----------
+/* L'onglet est la liste des étapes, dans l'ordre. Titre coloré selon l'état, une ligne de résumé quand l'étape est repliée. Déplier :
+   explication, boutons Aller / Fait / Passer, et les réglages de l'étape (les anciens paragraphes de Prépa ISV y sont rangés une fois pour
+   toutes : on déplace les nœuds, les id restent). Seule l'étape en cours est dépliée d'office ; « Tout déplier » / « Tout replier ». */
+const STEP_SEC = { files: ['Fichiers du lieu', 'SUP AIP', 'Lignes électriques'], team: ['Équipe', '#linkBox'], zmt: ['Point ZMT'], ptu: ['Point d\'entrée PTU'],
+  vec: ['Données de vol', 'Avion : approche', 'Marges de largage', 'Altimétrie', 'Zones aériennes à activer'] };
+const STEP_DUP = new Set(['Fichiers du lieu', 'Équipe', 'Point ZMT', 'Point d\'entrée PTU']); /* sous-titre identique au titre de l'étape : masqué */
+var stepOpenIds = new Set(), stepOpenCur = undefined, stepAccLi = {};
+function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return; tab._acc = 1;
+  const groups = []; let g = null, head = true;
+  [...tab.children].forEach(el => { if (head) { if (el.tagName === 'H3' && !el.classList.contains('hgchk')) head = false; else return; }
+    if (el.id === 'linkBox') { groups.push({ name: '#linkBox', els: [el] }); g = null; return; }
+    if (el.tagName === 'H3') { g = { name: el.textContent.trim(), els: [el] }; groups.push(g); return; }
+    if (g) g.els.push(el); });
+  const ul = $('stepList'); ul.innerHTML = ''; ul.classList.add('acc');
+  STEPS.forEach(st => { const li = document.createElement('li'); li.className = 'st todo'; li.dataset.id = st.id;
+    li.innerHTML = '<div class="sth"><span class="si"></span><span class="sn"></span><span class="chev">▸</span></div><div class="ssum"></div><div class="stb"><p class="sd"></p><div class="sbtn"></div><div class="ssec"></div></div>';
+    li.querySelector('.sth').onclick = () => { if (stepOpenIds.has(st.id)) stepOpenIds.delete(st.id); else stepOpenIds.add(st.id); stepAccOpen(); };
+    ul.append(li); stepAccLi[st.id] = li; });
+  Object.keys(STEP_SEC).forEach(id => { const box = stepAccLi[id].querySelector('.ssec');
+    STEP_SEC[id].forEach(nm => groups.filter(x => x.name === nm || (nm[0] !== '#' && x.name.startsWith(nm))).forEach(x => x.els.forEach(e => { if (e.tagName === 'H3' && STEP_DUP.has(nm)) e.classList.add('dup'); box.append(e); }))); });
+  /* ZDR / ZPN : une case chacune */
+  { const zx = groups.find(x => x.name.startsWith('ZDR et ZPN')); if (zx) { const zr = stepAccLi.zdr.querySelector('.ssec'), zp = stepAccLi.zpn.querySelector('.ssec');
+      zx.els.forEach(e => { if (e.tagName === 'H3') { e.remove(); return; } const isZpn = !!(e.querySelector && e.querySelector('#x_zpn')) || e.id === 'x_zpnS'; (isZpn ? zp : zr).append(e); }); } }
+  /* en-tête : Tout déplier / Tout replier ; ancienne aide de la liste remplacée */
+  { const hint = ul.nextElementSibling; if (hint && hint.classList.contains('hint')) hint.textContent = 'Touche le titre d\'une étape pour la déplier ou la replier. Couleur du titre : jaune = à faire, vert = faite, orange = à revérifier (la trace a bougé), gris = passée. « Aller » : la carte, au bon endroit ; ✓ Fait ; Passer ; ↺ remettre à faire.';
+    const row = document.createElement('div'); row.className = 'accAll'; row.innerHTML = '<button id="stepAllOpen">Tout déplier</button><button id="stepAllClose">Tout replier</button>'; ul.parentNode.insertBefore(row, ul);
+    $('stepAllOpen').onclick = () => { stepOpenIds = new Set(stepList().map(s => s.id)); stepAccOpen(); }; $('stepAllClose').onclick = () => { stepOpenIds = new Set(); stepAccOpen(); }; }
+}
+function stepAccOpen() { Object.keys(stepAccLi).forEach(id => { const li = stepAccLi[id], on = stepOpenIds.has(id); li.classList.toggle('open', on); li.querySelector('.chev').textContent = on ? '▾' : '▸'; }); }
+function stepSum(st) { const I = isv(), ok = sol && sol.ok; try {
+  switch (st.id) {
+    case 'files': { const n = (current.files || []).length, a = aipFiles().length, s = (current.zrt || []).filter(z => z.sup).length; return [n ? `${n} fichier${n > 1 ? 's' : ''}` : 'aucun fichier', a ? 'fichier AIP' : '', s ? `${s} SUP AIP` : ''].filter(Boolean).join(' · '); }
+    case 'team': return `${I.team.length} para${I.team.length > 1 ? 's' : ''}${passInfo(I) ? ` · équipe ${tl(teamNo(I))} du passage` : ''}`;
+    case 'zmt': case 'tzmt': return zmtOf(I) ? fmtDmm(zmtOf(I)) : 'à poser';
+    case 'ptu': case 'tptu': return I.ptu ? `arrivée à ${fmtInt(I.hPtu)} m · ${fmtDmm(I.ptu)}` : 'à poser';
+    case 'vec': return ok ? `cap avion ${hdg(sol.acHeading)} · FL ${Math.round(+I.fl || 0)} · ouverture ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))} m · trace ${fmtDist(sol.trace.reduce((a, p, k) => a + (k ? Calc.dist(sol.trace[k - 1], p) : 0), 0))}` : 'pas encore de trace';
+    case 'oso': { const n = I.points.filter(q => q.kind === 'alt' && altPos(q).oso).length; return n ? `${n} zone${n > 1 ? 's' : ''} OSO` : 'aucune zone OSO'; }
+    case 'cl': { const c = I.points.some(q => q.kind === 'alt' && altPos(q).court), l = I.points.some(q => q.kind === 'alt' && altPos(q).long); return `court ${c ? '✓' : '—'} · long ${l ? '✓' : '—'}`; }
+    case 'zd': { const n = new Set(I.points.filter(q => q.kind === 'zd').map(q => q.zid)).size; return n ? `${n} zone${n > 1 ? 's' : ''} délicate${n > 1 ? 's' : ''}` : 'aucune'; }
+    case 'cut': { const n = I.points.filter(q => q.auto === 'S').length; return n ? `${n} sommet${n > 1 ? 's' : ''}` : 'aucun sommet'; }
+    case 'inter': { const n = I.points.filter(q => q.kind === 'alt').length; return `${n} zone${n > 1 ? 's' : ''} de posé alternative${n > 1 ? 's' : ''} en tout`; }
+    case 'zdr': case 'zpn': return I.zx && I.zx[st.id] ? 'prévue' : 'non prévue';
+    default: return ''; } } catch (e) { return ''; } }
+function renderStepAcc(SL, states, cur) { if (!window._accReady) return; /* syncSteps peut tourner avant la fin du chargement (constantes pas encore définies) */ stepDomBuild(); const ul = $('stepList'); if (!ul || !ul.classList.contains('acc')) return;
+  const curId = cur >= 0 ? SL[cur].id : null; if (curId !== stepOpenCur) { stepOpenCur = curId; stepOpenIds = new Set(curId ? [curId] : []); }
+  const vis = new Set(SL.map(s => s.id));
+  Object.keys(stepAccLi).forEach(id => { stepAccLi[id].style.display = vis.has(id) ? '' : 'none'; });
+  SL.forEach((st, k) => { const s = states[k], li = stepAccLi[st.id]; li.className = 'st ' + s + (st.id === curId ? ' cur' : '');
+    li.querySelector('.si').textContent = STEP_ICON[s]; li.querySelector('.sn').textContent = `${k + 1}. ${stepT(st)}`;
+    const nt = s !== 'skip' && s !== 'done' && st.note ? st.note() : '', sm = stepSum(st);
+    li.querySelector('.ssum').textContent = [s === 'recheck' ? 'à revérifier' : s === 'skip' ? 'passée' : '', nt, sm].filter(Boolean).join(' · ');
+    let d = stepD(st) || ''; if (st.id === 'vec') d = (d ? d + ' ' : '') + aipVecT(); if (st.id === 'oso') d = (d ? d + ' ' : '') + 'Rappel : la pression au point haut se règle à l\'étape 5 (Vecteur › Altimétrie).';
+    const sd = li.querySelector('.sd'); const pop = st.pop ? st.pop() : ''; if (d) sd.innerHTML = esc(d).replace(/www\.sia\.aviation-civile\.gouv\.fr/, `<a href="${AIP_URL}" target="_blank" rel="noopener">$&</a>`); else sd.innerHTML = pop; /* l'explication (avec le lien du SIA), sinon l'aide propre */ sd.style.display = d || pop ? '' : 'none';
+    const sb = li.querySelector('.sbtn'); sb.innerHTML = ''; const btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = e => { e.stopPropagation(); f(); }; sb.append(b); };
+    const pr = st.chk ? stepProblems(st.chk) : [], can = !st.auto && !st.chk;
+    if (pr.length) { btn('Reculer le point d\'alerte', () => { closeSheet(); miniBack(pr[0].k); }); btn('Poser une zone', () => { closeSheet(); placeAlt(); }); }
+    else if (st.btns) st.btns().forEach(b => btn(b[0], () => { if (b[2] === 'go') closeSheet(); b[1](); }, b[2]));
+    else if (st.go) btn(st.goL || 'Aller', () => { closeSheet(); st.go(); }, 'go');
+    if (st.more && !pr.length) st.more().forEach(b => btn(b[0], b[1], b[2]));
+    if (!st.own) { if (s === 'done' && can || s === 'skip') btn('↺ Remettre à faire', () => { stepSet(st.id, null); stepFocus = st.id; syncSteps(); });
+      else { if (can || s === 'recheck') btn('✓ Fait', () => stepSet(st.id, 'done'), 'ok'); if (s !== 'done') btn('Passer', () => stepSet(st.id, 'skip')); } }
+    sb.style.display = sb.children.length ? '' : 'none'; });
+  stepAccOpen(); }
+window._accReady = true; try { syncSteps(); } catch (e) { console.error(e); }
+/* ouvrir Prépa ISV sur une étape dépliée (ⓘ du bandeau jaune, goSec) */
+function stepOpenTo(id, h) { openSheet('isv'); stepOpenIds.add(id); stepAccOpen(); requestAnimationFrame(() => { const s = $('sheet'), li = stepAccLi[id], t = s.querySelector('.tabs'); if (!li) return; const el = h && h.offsetParent ? h : li;
+    s.scrollTop += el.getBoundingClientRect().top - t.getBoundingClientRect().bottom - 6; }); }
