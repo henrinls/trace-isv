@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.82.1';
+const VERSION = '0.82.2';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1736,7 +1736,7 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) retur
   /* hors zone à la hauteur même de l'ISV : rouge plein ; seulement en dessous : rouge fin en pointillé */
   r.lines.forEach(Ln => { const P = Ln.P; if (P.length > 1) L.polyline(P.map(LL), Ln.nom ? { color: C_HOLE, weight: 6, opacity: .9, interactive: false } : { color: C_HOLE, weight: 3, opacity: .85, dashArray: '2 7', interactive: false }).addTo(fig); else if (Ln.nom) L.circleMarker(LL(P[0]), { radius: 4, color: C_HOLE, weight: 2, fillColor: C_HOLE, fillOpacity: .9, interactive: false }).addTo(fig); });
   { const h = r.holes.find(x => x.nom && !x.part) || r.holes.find(x => x.nom); if (h && h.mid) L.marker(LL(h.mid), { interactive: false, icon: dotIcon(C_HOLE, 8, 'hors zone', 'rel') }).addTo(fig); }
-  r.act.filter(a => a.t !== 'Pje').forEach(a => L.circleMarker(LL(a.at), { radius: 6, color: '#fff', weight: 1.5, fillColor: C_AIP, fillOpacity: .95 }) /* v0.82.1 (Henri, 22/12) : activités (treuil, planeur, voltige…) en bleu des zones, plus en jaune */.addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; toast(`${a.kind} · ${a.name} · ${a.lim}${a.ht ? ' · ' + a.ht : ''}`); })); }
+  r.act.filter(a => a.t !== 'Pje').forEach(a => L.circleMarker(LL(a.at), { radius: 5, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .95 }) /* v0.82.1 / 0.82.2 (Henri, 22/12) : activités (treuil, planeur, voltige…) en point bleu plein comme le centre d'un parachutage ; PAS de liseré blanc (« on dirait ma position actuelle ») */.addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; toast(`${a.kind} · ${a.name} · ${a.lim}${a.ht ? ' · ' + a.ht : ''}`); })); }
 /* texte d'une zone à activer : limites, horaires d'activation, jusqu'où l'ISV l'occupe */
 const aipZoneT = z => `${z.lim}${z.nolim ? ' (limites non lues dans le fichier)' : ''}${z.ht ? ' · ' + z.ht : ''} · occupée ${z.top}`;
 /* Prépa ISV : le bloc « Zones aériennes à activer » */
