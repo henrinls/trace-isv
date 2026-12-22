@@ -117,12 +117,16 @@
   /* la carte se cale sur ce qui vient d'être chargé : le fond de carte le plus précis ; sinon les ZRT ; jamais sur l'étendue des altitudes ou de la météo (trop large), et jamais si la ZMT est déjà posée */
   function fitNew(rep) { if (zmtOf()) return; const ok = rep.filter(r => r.ok && r.bounds), bg = ok.filter(r => r.type === 'bg'), B = (bg.length ? bg.slice(-1) : ok.filter(r => r.type === 'zrt')).map(r => r.bounds); if (!B.length) return; try { map.fitBounds(L.latLngBounds(B.map(b => [b.s, b.w]).concat(B.map(b => [b.n, b.e]))), { padding: [20, 20] }); } catch (e) {} }
 
+  const PW_RX = /lignes?\s*([ée]lectriques?|HT|THT|haute\s*tension)|power\s*lines?|\bRTE\b|\bEnedis\b|\bHT[AB]\b|\d{2,3}\s*kV/i; /* v0.92.1 : fichier KML / GPX reconnu comme lignes électriques */
   async function impVec(V, rep) { const good = []; hide();
     for (const it of V) { const f = it.f; try { const txt = it.k === 'kmz' ? await unzipFirst(await f.arrayBuffer(), '.kml') : await f.text(); let js = null; if (it.k === 'json') { try { js = JSON.parse(txt); } catch (e) { rep.push({ name: f.name, ok: false, txt: 'JSON illisible' }); continue; }
           if (js && js.app === 'trace-isv') { rep.push({ name: f.name, ok: false, txt: 'fichier de l\'appli (zones, ISV ou paramètres) : à importer par son propre bouton « Importer »' }); continue; }
-          if (js && js.trace_isv && js.trace_isv.kind === 'power') { try { const dt = new DataTransfer(); dt.items.add(f); $('pwFile').files = dt.files; $('pwFile').dispatchEvent(new Event('change')); rep.push({ name: f.name, ok: true, txt: 'Lignes électriques importées' }); } catch (e) { rep.push({ name: f.name, ok: false, txt: 'lignes électriques : à importer par Zones › Lignes électriques › Importer' }); } continue; } }
+          if (js && ((js.trace_isv && js.trace_isv.kind === 'power') || (Array.isArray(js.features) && js.features.length && js.features.every(ft => ft && ft.properties && /^(line|minor_line|cable)$/.test(ft.properties.power || ''))))) { /* v0.92.1 : lignes électriques (export de l'appli ou OpenStreetMap) */
+            const raw = parseGeoJsonLines(txt), F = js.features || [], L = raw.map((q, i) => { const pr = (F[i] && F[i].properties) || {}; return { k: pr.power === 'minor_line' ? 'minor' : 'line', v: pr.voltage || '', p: Array.from(q) }; });
+            if (L.length) { await window.pwSetLines(f.name, L, js.trace_isv || {}); rep.push({ name: f.name, ok: true, txt: `Lignes électriques du lieu : ${L.length} tronçon(s)` }); } else rep.push({ name: f.name, ok: false, txt: 'aucune ligne électrique dans ce fichier' }); continue; } }
         const raw = js ? parseGeoJsonLines(txt) : parseTraces(txt); let n = 0; raw.forEach(l => { n += l.length; });
         if (!raw.length) { rep.push({ name: f.name, ok: false, txt: 'aucun contour dans ce fichier' }); continue; } if (n > 50000) { rep.push({ name: f.name, ok: false, txt: 'trop lourd (plus de 50 000 points)' }); continue; }
+        if (!js && PW_RX.test(f.name + ' ' + txt.slice(0, 4000))) { const L = raw.map(q => ({ k: 'line', v: (/(\d{2,3})\s*kV/i.exec(f.name) || [])[1] ? (/(\d{2,3})\s*kV/i.exec(f.name)[1] * 1000) + '' : '', p: Array.from(q) })); await window.pwSetLines(f.name, L); rep.push({ name: f.name, ok: true, txt: `Lignes électriques du lieu : ${L.length} tronçon(s) (reconnues par le nom du fichier ou son contenu)` }); continue; } /* v0.92.1 : KML / GPX de lignes électriques */
         good.push({ f, raw, n }); } catch (e) { console.error(e); rep.push({ name: f.name, ok: false, txt: 'fichier illisible' }); } }
     if (!good.length) return;
     const kind = 'autre'; /* v0.89.0 (Henri, 22/12/2026) : un KML, GPX ou GeoJSON n'est qu'un calque d'affichage : plus de question de type (seuls le fichier AIP et les SUP AIP comptent) */
@@ -205,8 +209,11 @@
       line('Zones de l\'AIP', cur ? `cycle du ${Z.frDate(cur.eff)} au ${Z.frDate(cur.end)}${A.length > 1 ? ` (${A.length} fichiers)` : ''}, commun à tous les lieux` : 'aucun fichier', out ? `⚠️ pas en vigueur le ${Z.frDate(d)} : charge le cycle de cette date` : '', null);
       if (!cur || out) { const b = el('div', 'bulle'); b.innerHTML = 'ⓘ ' + (typeof aipHelp === 'function' ? aipHelp() : ''); box.append(b); } }
     { const ns = current.zrt.filter(z => z.sup).length; line('SUP AIP', ns ? `${ns} PDF` : 'aucun', '', null); }
-    if (!SA) { const s = el('select'); s.innerHTML = '<option value="0">Ne pas afficher</option><option value="1">Par Internet</option>'; s.value = N.pw ? '1' : '0'; s.addEventListener('change', e => setNet('pw', e.target.value === '1')); line('Lignes électriques', '', '', s); }
-    else line('Lignes électriques', 'par fichier GeoJSON (Zones › Lignes électriques)', '', null); }
+    { const P = window.pwSrc ? window.pwSrc() : null, imp = P && P.src === 'import', sl = el('select');
+      sl.innerHTML = '<option value="0">Ne pas afficher</option>' + (SA ? '' : '<option value="1">Par Internet</option>') + (imp ? `<option value="f">Fichier « ${esc(P.name)} »</option>` : '');
+      sl.value = imp ? 'f' : N.pw && !SA ? '1' : '0';
+      sl.addEventListener('change', async e => { const v = e.target.value; if (v === 'f') return; if (imp || v === '0') await window.pwClear(); setNet('pw', v === '1'); });
+      line('Lignes électriques', SA && !imp ? 'aucun fichier (Charger des fichiers : KML, GPX ou GeoJSON de lignes électriques)' : '', '', sl); } } /* v0.92.1 : « Ne pas afficher » efface les lignes gardées ; un fichier importé a sa propre ligne */
   function setNet(k, v) { current.net[k] = !!v; if (k === 'pw' && !v) { current.show.power = false; delete current.show.pwTmp; }
     persist(); if (k === 'alt') Z.dataChanged(true); else { solKey = null; fillInputs(); redraw(); } if (k === 'wx' && v) ensureWx(false).then(() => { solKey = null; fillInputs(); redraw(); }); if (k === 'pw' && v && window.powerAuto) window.powerAuto(false); refresh(); }
   function netAll() { if (SA) return; current.net = Z.NET_ALL(); persist(); Z.dataChanged(true); ensureWx(false).then(() => { solKey = null; fillInputs(); redraw(); }); toast('Internet autorisé pour tout dans cette zone (fond de carte, altitudes, météo, lignes électriques)'); refresh(); }
