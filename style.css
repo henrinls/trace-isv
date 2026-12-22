@@ -558,3 +558,5 @@ body.selOn #stepBar{visibility:hidden}
 #stepList.acc .sth{position:sticky;top:var(--h3top,60px);z-index:2;background:#161616;padding:8px 2px 6px;min-height:36px;box-sizing:border-box}
 #stepList.acc li.cur .sth{background:#1f1d12}
 #stepList.acc .stb h3{top:calc(var(--h3top,60px) + 36px);z-index:1}
+/* v0.91.4 (Henri) : un titre d'étape poussé par le suivant passe DERRIÈRE la barre des onglets, pas devant */
+#sheet .grab{z-index:6}#sheet .tabs{z-index:5}

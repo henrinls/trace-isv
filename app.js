@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.91.3';
+const VERSION = '0.91.4';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5548,7 +5548,8 @@ window.selPower = l => selSet(selPower(l));
    explication, boutons Aller / Fait / Passer, et les réglages de l'étape (les anciens paragraphes de Prépa ISV y sont rangés une fois pour
    toutes : on déplace les nœuds, les id restent). Seule l'étape en cours est dépliée d'office ; « Tout déplier » / « Tout replier ». */
 const STEP_SEC = { files: ['Fichiers du lieu', 'SUP AIP', 'Lignes électriques'], team: ['Équipe', '#linkBox'], zmt: ['Point ZMT'], ptu: ['Point d\'entrée PTU'],
-  vec: ['Données de vol', 'Avion : approche', 'Marges de largage', 'Altimétrie', 'Zones aériennes à activer'] };
+  vec: ['Données de vol', 'Avion : approche', 'Marges de largage', 'Altimétrie'] };
+/* v0.91.4 (Henri, 22/12) : « Zones aériennes à activer » retiré de Prépa ISV : rien à y définir, c'est une info déduite, donnée dans le Briefing (Espace aérien). Le bloc est gardé caché (aipFill y écrit toujours). */
 const STEP_DUP = new Set(['Fichiers du lieu', 'Équipe', 'Point ZMT', 'Point d\'entrée PTU']); /* sous-titre identique au titre de l'étape : masqué */
 var stepOpenIds = new Set(), stepOpenCur = undefined, stepAccLi = {};
 function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return; tab._acc = 1;
@@ -5564,6 +5565,7 @@ function stepDomBuild() { const tab = $('tab-isv'); if (!tab || tab._acc) return
     ul.append(li); stepAccLi[st.id] = li; });
   Object.keys(STEP_SEC).forEach(id => { const box = stepAccLi[id].querySelector('.ssec');
     STEP_SEC[id].forEach(nm => groups.filter(x => x.name === nm || (nm[0] !== '#' && x.name.startsWith(nm))).forEach(x => x.els.forEach(e => { if (e.tagName === 'H3' && STEP_DUP.has(nm)) e.classList.add('dup'); box.append(e); }))); });
+  { const zg = groups.find(x => x.name.startsWith('Zones aériennes à activer')); if (zg) { const hold = document.createElement('div'); hold.id = 'aipHold'; hold.hidden = true; zg.els.forEach(e => hold.append(e)); document.body.append(hold); } }
   /* ZDR / ZPN : une case chacune */
   { const zx = groups.find(x => x.name.startsWith('ZDR et ZPN')); if (zx) { const zr = stepAccLi.zdr.querySelector('.ssec'), zp = stepAccLi.zpn.querySelector('.ssec');
       zx.els.forEach(e => { if (e.tagName === 'H3') { e.remove(); return; } const isZpn = !!(e.querySelector && e.querySelector('#x_zpn')) || e.id === 'x_zpnS'; (isZpn ? zp : zr).append(e); }); } }
@@ -5598,7 +5600,7 @@ function renderStepAcc(SL, states, cur) { if (!window._accReady) return; /* sync
     li.querySelector('.si').textContent = STEP_ICON[s]; li.querySelector('.sn').textContent = `${k + 1}. ${stepT(st)}`;
     const nt = s !== 'skip' && s !== 'done' && st.note ? st.note() : '', sm = stepSum(st);
     li.querySelector('.ssum').textContent = [s === 'recheck' ? 'à revérifier' : s === 'skip' ? 'passée' : '', nt, sm].filter(Boolean).join(' · ');
-    let d = stepD(st) || ''; if (st.id === 'vec') d = (d ? d + ' ' : '') + aipVecT(); if (st.id === 'oso') d = (d ? d + ' ' : '') + 'Rappel : la pression au point haut se règle à l\'étape 5 (Vecteur › Altimétrie).';
+    let d = stepD(st) || ''; if (st.id === 'vec') { const r = aipOff ? null : aipNow(); if (r && r.ok && r.holes.some(h => h.nom)) d = (d ? d + ' ' : '') + '⚠️ Une partie de l\'ISV est hors zone (rouge sur la carte) : Ajuster › Trace couverte. Les zones à faire activer sont dans le Briefing (Espace aérien).'; } if (st.id === 'oso') d = (d ? d + ' ' : '') + 'Rappel : la pression au point haut se règle à l\'étape 5 (Vecteur › Altimétrie).';
     const sd = li.querySelector('.sd'); const pop = st.pop ? st.pop() : ''; if (d) sd.innerHTML = esc(d).replace(/www\.sia\.aviation-civile\.gouv\.fr/, `<a href="${AIP_URL}" target="_blank" rel="noopener">$&</a>`); else sd.innerHTML = pop; /* l'explication (avec le lien du SIA), sinon l'aide propre */ sd.style.display = d || pop ? '' : 'none';
     const sb = li.querySelector('.sbtn'); sb.innerHTML = ''; const btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = e => { e.stopPropagation(); f(); }; sb.append(b); };
     const pr = st.chk ? stepProblems(st.chk) : [], can = !st.auto && !st.chk;
