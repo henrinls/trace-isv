@@ -470,3 +470,7 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #banner.bad{background:#e53935;color:#fff}#banner.bad .sinfo{border-color:#fff;color:#fff}b.bad{color:#e53935}
 /* v0.83.0 : texte d'une zone touchable (bandeau avec nom et limites) */
 .zclk span{pointer-events:auto;cursor:pointer}
+/* v0.85.0 : fichier glissé dans la fenêtre */
+#dropHint{position:fixed;inset:0;z-index:100000;background:rgba(21,101,192,.18);border:4px dashed #1565c0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#dropHint.hidden{display:none}
+#dropHint div{background:#1565c0;color:#fff;font-weight:600;padding:14px 22px;border-radius:12px;font-size:17px}
