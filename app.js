@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.85.0';
+const VERSION = '0.86.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2309,7 +2309,7 @@ function syncQuick() {
   syncShowPop();
   $('qRev').classList.toggle('hidden', !!I.link); if ($('v_acRev')) $('v_acRev').classList.toggle('hidden', !!I.link);
   /* v0.52.12 : « Vect. auto » toujours présent dans le sous-menu du bouton Vecteur, grisé quand il n'y a rien à remettre en automatique */
-  $('qVecAuto').disabled = passInfo(I) ? passTeams(I).filter(teamPlaced).length < 2 : !(I.manual || I.vecHeading != null || I.capManual != null || I.reversed);
+  $('qVecAuto').disabled = passInfo(I) ? passTeams(I).filter(teamPlaced).length < 2 : !(I.manual || I.vecHeading != null || I.capManual != null || I.reversed || Math.abs(+I.tFall - tLongest()) > 0.05);
   $('qVec').classList.toggle('on', vecPopOpen);
   if ($('qZero')) $('qZero').classList.toggle('on', zeroWind); $('qWinds').classList.toggle('on', !$('windsBox').classList.contains('hidden'));
   $('qPoint').classList.toggle('on', ptOpen || !!(placing && typeof placing === 'object' && placing.kind !== 'move'));
@@ -2396,7 +2396,11 @@ function flipVec() { const I = isv(); compute(); if (!sol || !sol.ok) { quick(()
     const e0 = elev0(), inp = calcInput(I); let m = I.manual;
     for (let k = 0; k < 8; k++) { const s = Calc.solve(Object.assign({}, inp, { manual: m }), prm, F, e0); if (!s.ok || !s.attachOuv) break; const d = Calc.toLocal(s.attachOuv, t); if (Math.hypot(d.x, d.y) < 1) break; m = Calc.fromLocal(m, d); }
     I.manual = m; solKey = null; }); }
-$('qVecAuto').addEventListener('click', () => { if (passInfo()) { /* v0.51.0 (Henri) : dans un passage, « Vecteur automatique » recalcule TOUT le passage (ZMT, PTU, délais, FL et hauteurs d'ouverture gardés) */ passAutoUi('Passage recalculé : toutes les équipes dans leur zone'); return; } quick(() => { const I = isv(); I.manual = null; I.keepH = false; I.along = null; I.vecHeading = null; I.capManual = null; I.reversed = false; }); toast('Vecteur et cap para recalculés'); });
+$('qVecAuto').addEventListener('click', () => { if (passInfo()) { /* v0.51.0 (Henri) : dans un passage, « Vecteur automatique » recalcule TOUT le passage (ZMT, PTU, délais, FL et hauteurs d'ouverture gardés) */ passAutoUi('Passage recalculé : toutes les équipes dans leur zone'); return; } quick(() => { const I = isv(); I.manual = null; I.keepH = false; I.along = null; I.vecHeading = null; I.vecAutoH = null; I.capManual = null; I.reversed = false; I.tFall = tLongest(); I.cdoRef = null; }); toast(`Trace la plus longue : vecteur et cap para recalculés, ${fmt1(tLongest())} s de chute libre`); });
+/* v0.86.0 (Henri, 22/12/2026) : « Vect. auto » devient « Trace la plus longue » : en plus de tout remettre en automatique, le temps de chute
+   passe au temps de référence (prm.tRef, 4 s par défaut) : ouverture la plus haute, donc trace la plus longue. Il gardait sinon le temps de
+   chute d'un calcul précédent sur la même zone. Dans un passage, comportement inchangé (v0.51.0 : FL et hauteurs d'ouverture gardés). */
+function tLongest() { return +prm.tRef > 0 ? +prm.tRef : 4; }
 /* v0.18.0 : bouton Vent 0 supprimé (Henri) */ if ($('qZero')) $('qZero').addEventListener('click', () => { zeroWind = !zeroWind; store.set('isv.zeroWind', zeroWind); fillInputs(); draw(); if (!$('windsBox').classList.contains('hidden')) renderWinds(); toast(zeroWind ? 'ESSAI : vent forcé à 0 partout' : 'Vent réel rétabli'); });
 $('qIsv').addEventListener('click', () => toggleTab('isv'));
 $('qBrief').addEventListener('click', () => toggleTab('brief')); /* v0.16.0 : bouton Briefing sous Prépa ISV */
