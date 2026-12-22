@@ -468,3 +468,5 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 
 /* v0.82.0 : alerte rouge, file hors de la zone de relaxation */
 #banner.bad{background:#e53935;color:#fff}#banner.bad .sinfo{border-color:#fff;color:#fff}b.bad{color:#e53935}
+/* v0.83.0 : texte d'une zone touchable (bandeau avec nom et limites) */
+.zclk span{pointer-events:auto;cursor:pointer}

@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.82.2';
+const VERSION = '0.83.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1644,7 +1644,7 @@ async function aipOf(S, I) {
   const pje = (R.free || []).map(k => ({ id: k.z.id, name: name(k.z), lim: AIP.volTxt(k.v), ht: k.v.ht || '', g: k.z.g, b: k.z.b, pt: k.z.pt }));
   /* v0.81.0 (Henri, 22/12) : parachutages qui ne couvrent que d'AUTRES traces de la zone de relaxation : pointillé sur la carte, comme r.fam */
   const pjeIds = new Set(pje.map(z => z.id)), pjeFam = (RF && RF.free || []).filter(k => !pjeIds.has(k.z.id)).map(k => ({ id: k.z.id, name: name(k.z), lim: AIP.volTxt(k.v), g: k.z.g, b: k.z.b, pt: k.z.pt }));
-  return { ok: true, alts, fam, pje, pjeFam, famOut, nFam: QF.length, file: f ? { id: f.id, eff: f.eff, end: f.end } : null, nZrt: ZR.length, nZ: zones.length, km, noGnd, noData: !!(f && !data), tot: C.tot, st, need, proh, act, holes, lines, cut, n: Q.length };
+  return { ok: true, all: zones, alts, fam, pje, pjeFam, famOut, /* v0.83.0 : all = toutes les zones du secteur (pointillé, toucher = nom et limites) */ nFam: QF.length, file: f ? { id: f.id, eff: f.eff, end: f.end } : null, nZrt: ZR.length, nZ: zones.length, km, noGnd, noData: !!(f && !data), tot: C.tot, st, need, proh, act, holes, lines, cut, n: Q.length };
 }
 /* v0.76.0 (Henri : il règle le vecteur avec les zones sous les yeux) : pendant qu'un point ou le vecteur est déplacé (dragT = dernier
    recalcul de déplacement), le résultat est recalculé à chaque geste au lieu d'attendre 600 ms, et l'ancien résultat reste dessiné en
@@ -1673,7 +1673,7 @@ function aipGroups(r) { const G = new Map(); r.need.forEach(z => { const k = z.g
    de la largeur du texte d'une étiquette déjà posée. PIÈGE : les zones sont dessinées d'abord, les noms ensuite (edgeLabels à la fin) : sinon une
    zone ne connaît pas encore le contour des suivantes. */
 let edgeLab = [];
-function edgeLabel(P, html, w) { edgeLab.push({ P: P.map(x => L.latLng(x)), html, w: w || 120, n: (html.match(/<br>/g) || []).length + 1, m: null }); }
+function edgeLabel(P, html, w, cb) { edgeLab.push({ P: P.map(x => L.latLng(x)), html, w: w || 120, n: (html.match(/<br>/g) || []).length + 1, m: null, cb }); } /* v0.83.0 : cb = toucher le texte */
 function edgeLabels() {
   edgeLab.forEach(o => { if (o.m) { try { fig.removeLayer(o.m); } catch (e) {} o.m = null; } }); if (!edgeLab.length) return;
   let R; try { R = Object.assign({}, freeRect()); } catch (e) { const z = map.getSize(); R = { l: 10, t: 10, r: z.x - 10, b: z.y - 10 }; }
@@ -1705,7 +1705,7 @@ function edgeLabels() {
         if (!best || sc > best.sc) best = { sc, p, ang, off, cx, cy }; } } }
     if (!best) return; const { ang, off } = best;
     placed.push({ x: best.cx, y: best.cy, hw, hh });
-    o.m = L.marker(map.containerPointToLatLng(best.p), { interactive: false, icon: L.divIcon({ className: 'zrtl zedge', iconSize: [0, 0], html: `<span style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg) translateY(${off.toFixed(1)}px)">${o.html}</span>` }) }).addTo(fig); }); }
+    o.m = L.marker(map.containerPointToLatLng(best.p), { interactive: !!o.cb, bubblingMouseEvents: false, icon: L.divIcon({ className: 'zrtl zedge' + (o.cb ? ' zclk' : ''), iconSize: [0, 0], html: `<span style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg) translateY(${off.toFixed(1)}px)">${o.html}</span>` }) }).addTo(fig); if (o.cb) o.m.on('click', o.cb); }); }
 const aipLL = g => { const o = []; for (let i = 0; i < g.length; i += 2) o.push([g[i], g[i + 1]]); return o; };
 /* place de l'étiquette d'une zone (qui fait souvent plusieurs dizaines de km) : dans la partie de l'écran libre de boutons, un point
    à l'intérieur du contour, le plus loin possible de la trace, du vecteur et des étiquettes déjà posées. null si la zone n'est pas à l'écran. */
@@ -1718,18 +1718,33 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) retur
   if (!r) { if (!aipPend) scheduleAip(); r = aipRes && aipRes.ok && aipRes.zid === current.id && aipRes.fid === ((aipFile() || {}).id || '') ? aipRes : null; if (!r) return; old = true; }
   if (!r.ok || !SH.aip) return;
   const avoid = []; try { sol.trace.forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); [sol.vec.green, sol.vec.red].forEach(p => avoid.push(map.latLngToContainerPoint(LL(p)))); } catch (e) {}
-  r.proh.forEach(z => { L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); edgeLabel(aipLL(z.g), `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 8 * (z.name.length + 3)); });
-  { const kOf = z => z.g.length + '|' + z.g[0] + '|' + z.g[1], seen = new Set(r.need.map(kOf)), G = new Map(); (r.fam || []).forEach(z => { const k = kOf(z); if (seen.has(k)) return; if (!G.has(k)) G.set(k, { g: z.g, L: [] }); G.get(k).L.push(z); }); /* v0.78.0 (Henri) : zones des autres traces de la zone de relaxation, pour information : pointillé, pas de fond, une étiquette par contour */
-    G.forEach(g => { L.polygon(aipLL(g.g), { color: C_AIP, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig); edgeLabel(aipLL(g.g), `<span style="opacity:.8">${g.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>')}<br><small>autres traces</small></span>`, 7 * Math.max(...g.L.map(z => z.id.length + z.lim.length + 1))); }); }
-  /* v0.81.0 (Henri, 22/12) : parachutages déclarés (ENR 5.5) dessinés comme les zones de l'AIP : même bleu, nom et limites le long du contour,
-     trait plein s'ils couvrent la trace affichée, pointillé s'ils ne servent qu'aux autres traces de la zone de relaxation, rien sinon.
-     Centre du cercle (point du fichier) : point bleu, plus le point jaune des activités. */
-  [[r.pje || [], false], [r.pjeFam || [], true]].forEach(([Z, dash]) => { const G = new Map(); Z.forEach(z => { if (!G.has(z.id)) G.set(z.id, { z, lims: [] }); const g = G.get(z.id); if (!g.lims.includes(z.lim)) g.lims.push(z.lim); });
-    G.forEach(({ z, lims }) => { L.polygon(aipLL(z.g), dash ? { color: C_AIP, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false } : { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig);
-      if (z.pt) L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: dash ? .6 : .95, opacity: dash ? .8 : 1, interactive: false }).addTo(fig);
-      const nm = z.name, txt = `<b style="color:${C_AIP}">${esc(nm)}</b><br>${lims.map(esc).join('<br>')}`; /* nom puis limites sur deux lignes : le cercle est petit (3 km), un texte court s'y loge mieux */
-      edgeLabel(aipLL(z.g), dash ? `<span style="opacity:.8">${txt}<br><small>autres traces</small></span>` : txt, 7 * Math.max(nm.length, ...lims.map(x => x.length))); }); });
-  aipGroups(r).forEach(G => { L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); edgeLabel(aipLL(G.g), G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 7 * Math.max(...G.L.map(z => z.id.length + z.lim.length + 1))); });
+  /* v0.83.0 (Henri, 22/12) : toucher le contour, le texte ou le point du centre d'une zone = bandeau noir avec son type, son nom et ses limites
+     (comme les points d'activité). TOUTES les zones du fichier autour de la ZMT (prm.aipKm) sont dessinées en pointillé ; en trait plein, celles
+     dont la trace affichée a besoin (inchangé). Les zones des autres traces de la zone de relaxation gardent leur texte « autres traces ». */
+  const kOf = g => g.length + '|' + g[0] + '|' + g[1], byG = new Map(); (r.all || []).forEach(z => { if (!z.g || z.g.length < 6) return; const k = kOf(z.g); if (!byG.has(k)) byG.set(k, []); if (!byG.get(k).some(q => q.id === z.id)) byG.get(k).push(z); });
+  /* PIÈGES : (a) les traits de toucher sont dans un calque SOUS les autres tracés (vecteur, trace, poignées passent devant) ;
+     (b) pendant une pose (ZMT, PTU, point…), un toucher sur une zone est rendu à la carte, sinon on ne pourrait rien poser sur un contour */
+  if (!map.getPane('aipHit')) map.createPane('aipHit').style.zIndex = 390;
+  const info = g => (byG.get(kOf(g)) || []).map(aipInfo).join(' — '), clk = t => e => { let pl = null; try { pl = placing; } catch (x) {}
+    if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; }
+    if (Date.now() < suppressClickUntil || !t) return; toast(t, 7000); };
+  const hit = (g, t) => { if (!t) return; const P = aipLL(g); L.polyline(P.concat([P[0]]), { pane: 'aipHit', opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t)); };
+  const solid = new Set();
+  r.proh.forEach(z => { solid.add(kOf(z.g)); const t = info(z.g); L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); hit(z.g, t); edgeLabel(aipLL(z.g), `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 8 * (z.name.length + 3), clk(t)); });
+  /* parachutages qui couvrent la trace affichée : trait plein, point bleu au centre (v0.81.0) */
+  { const G = new Map(); (r.pje || []).forEach(z => { if (!G.has(z.id)) G.set(z.id, { z, lims: [] }); const g = G.get(z.id); if (!g.lims.includes(z.lim)) g.lims.push(z.lim); });
+    G.forEach(({ z, lims }) => { solid.add(kOf(z.g)); const t = info(z.g); L.polygon(aipLL(z.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); hit(z.g, t);
+      if (z.pt) L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .95, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t));
+      const nm = z.name; edgeLabel(aipLL(z.g), `<b style="color:${C_AIP}">${esc(nm)}</b><br>${lims.map(esc).join('<br>')}`, 7 * Math.max(nm.length, ...lims.map(x => x.length)), clk(t)); }); }
+  aipGroups(r).forEach(G => { solid.add(kOf(G.g)); const t = info(G.g); L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); hit(G.g, t); edgeLabel(aipLL(G.g), G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 7 * Math.max(...G.L.map(z => z.id.length + z.lim.length + 1)), clk(t)); });
+  /* toutes les autres zones du secteur, à l'écran : pointillé (rouge pour une zone P), texte « autres traces » seulement pour celles des autres traces */
+  { const B = map.getBounds().pad(0.3), famL = new Map(); (r.fam || []).forEach(z => { const k = kOf(z.g); if (!famL.has(k)) famL.set(k, []); famL.get(k).push(`<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`); });
+    (r.pjeFam || []).forEach(z => { const k = kOf(z.g); if (!famL.has(k)) famL.set(k, []); famL.get(k).push(`<b style="color:${C_AIP}">${esc(z.name)}</b><br>${esc(z.lim)}`); });
+    byG.forEach((Z, k) => { if (solid.has(k)) return; const z0 = Z[0], b = z0.b; if (!b || b[2] < B.getSouth() || b[0] > B.getNorth() || b[3] < B.getWest() || b[1] > B.getEast()) return;
+      const P0 = Z.every(z => z.k === 'P'), col = P0 ? C_HOLE : C_AIP, t = Z.map(aipInfo).join(' — ');
+      L.polygon(aipLL(z0.g), { color: col, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig); hit(z0.g, t);
+      Z.filter(z => z.pt).forEach(z => L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .6, opacity: .8, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t)));
+      const fl = famL.get(k); if (fl) edgeLabel(aipLL(z0.g), `<span style="opacity:.8">${fl.join('<br>')}<br><small>autres traces</small></span>`, 7 * 28, clk(t)); }); }
   /* v0.77.0 (Henri) : zone de posé alternative pas couverte à sa verticale → texte orange, sans fond, juste à côté d'elle */
   if (SH.alt && !old) (r.alts || []).forEach(a => L.marker(LL(a), { interactive: false, icon: L.divIcon({ className: 'aipalt', iconSize: [0, 0], html: `<span>${esc(a.txt)}</span>` }) }).addTo(fig));
   if (old && !aipFast()) return; /* résultat d'avant : hors d'un déplacement, seuls les contours restent en attendant le nouveau calcul */
@@ -1737,6 +1752,8 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) retur
   r.lines.forEach(Ln => { const P = Ln.P; if (P.length > 1) L.polyline(P.map(LL), Ln.nom ? { color: C_HOLE, weight: 6, opacity: .9, interactive: false } : { color: C_HOLE, weight: 3, opacity: .85, dashArray: '2 7', interactive: false }).addTo(fig); else if (Ln.nom) L.circleMarker(LL(P[0]), { radius: 4, color: C_HOLE, weight: 2, fillColor: C_HOLE, fillOpacity: .9, interactive: false }).addTo(fig); });
   { const h = r.holes.find(x => x.nom && !x.part) || r.holes.find(x => x.nom); if (h && h.mid) L.marker(LL(h.mid), { interactive: false, icon: dotIcon(C_HOLE, 8, 'hors zone', 'rel') }).addTo(fig); }
   r.act.filter(a => a.t !== 'Pje').forEach(a => L.circleMarker(LL(a.at), { radius: 5, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .95 }) /* v0.82.1 / 0.82.2 (Henri, 22/12) : activités (treuil, planeur, voltige…) en point bleu plein comme le centre d'un parachutage ; PAS de liseré blanc (« on dirait ma position actuelle ») */.addTo(fig).on('click', () => { if (Date.now() < suppressClickUntil) return; toast(`${a.kind} · ${a.name} · ${a.lim}${a.ht ? ' · ' + a.ht : ''}`); })); }
+/* v0.83.0 : bandeau d'une zone touchée sur la carte : « Zone réglementée · R 201 B1 OLORON · SFC / FL 145 · horaires » */
+const aipInfo = z => `${AIP.TYPE_T[z.t] || z.t} · ${z.id}${z.nm ? ' ' + z.nm : ''} · ${(z.v || []).map(AIP.volTxt).join(' ; ')}${z.v && z.v[0] && z.v[0].ht ? ' · ' + z.v[0].ht : ''}`;
 /* texte d'une zone à activer : limites, horaires d'activation, jusqu'où l'ISV l'occupe */
 const aipZoneT = z => `${z.lim}${z.nolim ? ' (limites non lues dans le fichier)' : ''}${z.ht ? ' · ' + z.ht : ''} · occupée ${z.top}`;
 /* Prépa ISV : le bloc « Zones aériennes à activer » */
@@ -2237,7 +2254,7 @@ function addPlaceCancel() {
 }
 function cancelPlacing() { placing = placing === 'TM' ? 'TP' : null; /* v0.51.0 : annuler le déplacement de la ZMT ramène à la pose du PTU */ ptOpen = false; ptPal = false; placeBanner(); fillInputs(); redraw(); }
 let toastT;
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 3200); }
+function toast(t, ms) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), ms || 3200); }
 const numIn = el => parseFloat(String(el.value).replace(',', '.'));
 function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v == null ? '' : v; }
 function changed(fit) { persist(); fillInputs(); draw(); if (fit && sol && sol.ok) fitFigure(); }
