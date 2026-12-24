@@ -584,3 +584,6 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 /* v0.93.4 (Henri) : pictos d'actions sur la ligne du lieu */
 #isvMenu .lieuH{align-items:center;cursor:default}#isvMenu .lieuH .ln{cursor:pointer}
 #isvMenu .lieuH .lact{display:flex;gap:6px;flex:none}#isvMenu .lieuH .lact button{min-width:36px;min-height:32px;padding:2px 6px;font-size:15px;font-weight:400;background:#1a1a1d;border:1px solid #4a4a50;border-radius:8px;color:#ddd}
+#isvMenu .lieuH .lact button.dim{opacity:.35}
+/* v0.93.5 (Henri) : Mes ISV recouvre la barre Param. / Prépa ISV / Briefing (juste sous ≡) */
+#isvMenu{top:calc(76px + env(safe-area-inset-top));max-height:calc(100% - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));z-index:1501}
