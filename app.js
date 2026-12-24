@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.93.5';
+const VERSION = '0.93.6';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2341,7 +2341,7 @@ function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el
 function changed(fit) { persist(); fillInputs(); draw(); if (fit && sol && sol.ok) fitFigure(); }
 const PASS_WATCH = { v_fl: 'le FL', v_ac: 'la vitesse', v_acKt: 'la vitesse', i_linkDelay: 'le délai', i_tGreen: 'la marge de début', i_tRed: 'la marge de fin' }; /* v0.51.0 : saisies après lesquelles on vérifie que chaque équipe du passage reste dans sa zone */
 function onNum(id, fn, min, max) { $(id).addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v) || (min != null && v < min) || (max != null && v > max)) { toast('Valeur refusée'); fillInputs(); return; } const sn = PASS_WATCH[id] && passInfo() ? passSnap() : null; fn(v); changed(); if (sn) passAfter(PASS_WATCH[id], sn); }); }
-function fillInputs() {
+function fillInputs() { if (sol && sol.ok && isv() && isv().hOpenWant) { setTimeout(applyOpenWant, 0); } /* v0.93.6 */
   passNames(); if (window.offlineFill) try { offlineFill(); } catch (e) { console.error(e); } { const e = document.getElementById('i_teamName'); if (e && document.activeElement !== e) e.value = isv().teamName || ''; }
   compute(); // les champs affichent toujours le dernier calcul
   const I = isv();
@@ -2479,7 +2479,8 @@ $('j_hour').innerHTML = hourOpts; $('t_hour').innerHTML = hourOpts;
 function syncJump() {
   $('qWhen').innerHTML = `${fmtWhen(current.when).replace(' ', '<br>')}<br>FL${sol && sol.ok ? sol.fl : isv().fl}`;
   $('j_date').value = current.when.slice(0, 10); $('j_hour').value = current.when.slice(11, 13);
-  setVal('j_fl', sol && sol.ok ? sol.fl : isv().fl); $('j_fl').disabled = !!isv().link; /* v0.60.0 (Henri) : FL modifiable ici aussi ; équipe liée d'un passage : FL de la 1re équipe */
+  setVal('j_fl', sol && sol.ok ? sol.fl : isv().fl); $('j_fl').disabled = !!isv().link;
+  { const I = isv(), ok = sol && sol.ok; setVal('j_tFall', fmt1(ok ? sol.tFall : +I.tFall)); setVal('j_hOpen', ok ? Math.round(sol.hCmd) : (I.hOpenWant ? Math.round(I.hOpenWant) : '')); $('j_hOpen').placeholder = ok ? '' : 'après la ZMT'; } /* v0.93.6 */ /* v0.60.0 (Henri) : FL modifiable ici aussi ; équipe liée d'un passage : FL de la 1re équipe */
   const fz = wxFrozen(current.when.slice(0, 10)); $('wxInfo').innerHTML = (fz ? '<b>Vents de l\'export, gardés tels quels (rien ne se retélécharge).</b> ' : '') + wxStatus(wxFor(current.when.slice(0, 10)), current.when);
   $('j_wxNow').classList.toggle('hidden', !fz);
   $('j_now').classList.toggle('hidden', !ZF.netOk('wx')); /* v0.64.0 : « mettre à jour la prévision » n'a de sens qu'avec Internet */
@@ -2532,6 +2533,13 @@ $('j_date').addEventListener('change', e => { if (e.target.value) setWhen(e.targ
 $('j_hour').addEventListener('change', e => setWhen(current.when.slice(0, 11) + e.target.value + ':00'));
 /* v0.60.0 (Henri, 02/12) : le FL saisi dans la fenêtre date / heure passe par la saisie de Prépa ISV (v_fl), donc exactement les mêmes règles
    (trace gardée, passage, contrôles, messages) et la même valeur partout */
+/* v0.93.6 (Henri) : temps de chute ou hauteur de CDO saisis dans la fenêtre du bouton vert ; une hauteur saisie avant la trace est gardée
+   (I.hOpenWant) et appliquée dès que la trace est calculée (il faut le FL, le vent et l'altitude de la ZMT pour la changer en temps de chute) */
+$('j_tFall').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v) || v < 0 || v > 120) { syncJump(); return; } const I = isv(); I.tFall = v; delete I.hOpenWant; changed(); syncJump(); });
+$('j_hOpen').addEventListener('change', e => { const v = numIn(e.target), I = isv(); if (isNaN(v)) { delete I.hOpenWant; persist(); syncJump(); return; }
+  if (sol && sol.ok) { const f = $('v_hOpen'); f.value = String(Math.round(v)); f.dispatchEvent(new Event('change')); syncJump(); return; }
+  I.hOpenWant = v; persist(); toast(`CDO à ${fmtInt(v)} m : appliquée dès que la trace sera calculée (après la ZMT et le PTU)`); syncJump(); });
+function applyOpenWant() { const I = isv(); if (!I || !I.hOpenWant || !(sol && sol.ok)) return; const v = I.hOpenWant; delete I.hOpenWant; const f = $('v_hOpen'); f.value = String(Math.round(v)); f.dispatchEvent(new Event('change')); }
 $('j_fl').addEventListener('change', e => { const v = numIn(e.target); if (isNaN(v)) { syncJump(); return; } const f = $('v_fl'); f.value = String(Math.round(v)); f.dispatchEvent(new Event('change')); const cur = String(sol && sol.ok ? sol.fl : isv().fl); f.value = cur; e.target.value = cur; syncJump(); }); /* valeur refusée : les deux champs reviennent au FL en cours */
 
 // ---------- Tableau des vents, à la verticale de la ZMT (date et heure indépendantes de la carte) ----------
@@ -4037,7 +4045,7 @@ function moveIsv(I, target, p) {
   toast(typeof target === 'string' ? `ISV rangée dans « ${T.name} »` : `Nouveau lieu « ${T.name} »`);
   if (!isv().ptu) { placing = 'P'; placeBanner(); }
 }
-function openIsv(id) { const same = passTeams(isv()).some(x => x.id === id); /* v0.51.2 (Henri) : changer d'équipe dans un passage ne change pas le zoom */ current.cur = id; current.when = isv().when || current.when; resetMarkers(); placing = null; suspended = null; closeSheet(); persist(); fillInputs(); draw(); if (!same && sol && (sol.ok || sol.pend)) fitFigure(); ensureWx(false); refreshPtuElev(); toast(`ISV « ${isv().name} »`); }
+function openIsv(id) { setTimeout(whenFirstIfNew, 0); /* v0.93.6 */ const same = passTeams(isv()).some(x => x.id === id); /* v0.51.2 (Henri) : changer d'équipe dans un passage ne change pas le zoom */ current.cur = id; current.when = isv().when || current.when; resetMarkers(); placing = null; suspended = null; closeSheet(); persist(); fillInputs(); draw(); if (!same && sol && (sol.ok || sol.pend)) fitFigure(); ensureWx(false); refreshPtuElev(); toast(`ISV « ${isv().name} »`); }
 /* v0.89.0 (Henri) : « Même ZMT que … ? » — même ZMT : recopiée, même lieu ; autre ZMT : « où ? » puis pose ; le lieu se choisit après la pose */
 $('btnNewIsv').addEventListener('click', async () => {
   closeIsvMenu(); const S = isv(), z = zmtOf(S);
@@ -4111,7 +4119,10 @@ function startNewZone(center, zoom) {
    Ce n'est pas une étape du pas à pas (toujours 15 étapes). But : la trace sort dès le PTU avec les vents de l'heure du saut. */
 var whenFirst = false;
 function openWhenFirst() { whenFirst = true; $('jumpBox').classList.remove('hidden'); syncJump(); try { syncStepBar(); } catch (e) {} }
-function closeWhenFirst() { if (!whenFirst) return; whenFirst = false; try { syncSteps(); } catch (e) {} }
+function closeWhenFirst() { if (!whenFirst) return; whenFirst = false; try { const I = isv(); if (I && !I.whenAsked) { I.whenAsked = true; persist(); } } catch (e) {} try { syncSteps(); } catch (e) {} }
+/* v0.93.6 (Henri, 24/12) : l'ouverture d'office du bouton vert avait sauté avec les lieux (v0.89). Une ISV encore sans ZMT dont la date n'a
+   jamais été demandée : la fenêtre date, heure, FL s'ouvre d'abord (au lancement, à la création ou à l'ouverture de l'ISV), puis l'étape 1. */
+function whenFirstIfNew() { try { const I = isv(); if (!I || I.whenAsked || zmtOf(I) || I.link || whenFirst) return; openWhenFirst(); } catch (e) { console.error(e); } }
 $('nzCancel').addEventListener('click', () => $('nzDlg').classList.add('hidden'));
 $('nzMap').addEventListener('click', () => { const c = map.getCenter(); startNewZone({ lat: c.lat, lng: c.lng }, map.getZoom()); });
 $('nzHere').addEventListener('click', () => {
@@ -5755,6 +5766,7 @@ function stepPtsFill() { const I = isv(), A = I.points.filter(q => q.kind === 'a
       const del = document.createElement('button'); del.textContent = '🗑'; del.title = 'Supprimer'; del.onclick = async () => { if (!(await ask(`Supprimer « ${pointLabel(pt) || 'ce point'} » ?`))) return; delPoint(pt); };
       li.append(ed, del); ul.append(li); }); }); }
 window._accReady = true; try { syncSteps(); } catch (e) { console.error(e); }
+setTimeout(whenFirstIfNew, 300); /* v0.93.6 */
 /* ouvrir Prépa ISV sur une étape dépliée (ⓘ du bandeau jaune, goSec) */
 function stepOpenTo(id, h) { openSheet('isv'); stepOpenIds.add(id); stepAccOpen(); requestAnimationFrame(() => { const s = $('sheet'), li = stepAccLi[id], t = s.querySelector('.tabs'); if (!li) return; const el = h && h.offsetParent ? h : li;
     s.scrollTop += el.getBoundingClientRect().top - t.getBoundingClientRect().bottom - 6; }); }
