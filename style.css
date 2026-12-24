@@ -573,5 +573,5 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 @media (max-width:560px){#top .rbtns{flex-wrap:wrap;justify-content:flex-end;max-width:92px}#tabBar button{padding:0 7px;gap:4px}#top .rightcol{position:absolute;right:10px;top:calc(30px + env(safe-area-inset-top))}#capInfo{max-width:calc(100vw - 20px)}}
 /* v0.93.0 (Henri) : plus d'onglets bleus dans la fenêtre (la barre rose les a déjà) ; la ligne .tabs reste, à hauteur nulle, comme repère des titres collés, et ne garde que ✕, posée dans la poignée */
 #sheet .grab{padding:12px 0 13px}#sheet .tabs{top:24px;height:0;padding:0;z-index:7}#sheet .tabs [data-tab]{display:none}
-#sheet .tabs .close{position:absolute;right:0;top:-26px;width:36px;height:26px;padding:0;line-height:24px;border-radius:8px}
+#sheet .tabs .close{position:absolute;right:0;top:-26px;width:36px;height:26px;padding:0;line-height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin:0}
 #sheet .tabsw{animation:tabsw .16s ease-out}#sheet .tabsw.l{--tx:36px}#sheet .tabsw.r{--tx:-36px}@keyframes tabsw{from{opacity:.35;transform:translateX(var(--tx,0))}to{opacity:1;transform:none}}
