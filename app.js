@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.92.3';
+const VERSION = '0.93.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3017,6 +3017,21 @@ function openSheet(tab) {
   TABS.forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
   closeIsvMenu(); syncTabBar(); fillInputs();
 }
+/* v0.93.0 (Henri) : glisser sur le côté dans la fenêtre = onglet voisin (Param. ‹ Prépa ISV ‹ Briefing). Pas depuis un champ, un curseur,
+   une liste, une carte ou un tableau qui défile de côté ; geste franc (≥ 70 px, nettement plus horizontal que vertical, < 0,7 s). */
+const SWIPE_TABS = ['params', 'isv', 'brief'];
+(function sheetSwipe() {
+  const S = $('sheet'); let g = null;
+  const blocked = el => { for (let e = el; e && e !== S; e = e.parentElement) {
+    if (e.matches && e.matches('input,textarea,select,canvas,.grab,.leaflet-container,[data-noswipe]')) return true;
+    const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 2) return true; } return false; };
+  S.addEventListener('touchstart', e => { g = e.touches.length === 1 && !blocked(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+  S.addEventListener('touchend', e => { if (!g) return; const c = e.changedTouches[0], dx = c.clientX - g.x, dy = c.clientY - g.y, dt = Date.now() - g.t; g = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < 1.8 * Math.abs(dy) || dt > 700) return;
+    const i = SWIPE_TABS.indexOf(lastTab), j = i + (dx < 0 ? 1 : -1); if (i < 0 || j < 0 || j >= SWIPE_TABS.length) return;
+    openSheet(SWIPE_TABS[j]); const el = $('tab-' + SWIPE_TABS[j]); el.classList.remove('tabsw', 'l', 'r'); void el.offsetWidth; el.classList.add('tabsw', dx < 0 ? 'l' : 'r'); }, { passive: true });
+  S.addEventListener('touchcancel', () => { g = null; }, { passive: true });
+})();
 function closeSheet() { $('sheet').classList.add('hidden'); applyVal = null; syncTabBar(); }
 function syncTabBar() { const open = !$('sheet').classList.contains('hidden'); document.querySelectorAll('#tabBar [data-t]').forEach(b => b.classList.toggle('on', open && b.dataset.t === lastTab)); }
 function toggleTab(t) { if (!$('sheet').classList.contains('hidden') && lastTab === t) closeSheet(); else openSheet(t); }
@@ -5006,7 +5021,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 /* Titres de paragraphe (h3) collés sous les onglets quand on fait défiler le menu (21 nov. 2026, commun à toutes les applis) */
 (function () {
   const s = document.getElementById('sheet'), t = s && s.querySelector('.tabs'); if (!t) return;
-  const f = () => { if (t.offsetHeight) s.style.setProperty('--h3top', ((parseFloat(getComputedStyle(t).top) || 0) + t.offsetHeight) + 'px'); };
+  const f = () => { if (!s.classList.contains('hidden')) s.style.setProperty('--h3top', ((parseFloat(getComputedStyle(t).top) || 0) + t.offsetHeight) + 'px'); }; /* v0.93.0 : .tabs à hauteur nulle */
   if (window.ResizeObserver) new ResizeObserver(f).observe(t); window.addEventListener('resize', f); f();
 })();
 
