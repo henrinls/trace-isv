@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.93.3';
+const VERSION = '0.93.4';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3929,7 +3929,10 @@ function renderIsvTree() {
     const h = document.createElement('div'); h.className = 'lieuH' + (z === current ? ' cur' : '');
     h.innerHTML = `<span class="ln"></span><small class="mut"></small>`; h.querySelector('.ln').textContent = z.id ? z.name : 'Lieu pas encore enregistré';
     h.querySelector('small').textContent = `${z.isvs.length} ISV${z.offline ? ' · hors-ligne ' + z.offline : ''}${dlProgress[z.id] ? ' · ⬇︎ ' + dlProgress[z.id] : ''}`;
-    if (z.id) h.onclick = () => lieuActions(z.id); box.append(h);
+    /* v0.93.4 (Henri) : actions du lieu en pictos sur sa ligne (plus de fenêtre en touchant le nom) ; toucher le nom ouvre le lieu */
+    if (z.id) { h.querySelector('.ln').onclick = () => lieuDo(z.id, 'open'); const bx = document.createElement('span'); bx.className = 'lact';
+      lieuBtns(z).forEach(([k, ic, tt]) => { const b = document.createElement('button'); b.textContent = ic; b.title = tt; b.setAttribute('aria-label', tt); b.dataset.k = k; b.onclick = ev => { ev.stopPropagation(); lieuDo(z.id, k); }; bx.append(b); }); h.append(bx); }
+    box.append(h);
     const ul = document.createElement('ul'); ul.className = 'isvL'; box.append(ul);
     L.forEach(lead => { const T = z === current ? passTeams(lead) : [lead].concat(z.isvs.filter(x => x.link && x.link.to === lead.id)); T.forEach(I => isvRow(ul, z, I)); });
   });
@@ -3968,16 +3971,19 @@ function isvRow(ul, z, I) {
     li.append(ren, del);
 }
 /* actions d'un lieu (toucher son nom dans « Mes ISV ») */
+const lieuOffl = z => !window.ISV_STANDALONE && !dlProgress[z.id] && (z.offline ? [['offdel', '⤓✕', 'Supprimer le hors-ligne']] : z.net && (z.net.bg || z.net.alt) ? [['off', '⤓', 'Tout télécharger pour le hors-ligne']] : []);
+const lieuBtns = z => [['ren', '✎', 'Renommer le lieu'], ...(lieuOffl(z) || []), ['exp', '⬆︎', 'Exporter (ISV du lieu cochées)'], ['del', '🗑', 'Supprimer le lieu']];
 async function lieuActions(id) {
   const z = zones.find(x => x.id === id); if (!z) return;
-  const offl = !window.ISV_STANDALONE && !dlProgress[z.id] && (z.offline ? [['offdel', '🗑 Supprimer le hors-ligne']] : z.net && (z.net.bg || z.net.alt) ? [['off', '⬇︎ Tout télécharger pour le hors-ligne']] : []);
-  const k = await choose(`Lieu « ${z.name} » (${z.isvs.length} ISV)`, [['ren', '✎ Renommer'], ...offl, ['exp', '⬆︎ Exporter le lieu'], ['del', '🗑 Supprimer le lieu'], ['open', 'Ouvrir']]);
-  if (!k) return;
+  const k = await choose(`Lieu « ${z.name} » (${z.isvs.length} ISV)`, lieuBtns(z).map(([k, ic, tt]) => [k, ic + ' ' + tt]).concat([['open', 'Ouvrir']]));
+  if (k) return lieuDo(id, k); }
+async function lieuDo(id, k) {
+  const z = id === current.id ? current : zones.find(x => x.id === id); if (!z) return;
   if (k === 'open') { closeIsvMenu(); loadZone(z.id); return; }
   if (k === 'ren') { const n = await ask('Nom du lieu :', z.name); if (!n || !String(n).trim()) return; z.name = String(n).trim(); if (current.id === z.id) current.name = z.name; store.set('isv.zones', zones); persist(); fillInputs(); renderIsvTree(); return; }
   if (k === 'off') { downloadOffline(z.id); renderIsvTree(); return; }
   if (k === 'offdel') { removeOffline(z.id); renderIsvTree(); return; }
-  if (k === 'exp') { exportKind('zone', z.id); return; }
+  if (k === 'exp') { exportPick(z.id); return; } /* v0.93.4 : liste à cocher, lieu pré-coché */
   if (k === 'del') { if (!(await ask(`Supprimer le lieu « ${z.name} », ses ${z.isvs.length} ISV et ses fichiers ?`))) return;
     zones = zones.filter(x => x.id !== z.id); store.set('isv.zones', zones); Fonds.dropZone(z); ZF.dropZone(z);
     if (current.id === z.id) { const nx = zones[0]; if (nx) loadZone(nx.id); else { current = newZone(map.getCenter()); current.zoom = map.getZoom(); resetMarkers(); placing = null; suspended = null; persist(); redraw(); } }
@@ -4903,6 +4909,8 @@ async function exportKind(kind, zid) { /* v (Henri, 25/11/2026) : kind 'zone' = 
   if (one) kind = obj.kind = 'zones';
   if (kind === 'zones') { obj.zones = one ? zones.filter(z => z.id === zid) : zones; /* v0.51.5 : vents joints (ceux de chaque ISV : figés, sinon ceux de sa zone pour sa date) */
     obj.pw = {}; if (window.pwOf) for (const z of obj.zones) { const v = await window.pwOf(z.id); if (v && v.lines && v.lines.length) obj.pw[z.id] = v; } /* v0.92.1 : lignes électriques du lieu jointes (version autonome) */
+    obj.zones = obj.zones.map(z => { const c = clone(z); c.isvs.forEach(i => { if (i.wxf && i.wxf.src === 'grib') delete i.wxf; }); return c; }); /* v0.93.4 */
+    obj.gribs = {}; for (const z of obj.zones) { const L = await gribsOfZone(z); if (L.length) obj.gribs[z.id] = L; }
     obj.wx = {}; obj.zones.forEach(z => (z.isvs || []).forEach(i => { if (i.link) return; const d = String(i.when || z.when || '').slice(0, 10); if (!d || i.wxf) return; const r = wxCached(z.id, d); if (r && r.time) obj.wx[z.id + '|' + d] = r; })); }
   else obj.profile = prm;
   await shareJson(obj, `${dateStamp()}_Trace_ISV_${one ? 'Lieu_' + safeName((zones.find(z => z.id === zid) || current).name || 'lieu') : kind === 'zones' ? 'Zones' : 'Parametres'}${who ? '_' + safeName(who) : ''}.json`);
@@ -4925,42 +4933,111 @@ $('btnImportProf').addEventListener('click', () => { $('importProfFile').value =
 const fileSafe = s => String(s || '').replace(/:/g, 'h').replace(/[\/\\*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
 function isvBase(T) { return ((/^(.*?) · É\d+$/.exec(T[0].name) || [])[1]) || T[0].name; }
 function isvExportName(T) { return `${fileSafe(current.name || 'zone')}_${fileSafe(isvBase(T))}${T.length > 1 ? ' (équipe multiple)' : ''}.json`; }
-function isvExportObj(T, who) { return { app: 'trace-isv', kind: 'isvs', v: 1, exported: new Date().toISOString(), author: who || '', wx: wxFor((T[0].when || current.when).slice(0, 10)) || null, zone: { name: current.name, zmt: zmtOf(T[0]) || null, zmtElev: zmtHost(T[0]).o[zmtHost(T[0]).e], zmtElevKey: zmtHost(T[0]).o[zmtHost(T[0]).k] }, isvs: clone(T) }; }
-$('btnExportIsv').addEventListener('click', async () => { persist(); const I = isv(), T = passTeams(I);
-  const n = await ask('Ton prénom (il sera dans le nom du fichier, pour savoir de qui il vient) :', store.get('isv.author', '')); if (n === null) return;
-  const who = String(n).trim(); store.set('isv.author', who);
-  await shareJson(isvExportObj(T, who), isvExportName(T)); });
+function isvExportObj(T, who) { const dte = (T[0].when || current.when).slice(0, 10), W = wxFor(dte), gb = W && W.src === 'grib'; /* v0.93.4 : un vent de fichier GRIB part à part, découpé (gribOut) */
+  return { app: 'trace-isv', kind: 'isvs', v: 1, exported: new Date().toISOString(), author: who || '', wx: gb ? (W.net || null) : (W || null), gribs: gb ? gribOut(W.G, zmtOf(T[0]) || T[0].ptu || current.center, [dte]) : undefined, zone: { name: current.name, zmt: zmtOf(T[0]) || null, zmtElev: zmtHost(T[0]).o[zmtHost(T[0]).e], zmtElevKey: zmtHost(T[0]).o[zmtHost(T[0]).k] }, isvs: clone(T) }; }
+$('btnExportIsv').addEventListener('click', () => exportPick()); /* v0.93.4 (Henri) : liste des ISV à cocher */
 $('btnImportIsv').addEventListener('click', () => { $('importIsvFile').value = ''; $('importIsvFile').click(); });
-$('importIsvFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impIsvData(d); });
+$('importIsvFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impAny(d); }); /* v0.93.4 : un seul Importer pour tous les fichiers de l'appli */
 function impIsvData(d) {
   if (d.app && d.app !== 'trace-isv') return toast('Ce fichier vient d\'une autre appli');
-  if (!Array.isArray(d.isvs) || !d.isvs.length) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des lieux : importe-le par Param. › Sauvegarde des lieux et des ISV' : d.profile ? 'Ce fichier contient des paramètres : importe-le depuis l\'onglet Paramètres' : 'Fichier illisible'); return; }
+  if (!Array.isArray(d.isvs) || !d.isvs.length) { toast('Fichier illisible'); return; }
   const map = {}, X = d.isvs.map(i => { const o = upIsv(clone(i)); map[o.id] = uid('i'); return o; }), Z = d.zone && d.zone.zmt ? d.zone : null;
   X.forEach(o => { o.id = map[o.id]; if (o.link) { if (map[o.link.to]) o.link.to = map[o.link.to]; else delete o.link; } if (o.zsrc) { if (map[o.zsrc]) o.zsrc = map[o.zsrc]; else delete o.zsrc; }
     if (o.prelax && o.prelax.id) { if (map[o.prelax.id]) o.prelax.id = map[o.prelax.id]; else delete o.prelax; }
     (o.team || []).forEach(p => { if (!prm.canopies.some(c => c.id === p.canopy)) p.canopy = prm.canopies[0].id; });
     if (!o.ozmt && !o.zsrc && Z) { o.ozmt = { lat: Z.zmt.lat, lng: Z.zmt.lng }; o.ozmtElev = Z.zmtElev; o.ozmtElevKey = Z.zmtElevKey; } }); /* v0.89.0 : chaque ISV garde sa ZMT */
-  { const L0 = X.find(o => !o.link) || X[0]; if (d.wx && d.wx.time) L0.wxf = d.wx; } /* v0.51.5 : vents de l'export gardés */
+  const GB = gribLegacy(d); X.forEach(o => { if (o.wxf && o.wxf.src === 'grib') delete o.wxf; });
+  { const L0 = X.find(o => !o.link) || X[0]; if (d.wx && d.wx.time && !GB.length) L0.wxf = d.wx; } /* v0.51.5 : vents de l'export gardés ; v0.93.4 : ceux d'un GRIB vont dans les fichiers du lieu */
+  if (GB.length) gribIn(GB, current.files || (current.files = []), true);
   current.isvs.push(...X); current.cur = X[0].id; passMem = {}; solKey = null; resetMarkers(); placing = null; persist(); fillInputs(); draw(); if (sol && (sol.ok || sol.pend)) fitFigure(); refreshPtuElev();
   toast(`${X.length > 1 ? `${X.length} ISV importées (passage complet)` : 'ISV importée'}${fromWho(d)} dans « ${current.name || 'le lieu ouvert'} »`); }
-$('importZonesFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impZonesData(d); });
+/* ===== v0.93.4 (Henri, 24/12/2026) : export et import rangés dans ≡ (Mes ISV) ; GRIB des exports =====
+   Exporter : liste de toutes les ISV, par lieu, à cocher (un passage = une case) → un seul fichier au format des lieux, ne gardant que
+   les ISV cochées. Importer : n'importe quel fichier de l'appli (lieux et ISV, ancienne ISV seule, paramètres) ; chaque ISV retourne dans
+   son lieu d'origine s'il est là (même identifiant), sinon le lieu est ajouté.
+   GRIB : avant, l'export embarquait le fichier entier décodé (≈ 6 Mo de texte, « Enregistrement impossible » au retour). Maintenant il est
+   découpé (le carré de 2,75° × 3,75° que lit le calcul, les heures des dates des ISV ± 6 h), en binaire base64, et rangé à l'import dans
+   les fichiers du lieu (IndexedDB), comme un GRIB chargé à la main. Les anciens exports (grille dans wx) sont relus et rangés pareil. */
+/* chaque grille sur 16 bits (min + pas, -32768 = sans valeur) : précision ≈ (max - min) / 65 534, soit 2 mm/s pour un vent, 0,2 m pour un géopotentiel */
+const b64Of = u => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); };
+const f32Enc = a => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < a.length; i++) { const v = a[i]; if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  if (lo === Infinity) { lo = 0; hi = 0; } const k = hi > lo ? (hi - lo) / 65534 : 1, q = new Int16Array(a.length); for (let i = 0; i < a.length; i++) { const v = a[i]; q[i] = v === v ? Math.round((v - lo) / k) - 32767 : -32768; }
+  return { $f: b64Of(new Uint8Array(q.buffer)), a: lo, k }; };
+const f32Dec = o => { const b = atob(o.$f), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); if (o.k === undefined) return new Float32Array(u.buffer);
+  const q = new Int16Array(u.buffer), r = new Float32Array(q.length); for (let i = 0; i < q.length; i++) r[i] = q[i] === -32768 ? NaN : o.a + (q[i] + 32767) * o.k; return r; };
+function gWalk(o, f) { if (o instanceof Float32Array) return f(o); if (Array.isArray(o)) return o.map(x => gWalk(x, f)); if (o && typeof o === 'object') { if (typeof o.$f === 'string') return f(o); const r = {}; for (const k in o) r[k] = gWalk(o[k], f); return r; } return o; }
+const isOldF32 = o => o && typeof o === 'object' && !Array.isArray(o) && '0' in o && (typeof o['0'] === 'number' || o['0'] === null) && Object.keys(o).every(k => /^\d+$/.test(k));
+function gUnpack(o) { if (isOldF32(o)) { const n = Object.keys(o).length, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = o[i] == null ? NaN : o[i]; return a; } if (Array.isArray(o)) return o.map(gUnpack); if (o && typeof o === 'object') { if (typeof o.$f === 'string') return f32Dec(o); const r = {}; for (const k in o) r[k] = gUnpack(o[k]); return r; } return o; }
+function gribCrop(g, c, dates) { const G = g.grid; if (!G || !c) return g;
+  const s = Math.floor((c.lat - 1.25) * 4) / 4, w = Math.floor((c.lng - 1.75) * 4) / 4, n = s + 2.75, e = w + 3.75; /* même carré que zfiles.js boxOf */
+  const i0 = Math.max(0, Math.floor((s - G.lat0) / G.dLat) - 1), i1 = Math.min(G.ni - 1, Math.ceil((n - G.lat0) / G.dLat) + 1), j0 = Math.max(0, Math.floor((w - G.lng0) / G.dLng) - 1), j1 = Math.min(G.nj - 1, Math.ceil((e - G.lng0) / G.dLng) + 1);
+  if (i0 > i1 || j0 > j1) return null; const ni = i1 - i0 + 1, nj = j1 - j0 + 1, tot = G.ni * G.nj;
+  const cut = a => { if (!(a instanceof Float32Array) || a.length !== tot) return a; const o = new Float32Array(ni * nj); let k = 0; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) o[k++] = a[i * G.nj + j]; return o; };
+  const W = (dates || []).filter(Boolean).map(d => [new Date(d + 'T00:00').getTime() - 6 * 36e5, new Date(d + 'T00:00').getTime() + 30 * 36e5]);
+  const T = g.times.filter(t => !W.length || W.some(([a, b]) => t >= a && t <= b)); if (!T.length) return null;
+  const steps = {}; T.forEach(t => { steps[t] = gWalk(g.steps[t], cut); });
+  const grid = Object.assign({}, G, { lat0: G.lat0 + i0 * G.dLat, lng0: G.lng0 + j0 * G.dLng, ni, nj });
+  return Object.assign({}, g, { grid, steps, times: T, oro: g.oro ? cut(g.oro) : g.oro, bounds: { s: grid.lat0, n: grid.lat0 + (ni - 1) * grid.dLat, w: grid.lng0, e: grid.lng0 + (nj - 1) * grid.dLng } }); }
+function gribOut(G, c, dates) { return (G || []).map(x => { const g = gribCrop(x.g, c, dates); if (!g) return null; const m = Object.assign({}, x.f, { bounds: g.bounds, t0: g.times[0], t1: g.times[g.times.length - 1], nT: g.times.length, state: 'ok' }); return { m, g: gWalk(g, f32Enc) }; }).filter(Boolean); }
+async function gribsOfZone(z, dates) { const out = []; for (const f of (z.files || []).filter(f => f.type === 'wx' && f.fmt === 'grib' && f.state === 'ok')) { let g = ZF.MEM.grib.get(f.id); if (!g) try { g = await ZF.DB.get('data', 'f:' + f.id); } catch (e) { g = null; } if (g) out.push({ f, g }); }
+  return gribOut(out, zmtOf(z.isvs.find(i => !i.link) || {}) || z.center, dates || [...new Set(z.isvs.map(i => String(i.when || z.when || '').slice(0, 10)))]); }
+/* ancien export : la grille entière dans wx (rec GRIB) → liste à ranger ; d.wx devient la part Internet */
+function gribLegacy(d) { const L = Array.isArray(d.gribs) ? d.gribs.slice() : []; if (d.wx && d.wx.src === 'grib' && Array.isArray(d.wx.G)) { d.wx.G.forEach(x => { if (x && x.f && x.g) L.push({ m: x.f, g: x.g }); }); d.wx = d.wx.net || null; } return L; }
+function gribIn(L, files, newIds) { const todo = [];
+  L.forEach(x => { if (!x || !x.m || !x.g) return; const m = Object.assign({}, x.m, { state: 'ok' }); if (files.some(f => f.type === 'wx' && f.name === m.name && f.run === m.run && f.t0 === m.t0 && f.t1 === m.t1)) return;
+    if (newIds || !m.id) m.id = uid('f'); let g; try { g = gUnpack(x.g); } catch (e) { console.error(e); return; } files.push(m); todo.push(ZF.DB.set('data', 'f:' + m.id, g).then(() => { if (files === current.files) ZF.MEM.grib.set(m.id, g); })); });
+  if (todo.length) Promise.all(todo).then(() => { persist(); ZF.MEM.key = null; ZF.dataChanged(true); return ZF.load(); }).then(() => { solKey = null; fillInputs(); draw(); }).catch(e => { console.error(e); toast('Vents du fichier GRIB : rangement impossible sur cet appareil'); }); }
+function impAny(d) { if (d.app && d.app !== 'trace-isv') return toast('Ce fichier vient d\'une autre appli');
+  if (Array.isArray(d.zones)) return impZonesData(d); if (Array.isArray(d.isvs) && d.isvs.length) return impIsvData(d); if (d.profile) return impProfData(d); toast('Fichier illisible'); }
+/* équipes d'un passage, dans n'importe quel lieu (liens en chaîne) */
+function chainOf(z, lead) { const out = [lead]; let more = true; while (more) { more = false; z.isvs.forEach(x => { if (x.link && !out.includes(x) && out.some(o => o.id === x.link.to)) { out.push(x); more = true; } }); } return out; }
+async function exportPick(zid) { persist(); closeIsvMenu();
+  const box = $('exList'), dlg = $('expDlg'), LL = lieuList().filter(o => o.z.id), on = new Set(); box.innerHTML = ''; const rows = [], heads = [];
+  if (!LL.length) return toast('Rien à exporter : pose d\'abord une ZMT');
+  const row = (cls, t, d) => { const l = document.createElement('label'); l.className = 'chk ' + cls; l.innerHTML = `<input type="checkbox"><span>${esc(t)}</span>${d ? `<small>${esc(d)}</small>` : ''}`; box.append(l); return l.firstChild; };
+  const sync = () => { heads.forEach(h => { const n = h.R.filter(r => on.has(r)).length; h.c.checked = n > 0; h.c.indeterminate = n > 0 && n < h.R.length; }); rows.forEach(r => { r.c.checked = on.has(r); }); const n = on.size; $('exOk').textContent = `Exporter (${n})`; $('exOk').disabled = !n; };
+  LL.forEach(({ z, L }) => { const R = L.map(lead => ({ z, T: chainOf(z, lead) })); const h = { c: row('grp', z.name || 'Lieu', `${z.isvs.length} ISV`), R }; heads.push(h);
+    h.c.addEventListener('change', () => { const all = R.every(r => on.has(r)); R.forEach(r => all ? on.delete(r) : on.add(r)); sync(); });
+    R.forEach(r => { r.c = row('sub', isvBase(r.T), r.T.length > 1 ? `${r.T.length} équipes` : ''); rows.push(r); r.c.addEventListener('change', () => { r.c.checked ? on.add(r) : on.delete(r); sync(); });
+      if (zid ? z.id === zid : r.T.some(I => I.id === current.cur && z.id === current.id)) on.add(r); }); });
+  sync(); dlg.classList.remove('hidden');
+  const R = await new Promise(res => { $('exAll').onclick = () => { rows.forEach(r => on.add(r)); sync(); }; $('exNone').onclick = () => { on.clear(); sync(); };
+    $('exCancel').onclick = () => res(null); $('exOk').onclick = () => res(rows.filter(r => on.has(r))); });
+  dlg.classList.add('hidden'); $('exOk').onclick = $('exCancel').onclick = $('exAll').onclick = $('exNone').onclick = null; if (!R || !R.length) return;
+  const n = await ask('Ton prénom (il sera dans le nom du fichier, pour savoir de qui il vient) :', store.get('isv.author', '')); if (n === null) return;
+  const who = String(n).trim(); store.set('isv.author', who);
+  const byZ = new Map(); R.forEach(r => { if (!byZ.has(r.z)) byZ.set(r.z, []); byZ.get(r.z).push(...r.T); });
+  const obj = { app: 'trace-isv', kind: 'zones', v: 1, exported: new Date().toISOString(), author: who, zones: [], pw: {}, wx: {}, gribs: {} };
+  for (const [z, I] of byZ) { const c = clone(z); const ids = new Set(I.map(x => x.id)); c.isvs = c.isvs.filter(x => ids.has(x.id)); c.isvs.forEach(i => { if (i.wxf && i.wxf.src === 'grib') delete i.wxf; }); obj.zones.push(c);
+    if (window.pwOf) { const v = await window.pwOf(z.id); if (v && v.lines && v.lines.length) obj.pw[z.id] = v; }
+    const dates = [...new Set(c.isvs.map(i => String(i.when || z.when || '').slice(0, 10)))]; const GB = await gribsOfZone(c, dates); if (GB.length) obj.gribs[z.id] = GB;
+    c.isvs.forEach(i => { if (i.link || i.wxf) return; const d = String(i.when || z.when || '').slice(0, 10); const r = d && wxCached(z.id, d); if (r && r.time) obj.wx[z.id + '|' + d] = r; }); }
+  const allOf = obj.zones.length === 1 && obj.zones[0].isvs.length === byZ.keys().next().value.isvs.length;
+  const nm = obj.zones.length === 1 ? (allOf ? 'Lieu_' + safeName(obj.zones[0].name || 'lieu') : R.length === 1 ? safeName(obj.zones[0].name || 'lieu') + '_' + safeName(isvBase(R[0].T)) : safeName(obj.zones[0].name || 'lieu') + `_${R.length}_ISV`) : `${R.length}_ISV_${obj.zones.length}_lieux`;
+  await shareJson(obj, `${dateStamp()}_Trace_ISV_${nm}${who ? '_' + safeName(who) : ''}.json`); }
+$('importZonesFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impAny(d); });
 function impZonesData(d) {
   if (d.app && d.app !== 'trace-isv') return toast('Ce fichier vient d\'une autre appli');
   if (!Array.isArray(d.zones)) { toast(d.profile ? 'Ce fichier contient des paramètres : importe-le depuis l\'onglet Paramètres' : 'Fichier illisible'); return; }
-  let added = 0, kept = 0;
+  let added = 0, kept = 0, merged = 0, isvAdded = 0;
   d.zones.map(upgrade).forEach(z => {
     if (!z.id) z.id = 'z' + Date.now() + Math.random().toString(36).slice(2, 6);
-    if (zones.some(x => x.id === z.id)) { kept++; return; }
     z.isvs.forEach(i => i.team.forEach(p => { if (!prm.canopies.some(c => c.id === p.canopy)) p.canopy = prm.canopies[0].id; }));
-    z.isvs.forEach(i => { if (i.link || i.wxf) return; const r = d.wx && d.wx[z.id + '|' + String(i.when || z.when || '').slice(0, 10)]; if (r && r.time) i.wxf = r; }); /* v0.51.5 : vents de l'export gardés */
-    zones.push(z); added++; if (d.pw && d.pw[z.id] && window.pwPut) window.pwPut(z.id, d.pw[z.id]).catch(() => {}); /* v0.92.1 : lignes électriques jointes */
+    const GB = (d.gribs && d.gribs[z.id]) || []; z.isvs.forEach(i => { if (i.wxf && i.wxf.src === 'grib') delete i.wxf; });
+    z.isvs.forEach(i => { if (i.link || i.wxf || GB.length) return; const r = d.wx && d.wx[z.id + '|' + String(i.when || z.when || '').slice(0, 10)]; if (r && r.time) i.wxf = r; }); /* v0.51.5 : vents de l'export gardés */
+    /* v0.93.4 (Henri) : un lieu déjà là reçoit les ISV qu'il n'a pas (chaque ISV retourne dans son lieu d'origine) */
+    const ex = z.id === current.id ? current : zones.find(x => x.id === z.id);
+    if (ex) { const nw = z.isvs.filter(i => !ex.isvs.some(x => x.id === i.id)); if (!nw.length) { kept++; return; } ex.isvs.push(...nw); isvAdded += nw.length;
+      if (!Array.isArray(ex.files)) ex.files = []; if (GB.length) gribIn(GB, ex.files, false); if (ex === current) { persist(); ZF.MEM.key = null; ZF.load(); } else { const k = zones.indexOf(ex); zones[k] = ex; } merged++; return; }
+    if (GB.length) { z.files = (z.files || []).filter(f => !GB.some(g => g.m && g.m.id === f.id)); gribIn(GB, z.files, false); }
+    zones.push(z); added++; isvAdded += z.isvs.length; if (d.pw && d.pw[z.id] && window.pwPut) window.pwPut(z.id, d.pw[z.id]).catch(() => {}); /* v0.92.1 : lignes électriques jointes */
   });
   store.set('isv.zones', zones); fillInputs(); redraw();
-  toast(`Zones${fromWho(d)} : ${added} ajoutée(s)${kept ? `, ${kept} déjà présente(s) gardée(s) telles quelles` : ''}`);
+  toast(`${isvAdded} ISV importée(s)${fromWho(d)}${added ? ` · ${added} lieu(x) ajouté(s)` : ''}${merged ? ` · ${merged} lieu(x) déjà là complété(s)` : ''}${kept ? ` · ${kept} lieu(x) déjà à jour` : ''}`); renderZones(); if (current.id) { solKey = null; draw(); }
 }
 $('importProfFile').addEventListener('change', async e => { const d = await readJsonFile(e.target); if (d) impProfData(d); });
 function impProfData(d) {
-  if (!d.profile || typeof d.profile !== 'object' || !Array.isArray(d.profile.canopies)) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des lieux : importe-le par Param. › Sauvegarde des lieux et des ISV' : 'Fichier illisible'); return; }
+  if (!d.profile || typeof d.profile !== 'object' || !Array.isArray(d.profile.canopies)) { toast(Array.isArray(d.zones) ? 'Ce fichier contient des lieux et des ISV : importe-le par ≡ › Importer' : 'Fichier illisible'); return; }
   Object.keys(DEFAULT_PARAMS).forEach(k => { if (d.profile[k] !== undefined) prm[k] = d.profile[k]; }); canMigrate(prm.canopies); canDeriveAll(); /* v0.63.0 : profil importé d'avant les mesures */ saveProfile(); changed();
   toast(`Paramètres${fromWho(d)} importés`);
 }

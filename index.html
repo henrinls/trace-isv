@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.93.3">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.93.4">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.93.3">
+<link rel="stylesheet" href="style.css?v=0.93.4">
 </head>
 <body>
 <div id="map"></div>
@@ -103,9 +103,9 @@
   <div class="imh"><b>Mes ISV</b><button id="isvMenuX" class="spx" title="Fermer">✕</button></div>
   <div class="imb"><button id="btnNewIsv" class="primary">＋ Nouvelle ISV</button><button id="btnDupIsv">⧉ Dupliquer l'ISV ouverte</button><button id="btnAddTeam">＋ Équipe suivante sur le même passage</button></div>
   <div id="isvTree"></div>
-  <div class="imb"><button id="btnExportIsv">⬆︎ Exporter l'ISV</button><button id="btnImportIsv">⬇︎ Importer des ISV</button></div>
+  <div class="imb"><button id="btnExportIsv">⬆︎ Exporter…</button><button id="btnImportIsv">⬇︎ Importer</button><button id="btnWipe" class="danger">🗑 Tout effacer</button></div>
   <input type="file" id="importIsvFile" accept=".json,application/json" class="hidden">
-  <p class="hint">Touche une ISV pour l'ouvrir, le nom d'un lieu pour ses actions (renommer, hors-ligne, exporter, supprimer). Rangées par date, heure, puis FL du plus haut au plus bas : la H1 et la H2 d'un même créneau sont côte à côte. Exporter l'ISV : si elle est liée à d'autres équipes du même passage, tout le passage part dans le fichier. Importer : les ISV du fichier sont ajoutées au lieu ouvert, sans rien modifier ni effacer.</p>
+  <p class="hint">Touche une ISV pour l'ouvrir, le nom d'un lieu pour l'ouvrir. Pictos du lieu : ✎ renommer, ⤓ tout télécharger pour le hors-ligne, ⬆︎ exporter, 🗑 supprimer. Rangées par date, heure, puis FL du plus haut au plus bas : la H1 et la H2 d'un même créneau sont côte à côte. Exporter : coche les ISV à mettre dans le fichier (un passage à plusieurs équipes = une case), de un ou plusieurs lieux ; leurs vents partent avec (prévision téléchargée, fichier GRIB découpé), et les lignes électriques du lieu. Importer : n'importe quel fichier de l'appli (lieux et ISV, ISV seule, paramètres) ; chaque ISV retourne dans son lieu s'il est déjà là, sinon le lieu est ajouté. Rien n'est jamais modifié ni effacé.</p>
 </div>
 <!-- v0.92.2 : fond de carte et photos géoréférencées, dans le menu Affichage -->
 <div id="bgHold" class="hidden"><div id="bgBox">
@@ -400,17 +400,9 @@
     <p class="hint">Affichés en haut de l'écran, seulement dans la version autonome. Ils restent sur ce poste.</p>
     </div>
 
-    <h3>Sauvegarde des lieux et des ISV</h3>
-    <div class="row grid2">
-      <button id="btnExportZones" class="wide">⬆︎ Tout exporter</button>
-      <button id="btnImportZones" class="wide">⬇︎ Importer</button>
-    </div>
-    <div class="row"><button id="btnExportZone" class="wide">⬆︎ Exporter seulement le lieu ouvert</button></div>
+    <!-- v0.93.4 (Henri) : sauvegarde des lieux et des ISV déplacée dans ≡ (Mes ISV) : Exporter (liste à cocher), Importer, Tout effacer -->
     <input type="file" id="layFile" accept=".kml,.kmz,.gpx,.geojson,.json" multiple hidden>
 <input type="file" id="importZonesFile" accept=".json,application/json" class="hidden">
-    <div class="row"><button id="btnWipe" class="wide danger">🗑 Tout effacer (lieux et ISV)</button></div>
-
-    <p class="hint">Exporter crée un fichier avec tous tes lieux et leurs ISV. Importer ajoute les lieux d'un tel fichier aux tiens, sans jamais en modifier ni en effacer.</p>
 
     <h3>Archive automatique des préparations</h3>
     <p class="calc" id="archInfo"></p>
@@ -450,6 +442,15 @@
   <div class="zb"><button id="zxDel">Supprimer</button><button id="zxOk" class="ok">✓ Fait</button></div>
 </div>
 
+<!-- v0.93.4 (Henri) : Exporter… de Mes ISV, liste à cocher -->
+<div id="expDlg" class="hidden">
+  <div class="box">
+    <p><b>Exporter</b><br><small class="mut">Coche les ISV à mettre dans le fichier. Toucher un lieu coche ou décoche toutes ses ISV.</small></p>
+    <div class="dlgbtns"><button id="exAll">Tout cocher</button><button id="exNone">Tout décocher</button></div>
+    <div id="exList"></div>
+    <div class="dlgbtns"><button id="exCancel">Annuler</button><button id="exOk" class="primary">Exporter</button></div>
+  </div>
+</div>
 <div id="gpxDlg" class="hidden">
   <div class="box">
     <p><b>Export GPX</b><br><small class="mut" id="gxHint">Tout est coché : tout est affiché sur la carte. Décoche ce que tu ne veux pas dans le fichier.</small></p>
@@ -525,30 +526,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.93.3"></script>
-<script src="vendor/leaflet-rotate.js?v=0.93.3"></script>
-<script src="vendor/mgrs.min.js?v=0.93.3"></script>
-<script src="geo.js?v=0.93.3"></script>
-<script src="undo.js?v=0.93.3"></script>
-<script src="clubs.js?v=0.93.3"></script>
-<script src="wmm.js?v=0.93.3"></script>
-<script src="calc.js?v=0.93.3"></script>
-<script src="canopy.js?v=0.93.3"></script>
-<script src="pass.js?v=0.93.3"></script>
-<script src="zpn.js?v=0.93.3"></script>
-<script src="aip.js?v=0.93.3"></script>
-<script src="terrain.js?v=0.93.3"></script>
-<script src="grib.js?v=0.93.3"></script>
-<script src="tiles.js?v=0.93.3"></script>
-<script src="supaip.js?v=0.93.3"></script>
-<script src="zfiles.js?v=0.93.3"></script>
-<script src="windpick.js?v=0.93.3"></script>
-<script src="pdfview.js?v=0.93.3"></script>
-<script src="lpmove.js?v=0.93.3"></script>
-<script src="fonds.js?v=0.93.3"></script>
-<script src="app.js?v=0.93.3"></script>
-<script src="mypos.js?v=0.93.3"></script>
-<script src="offline.js?v=0.93.3"></script>
-<script src="zfiles-ui.js?v=0.93.3"></script>
+<script src="vendor/leaflet.js?v=0.93.4"></script>
+<script src="vendor/leaflet-rotate.js?v=0.93.4"></script>
+<script src="vendor/mgrs.min.js?v=0.93.4"></script>
+<script src="geo.js?v=0.93.4"></script>
+<script src="undo.js?v=0.93.4"></script>
+<script src="clubs.js?v=0.93.4"></script>
+<script src="wmm.js?v=0.93.4"></script>
+<script src="calc.js?v=0.93.4"></script>
+<script src="canopy.js?v=0.93.4"></script>
+<script src="pass.js?v=0.93.4"></script>
+<script src="zpn.js?v=0.93.4"></script>
+<script src="aip.js?v=0.93.4"></script>
+<script src="terrain.js?v=0.93.4"></script>
+<script src="grib.js?v=0.93.4"></script>
+<script src="tiles.js?v=0.93.4"></script>
+<script src="supaip.js?v=0.93.4"></script>
+<script src="zfiles.js?v=0.93.4"></script>
+<script src="windpick.js?v=0.93.4"></script>
+<script src="pdfview.js?v=0.93.4"></script>
+<script src="lpmove.js?v=0.93.4"></script>
+<script src="fonds.js?v=0.93.4"></script>
+<script src="app.js?v=0.93.4"></script>
+<script src="mypos.js?v=0.93.4"></script>
+<script src="offline.js?v=0.93.4"></script>
+<script src="zfiles-ui.js?v=0.93.4"></script>
 </body>
 </html>
