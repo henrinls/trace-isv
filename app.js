@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.93.4';
+const VERSION = '0.93.5';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3931,7 +3931,7 @@ function renderIsvTree() {
     h.querySelector('small').textContent = `${z.isvs.length} ISV${z.offline ? ' · hors-ligne ' + z.offline : ''}${dlProgress[z.id] ? ' · ⬇︎ ' + dlProgress[z.id] : ''}`;
     /* v0.93.4 (Henri) : actions du lieu en pictos sur sa ligne (plus de fenêtre en touchant le nom) ; toucher le nom ouvre le lieu */
     if (z.id) { h.querySelector('.ln').onclick = () => lieuDo(z.id, 'open'); const bx = document.createElement('span'); bx.className = 'lact';
-      lieuBtns(z).forEach(([k, ic, tt]) => { const b = document.createElement('button'); b.textContent = ic; b.title = tt; b.setAttribute('aria-label', tt); b.dataset.k = k; b.onclick = ev => { ev.stopPropagation(); lieuDo(z.id, k); }; bx.append(b); }); h.append(bx); }
+      lieuBtns(z).forEach(([k, ic, tt]) => { const b = document.createElement('button'); b.textContent = ic; b.title = tt; b.setAttribute('aria-label', tt); b.dataset.k = k; if (k === 'offno' || k === 'offbusy') b.classList.add('dim'); b.onclick = ev => { ev.stopPropagation(); lieuDo(z.id, k); }; bx.append(b); }); h.append(bx); }
     box.append(h);
     const ul = document.createElement('ul'); ul.className = 'isvL'; box.append(ul);
     L.forEach(lead => { const T = z === current ? passTeams(lead) : [lead].concat(z.isvs.filter(x => x.link && x.link.to === lead.id)); T.forEach(I => isvRow(ul, z, I)); });
@@ -3971,7 +3971,8 @@ function isvRow(ul, z, I) {
     li.append(ren, del);
 }
 /* actions d'un lieu (toucher son nom dans « Mes ISV ») */
-const lieuOffl = z => !window.ISV_STANDALONE && !dlProgress[z.id] && (z.offline ? [['offdel', '⤓✕', 'Supprimer le hors-ligne']] : z.net && (z.net.bg || z.net.alt) ? [['off', '⤓', 'Tout télécharger pour le hors-ligne']] : []);
+/* v0.93.5 (Henri) : ⤓ toujours là (sauf version autonome) ; grisé quand le lieu n'utilise pas Internet pour le fond ni les altitudes, il dit pourquoi */
+const lieuOffl = z => window.ISV_STANDALONE ? [] : dlProgress[z.id] ? [['offbusy', '⤓', 'Téléchargement en cours']] : z.offline ? [['offdel', '⤓✕', 'Supprimer le hors-ligne']] : z.net && (z.net.bg || z.net.alt) ? [['off', '⤓', 'Tout télécharger pour le hors-ligne']] : [['offno', '⤓', 'Rien à télécharger']];
 const lieuBtns = z => [['ren', '✎', 'Renommer le lieu'], ...(lieuOffl(z) || []), ['exp', '⬆︎', 'Exporter (ISV du lieu cochées)'], ['del', '🗑', 'Supprimer le lieu']];
 async function lieuActions(id) {
   const z = zones.find(x => x.id === id); if (!z) return;
@@ -3981,6 +3982,8 @@ async function lieuDo(id, k) {
   const z = id === current.id ? current : zones.find(x => x.id === id); if (!z) return;
   if (k === 'open') { closeIsvMenu(); loadZone(z.id); return; }
   if (k === 'ren') { const n = await ask('Nom du lieu :', z.name); if (!n || !String(n).trim()) return; z.name = String(n).trim(); if (current.id === z.id) current.name = z.name; store.set('isv.zones', zones); persist(); fillInputs(); renderIsvTree(); return; }
+  if (k === 'offno') { toast('Rien à télécharger : ce lieu n\'utilise pas Internet pour le fond de carte ni les altitudes (Prépa ISV › Fichiers du lieu)'); return; }
+  if (k === 'offbusy') { toast('Téléchargement pour le hors-ligne en cours : ' + (dlProgress[z.id] || '')); return; }
   if (k === 'off') { downloadOffline(z.id); renderIsvTree(); return; }
   if (k === 'offdel') { removeOffline(z.id); renderIsvTree(); return; }
   if (k === 'exp') { exportPick(z.id); return; } /* v0.93.4 : liste à cocher, lieu pré-coché */
