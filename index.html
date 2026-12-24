@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.93.2">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.93.3">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.93.2">
+<link rel="stylesheet" href="style.css?v=0.93.3">
 </head>
 <body>
 <div id="map"></div>
@@ -52,11 +52,12 @@
   <button id="qWhen" title="Date et heure du saut"></button>
   <button id="qWinds" title="Tableau des vents">🌬</button>
   <div class="qsep"></div>
-  <button id="qVec" title="Ajuster : trace la plus longue, sens du vecteur, trace entièrement couverte">Ajuster</button>
-  <button id="qCut" title="Coupe du terrain le long de la trace (ou de la mesure affichée)">Coupe</button>
-  <button id="qPoint" title="Ajouter une zone de posé alternative ou un point libre">＋ Point</button>
-  <button id="qMeasure" title="Règle : mesurer cap et distance entre deux points">📏</button>
+  <!-- v0.93.3 (Henri) : ordre inversé, Affichage en haut, Ajuster en bas -->
   <button id="qShow" title="Choisir ce qui est affiché sur la carte, fond de carte">Affichage</button>
+  <button id="qMeasure" title="Règle : mesurer cap et distance entre deux points">📏</button>
+  <button id="qPoint" title="Ajouter une zone de posé alternative ou un point libre">＋ Point</button>
+  <button id="qCut" title="Coupe du terrain le long de la trace (ou de la mesure affichée)">Coupe</button>
+  <button id="qVec" title="Ajuster : trace la plus longue, sens du vecteur, trace entièrement couverte">Ajuster</button>
 </nav>
 
 <!-- v0.17.0 : ＋ Point comme les repères de l'appli PA : choix du type à côté du bouton, pas de fenêtre -->
@@ -524,30 +525,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.93.2"></script>
-<script src="vendor/leaflet-rotate.js?v=0.93.2"></script>
-<script src="vendor/mgrs.min.js?v=0.93.2"></script>
-<script src="geo.js?v=0.93.2"></script>
-<script src="undo.js?v=0.93.2"></script>
-<script src="clubs.js?v=0.93.2"></script>
-<script src="wmm.js?v=0.93.2"></script>
-<script src="calc.js?v=0.93.2"></script>
-<script src="canopy.js?v=0.93.2"></script>
-<script src="pass.js?v=0.93.2"></script>
-<script src="zpn.js?v=0.93.2"></script>
-<script src="aip.js?v=0.93.2"></script>
-<script src="terrain.js?v=0.93.2"></script>
-<script src="grib.js?v=0.93.2"></script>
-<script src="tiles.js?v=0.93.2"></script>
-<script src="supaip.js?v=0.93.2"></script>
-<script src="zfiles.js?v=0.93.2"></script>
-<script src="windpick.js?v=0.93.2"></script>
-<script src="pdfview.js?v=0.93.2"></script>
-<script src="lpmove.js?v=0.93.2"></script>
-<script src="fonds.js?v=0.93.2"></script>
-<script src="app.js?v=0.93.2"></script>
-<script src="mypos.js?v=0.93.2"></script>
-<script src="offline.js?v=0.93.2"></script>
-<script src="zfiles-ui.js?v=0.93.2"></script>
+<script src="vendor/leaflet.js?v=0.93.3"></script>
+<script src="vendor/leaflet-rotate.js?v=0.93.3"></script>
+<script src="vendor/mgrs.min.js?v=0.93.3"></script>
+<script src="geo.js?v=0.93.3"></script>
+<script src="undo.js?v=0.93.3"></script>
+<script src="clubs.js?v=0.93.3"></script>
+<script src="wmm.js?v=0.93.3"></script>
+<script src="calc.js?v=0.93.3"></script>
+<script src="canopy.js?v=0.93.3"></script>
+<script src="pass.js?v=0.93.3"></script>
+<script src="zpn.js?v=0.93.3"></script>
+<script src="aip.js?v=0.93.3"></script>
+<script src="terrain.js?v=0.93.3"></script>
+<script src="grib.js?v=0.93.3"></script>
+<script src="tiles.js?v=0.93.3"></script>
+<script src="supaip.js?v=0.93.3"></script>
+<script src="zfiles.js?v=0.93.3"></script>
+<script src="windpick.js?v=0.93.3"></script>
+<script src="pdfview.js?v=0.93.3"></script>
+<script src="lpmove.js?v=0.93.3"></script>
+<script src="fonds.js?v=0.93.3"></script>
+<script src="app.js?v=0.93.3"></script>
+<script src="mypos.js?v=0.93.3"></script>
+<script src="offline.js?v=0.93.3"></script>
+<script src="zfiles-ui.js?v=0.93.3"></script>
 </body>
 </html>
