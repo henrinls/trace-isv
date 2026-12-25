@@ -591,3 +591,7 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 .dtbtn{margin-top:6px}.dtbtn button{width:100%}
 /* v0.94.2 : rangées « Choisir à qui… » en ligne (l'accordéon les mettait en bloc : « H3 s » collés) */
 #stepList.acc #teamList li.pick{display:flex;gap:10px;align-items:center;padding:11px 6px}
+
+/* (Henri, 25/12/2026, comme prepo-PA 1.24.0) : un appui long sur la carte sélectionnait son texte (« Copier / Chercher / Traduire » d iOS) → rien n est sélectionnable sur la carte, sauf les champs de saisie */
+#map,#map *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#map input,#map textarea{-webkit-user-select:text;user-select:text}
