@@ -22,9 +22,10 @@
 
   /* ---------- lecture par morceaux (le fichier fait une trentaine de Mo : jamais tout en mémoire d'un coup) ---------- */
   function Parser() {
-    let buf = '', eff = null, pub = null; const E = new Map(), P = [], V = new Map();
-    const RX = /<(Espace|Partie|Volume) pk="(\d+)" lk="([^"]*)">([\s\S]*?)<\/\1>/g, OPEN = /<(?:Espace|Partie|Volume) pk="\d+" lk="[^"]*">/;
+    let buf = '', eff = null, pub = null; const E = new Map(), P = [], V = new Map(), AD = []; /* v0.94.4 : AD = aérodromes (nom, point de référence), pour nommer le lieu */
+    const RX = /<(Espace|Partie|Volume|Ad) pk="(\d+)" lk="([^"]*)">([\s\S]*?)<\/\1>/g, OPEN = /<(?:Espace|Partie|Volume|Ad) pk="\d+" lk="[^"]*">/;
     function one(kind, pk, lk, b) {
+      if (kind === 'Ad') { const la = +tag(b, 'ArpLat'), lo = +tag(b, 'ArpLong'), n = unx(tag(b, 'AdNomCarto')) || unx(tag(b, 'AdNomComplet')); if (n && isFinite(la) && isFinite(lo) && (la || lo)) AD.push({ n, c: (/\[(\w+)\]\[(\w+)\]/.exec(lk) || []).slice(1).join(''), st: tag(b, 'AdStatut'), lat: la, lng: lo }); return; }
       if (kind === 'Espace') { const t = tag(b, 'TypeEspace'); if (KEEP[t]) E.set(pk, { t, nom: unx(tag(b, 'Nom')), terr: (/^\[(\w+)\]/.exec(lk) || [])[1] || '' }); return; }
       if (kind === 'Partie') { const e = (/<Espace pk="(\d+)"/.exec(b) || [])[1]; if (!E.has(e)) return;
         const g = []; tag(b, 'Geometrie').split(/\s+/).forEach(x => { const c = x.split(','); if (c.length === 2 && isFinite(+c[0]) && isFinite(+c[1])) g.push(Math.round(+c[0] * 1e5) / 1e5, Math.round(+c[1] * 1e5) / 1e5); });
@@ -45,7 +46,7 @@
       end() { /* les volumes sont après les parties dans le fichier : l'assemblage se fait à la fin */
         const zones = []; P.forEach(p => { const e = E.get(p.e), v = V.get(p.pk); if (!e || !v) return; const g = p.g; let s = 90, n = -90, w = 180, x = -180; for (let i = 0; i < g.length; i += 2) { s = Math.min(s, g[i]); n = Math.max(n, g[i]); w = Math.min(w, g[i + 1]); x = Math.max(x, g[i + 1]); }
           zones.push(Object.assign({ id: `${e.t} ${e.nom}${p.np && p.np !== '.' ? ' ' + p.np : ''}`, t: e.t, k: KEEP[e.t], terr: e.terr, nm: p.nu, g, b: [s, w, n, x], v }, p.r ? { r: p.r } : {})); });
-        return { eff, pub, zones }; } };
+        return { eff, pub, zones, ads: AD }; } };
   }
   /* dernier jour de validité d'un cycle AIRAC : 28 jours */
   function effEnd(eff) { const d = new Date(eff + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 27); return d.toISOString().slice(0, 10); }
