@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.3';
+const VERSION = '0.94.5';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2441,7 +2441,7 @@ function syncShowPop() {
       persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
   layShowSection(pop); /* v0.90.0 : calques de l'ISV */
   pop.appendChild($('bgBox')); /* v0.89.0 : fond de carte et photos géoréférencées (venus de l'onglet Zones), en bas du menu */
-  const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`;
+  const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(safeTop() + 8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`; /* v0.94.4 (Henri) : jamais sous la barre d'état de l'iPhone (✕ flouté) */
   pop.scrollTop = sc0;
 }
 function closeShowPop() { if (showOpen) { showOpen = false; syncShowPop(); } }
@@ -4015,7 +4015,10 @@ const kmTxt = d => (d < 10000 ? fmt1(d / 1000) : String(Math.round(d / 1000))) +
 /* nom proposé pour un nouveau lieu : le terrain de parachutage ou l'aérodrome le plus proche (fichier AIP, 30 km au plus) */
 async function lieuDefaultName(p) {
   try { const f = aipFile(), d = f ? await aipLoad(f) : null; if (d && p) { let best = null, bd = 30000;
-      d.zones.forEach(z => { if ((z.t !== 'Pje' && z.t !== 'Aer') || !z.g || z.g.length < 2) return; const q = { lat: z.g[0], lng: z.g[1] }, dd = Calc.dist(q, p); if (dd < bd) { bd = dd; best = z; } });
+      /* v0.94.4 : d'abord l'aérodrome le plus proche (fichier AIP chargé depuis la v0.94.4), sinon le terrain de parachutage (ENR 5.5) le plus proche.
+         Avant, « Aer » (aéromodélisme) était pris pour un aérodrome : à Solenzara le lieu s'appelait « Ghisonaccia ». */
+      (d.ads || []).forEach(a => { const dd = Calc.dist(a, p); if (dd < bd) { bd = dd; best = { nm: a.n }; } });
+      if (!best) d.zones.forEach(z => { if (z.t !== 'Pje' || !z.g || z.g.length < 2) return; const q = { lat: z.g[0], lng: z.g[1] }, dd = Calc.dist(q, p); if (dd < bd) { bd = dd; best = z; } });
       if (best) { let n = String(best.nm || best.id).replace(/\(.*?\)/g, ' ').replace(/\b(AERODROME|AÉRODROME|AD|ALTISURFACE|ULM|HELISTATION|HÉLISTATION)\b/gi, ' ').replace(/\s+/g, ' ').trim();
         n = n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); if (n) return n; } } } catch (e) {}
   return `Lieu ${zones.length + 1}`; }
@@ -4132,6 +4135,8 @@ function startNewZone(center, zoom) {
    Ce n'est pas une étape du pas à pas (toujours 15 étapes). But : la trace sort dès le PTU avec les vents de l'heure du saut. */
 var whenFirst = false;
 function openWhenFirst() { whenFirst = true; $('jumpBox').classList.remove('hidden'); syncJump(); try { syncStepBar(); } catch (e) {} }
+/* hauteur de la barre d'état (encoche) de l'iPhone, 0 ailleurs */
+function safeTop() { let d = safeTop.el; if (!d) { d = safeTop.el = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top)'; document.body.append(d); } return parseFloat(getComputedStyle(d).paddingTop) || 0; }
 function closeWhenFirst() { if (!whenFirst) return; whenFirst = false; try { const I = isv(); if (I && !I.whenAsked) { I.whenAsked = true; persist(); } } catch (e) {} try { syncSteps(); } catch (e) {} }
 /* v0.93.6 (Henri, 24/12) : l'ouverture d'office du bouton vert avait sauté avec les lieux (v0.89). Une ISV encore sans ZMT dont la date n'a
    jamais été demandée : la fenêtre date, heure, FL s'ouvre d'abord (au lancement, à la création ou à l'ouverture de l'ISV), puis l'étape 1. */
