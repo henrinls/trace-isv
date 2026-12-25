@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.8';
+const VERSION = '0.94.9';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -464,7 +464,11 @@ function longPressDrag(marker, onMove, onEnd, onStart) {
     const ll = map.containerPointToLatLng([p.clientX - r.left, p.clientY - r.top]);
     marker.setLatLng(ll); onMove({ lat: ll.lat, lng: ll.lng });
   };
+  /* v0.94.9 (Henri, 25/12) : l'iPhone envoie aussi « contextmenu » à l'appui long au doigt → le menu s'ouvrait PENDANT qu'il glissait le vecteur.
+     Le clic droit (souris) ouvre le menu tout de suite ; au doigt, seul le relâcher sans avoir bougé l'ouvre (up). */
+  el.addEventListener('touchstart', () => { el._lpTouchT = Date.now(); }, { passive: true });
   el.addEventListener('contextmenu', e => { /* v0.90.0 : clic droit = le menu tout de suite */ e.preventDefault(); e.stopPropagation(); if (placing || typeof LPMove === 'undefined') return;
+    if (e.pointerType === 'touch' || e.pointerType === 'pen' || marker._lpDragging || Date.now() - (el._lpTouchT || 0) < 3000) return;
     const r = map.getContainer().getBoundingClientRect(), q = map.containerPointToLatLng([e.clientX - r.left, e.clientY - r.top]), P = { lat: q.lat, lng: q.lng };
     suppressClickUntil = Date.now() + 400; LPMove.open(e.clientX, e.clientY, marker._lpMenu ? marker._lpMenu(P) : LPMove.defaultItems(marker, P, onMove, onEnd, onStart)); });
   const up = () => {
