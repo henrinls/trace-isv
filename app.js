@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.12';
+const VERSION = '0.94.11';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5206,11 +5206,7 @@ function probSet() { const L = (sol && sol.ok) ? stepProblems('S').concat(stepPr
 function capsRound() { if (!sol || !sol.ok) return false; const r = h => Math.round(magOf(h)) % 10 === 0; return passInfo() ? r(sol.acHeading) : r(sol.cap) && r(sol.acHeading); } /* v0.51.0 : dans un passage, seul le cap avion s'arrondit */
 function stepRefreshBefore(id) { /* les étapes « trace » faites avant id acceptent la trace actuelle (elle n'a bougé que par l'action de l'étape id) */
   const st = STEPS.find(x => x.id === id), sig = traceSig(), I = isv(); if (!st) return;
-  /* v0.94.12 (Henri, 25/12) : « Arrondir » (étape 6) remettait « Vecteur de largage » en « à revérifier » + « La trace a bougé ».
-     Cause : l'étape Vecteur se juge sur la place du vert et du rouge (mv 'vec' : r.vg / r.vr), que cette fonction ne recalait pas
-     (seulement la signature de la trace). Maintenant elle recale aussi vert et rouge. */
-  STEPS.slice(0, STEPS.indexOf(st)).forEach(x => { const H = stepHost(x), r = (H.steps || {})[x.id]; if (!(x.tr && r && r.s === 'done')) return; r.sig = sig;
-    if (x.mv === 'vec' && sol && sol.ok && sol.vec) { r.vg = { lat: sol.vec.green.lat, lng: sol.vec.green.lng }; r.vr = { lat: sol.vec.red.lat, lng: sol.vec.red.lng }; } }); }
+  STEPS.slice(0, STEPS.indexOf(st)).forEach(x => { const r = (I.steps || {})[x.id]; if (x.tr && r && r.s === 'done') r.sig = sig; }); }
 /* v0.38.0 (Henri) : « Appliquer » le FL pour 4 s de chute : change le FL (et remet le temps de chute de référence) ; la trace ne bouge pas,
    le vecteur oui (vitesse sol plus faible plus bas) → étapes Vecteur et Points OSO à revérifier, retour à la carte */
 function cdoRefT() { /* consigne de temps de chute donnée au para quand le FL a été appliqué avec le vecteur à la main ; null sinon (FL ou vecteur changés depuis) */
@@ -5302,13 +5298,13 @@ function roundCaps() {
   if (passInfo()) { /* v0.51.0 (Henri) : jamais d'arrondi d'office — c'est cette étape, faite à la main, qui arrondit le cap avion du passage */
     const L = passLead(isv()), s0 = passSols(L)[0].sol; if (!s0 || !s0.vec) return; const h = s0.acHeading, ca = ((Math.round(magOf(h) / 10) * 10) % 360 + 360) % 360;
     ask(`Arrondir le cap avion du passage à la dizaine ? ${hdg(h)} → ${String(ca).padStart(3, '0')}° M. Le passage tourne autour de son milieu et rentre juste ce qu'il faut pour que toutes les équipes restent dans leur zone.`, undefined, null, 'Arrondir').then(ok => { if (!ok) return;
-      const r = passRound(L); solKey = null; compute(); if (r.ok) stepRefreshBefore('caps'); persist(); fillInputs(); redraw();
+      const r = passRound(L); solKey = null; if (r.ok) stepRefreshBefore('caps'); persist(); fillInputs(); redraw();
       toast(r.ok ? `Cap avion du passage ${hdg(r.h)}${r.dist > 1 ? ` · passage rentré de ${fmtInt(Math.round(r.dist))} m` : ''}` : 'Impossible d\'arrondir : à la dizaine près, aucune position ne garde toutes les équipes dans leur zone'); });
     return; }
   if (!sol || !sol.ok) return; const cp = Math.round(magOf(sol.cap) / 10) * 10 % 360;
   ask(`Arrondir à la dizaine ? Cap para ${hdg(sol.cap)} → ${String(cp).padStart(3, '0')}° M, puis cap avion arrondi aussi. Tu pourras ensuite forcer une autre valeur dans Prépa ISV › Données de vol.`, undefined, null, 'Arrondir').then(ok => {
     if (!ok) return; setCap(cp); compute(); if (sol && sol.ok) { const ca = Math.round(magOf(sol.acHeading) / 10) * 10 % 360; setAcH(ca); }
-    solKey = null; compute(); stepRefreshBefore('caps'); persist(); redraw(); /* l'arrondi ne rouvre pas « Vecteur de largage » (calculé après le cap avion arrondi) */
+    stepRefreshBefore('caps'); persist(); redraw(); /* l'arrondi ne rouvre pas « Vecteur de largage » */
     toast(sol && sol.ok ? `Cap para ${hdg(sol.cap)} · cap avion ${hdg(sol.acHeading)}` : '');
   });
 }
