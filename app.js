@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.2';
+const VERSION = '0.94.3';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5301,8 +5301,8 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
       : [['📂 Charger les fichiers', () => ZF.ui.pick(), 'go']].concat(window.ISV_STANDALONE ? [] : [['🌐 Internet pour tout', () => ZF.ui.netAll(), 'go']])), go: () => goSec('isv', 'Fichiers du lieu') },
   /* v0.72.0 (Henri, 10/12) : Équipe AVANT la ZMT et le PTU — la trace et le couloir de contrôle du relief sont justes dès la pose du PTU */
   { id: 'team', t: 'Équipe', d: 'Vérifie la composition et la configuration de l\'équipe (voiles, masses, temps de sortie) : la trace en dépend dès la pose du PTU.', go: () => goSec('isv', 'Équipe') },
-  { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && zmtOf(isv())), go: () => startPlacing('Z') },
-  { id: 'ptu', t: 'Point d\'entrée PTU', d: 'Pose le PTU : la trace apparaît.', auto: () => !!isv().ptu, go: () => startPlacing('P') },
+  { id: 'zmt', z: 1, t: 'Point ZMT', d: 'Pose la zone de posé (ZMT).', auto: () => !!(current.id && zmtOf(isv())), go: () => startPlacing('Z'), goL: '📍 Toucher la carte', more: () => [['⌨ Coordonnées', () => $('btnCoordZ').click()]] }, /* v0.94.3 (Henri) : nom parlant au lieu de « Aller », et les coordonnées directement dans le bandeau */
+  { id: 'ptu', t: 'Point d\'entrée PTU', d: 'Pose le PTU : la trace apparaît.', auto: () => !!isv().ptu, go: () => startPlacing('P'), goL: '📍 Toucher la carte', more: () => [['⌨ Coordonnées', () => $('btnCoordP').click()]] },
   /* v0.51.0 (Henri) : passage à plusieurs équipes — pour chaque équipe : Équipe, ZMT, PTU ; une fois toutes les équipes posées :
      Vecteur puis « Arrondir » le cap avion du passage ; ensuite seulement les étapes de trace de chaque équipe.
      lk = équipe suivante seulement ; pa = toute équipe d'un passage ; p = étape gardée par la première équipe (commune au passage) */
