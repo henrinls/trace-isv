@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.5';
+const VERSION = '0.94.6';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -823,7 +823,12 @@ function compute() {
   if (sol.ok) {
     // La grille de vents doit couvrir toute la zone utile : sinon on la retélécharge plus grande (une fois par besoin)
     const need = Math.max(Calc.dist(I.ptu, sol.ouv), ...Calc.zonePts(sol.circleOuv, 30).map(q => Calc.dist(I.ptu, q))) / 1000;
-    if (wxRec && need > wxRec.halfKm) { const g = Math.ceil(need * 1.15 / 5) * 5; if ((current.gridKm || 0) < g) current.gridKm = g; const k2 = current.id + '|' + current.when.slice(0, 10) + '|' + current.gridKm; if (gridAsked !== k2) { gridAsked = k2; setTimeout(() => ensureWx(false).then(() => { compute(); if (sol && sol.ok) fitFigure(); }), 50); } }
+    if (wxRec && need > wxRec.halfKm) { const g = Math.ceil(need * 1.15 / 5) * 5; if ((current.gridKm || 0) < g) current.gridKm = g; const k2 = current.id + '|' + current.when.slice(0, 10) + '|' + current.gridKm; if (gridAsked !== k2) { gridAsked = k2; const d0 = current.when.slice(0, 10), h0 = wxRec.halfKm, say = ZF.netOk('wx') && !wxFrozen(d0);
+      /* v0.94.6 (Henri, 25/12) : la trace bougeait « toute seule » quelques secondes après la pose du PTU (Solenzara FL295 : 67 km, grille de 45 km).
+         C'est voulu (vents de toute la zone utile), mais c'était invisible : il croyait que « Aller » avait changé le calcul. On le dit. */
+      if (say) toast(`Trace provisoire : elle sort de la zone des vents téléchargés (${fmtInt(h0)} km autour du PTU). Téléchargement des vents sur ${fmtInt(g)} km…`, 9000);
+      /* un téléchargement déjà en cours (pose du PTU) rendait l'ancienne grille et la demande était perdue : on attend qu'il finisse */
+      const go = () => (wxBusy ? setTimeout(go, 300) : ensureWx(false).then(r => { compute(); if (sol && sol.ok) fitFigure(); if (say) toast(r && r.halfKm >= g - 0.5 ? `Trace recalculée avec les vents sur ${fmtInt(g)} km autour du PTU.` : `Vents sur ${fmtInt(g)} km impossibles à télécharger : trace calculée avec ceux des ${fmtInt(h0)} km autour du PTU.`, 5000); })); setTimeout(go, 50); } }
     scheduleAlti();
   }
   scheduleRelief(); /* v0.72.0 : contrôle du relief sous la trace, à chaque recalcul */
