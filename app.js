@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.6';
+const VERSION = '0.94.7';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -824,11 +824,11 @@ function compute() {
     // La grille de vents doit couvrir toute la zone utile : sinon on la retélécharge plus grande (une fois par besoin)
     const need = Math.max(Calc.dist(I.ptu, sol.ouv), ...Calc.zonePts(sol.circleOuv, 30).map(q => Calc.dist(I.ptu, q))) / 1000;
     if (wxRec && need > wxRec.halfKm) { const g = Math.ceil(need * 1.15 / 5) * 5; if ((current.gridKm || 0) < g) current.gridKm = g; const k2 = current.id + '|' + current.when.slice(0, 10) + '|' + current.gridKm; if (gridAsked !== k2) { gridAsked = k2; const d0 = current.when.slice(0, 10), h0 = wxRec.halfKm, say = ZF.netOk('wx') && !wxFrozen(d0);
-      /* v0.94.6 (Henri, 25/12) : la trace bougeait « toute seule » quelques secondes après la pose du PTU (Solenzara FL295 : 67 km, grille de 45 km).
-         C'est voulu (vents de toute la zone utile), mais c'était invisible : il croyait que « Aller » avait changé le calcul. On le dit. */
-      if (say) toast(`Trace provisoire : elle sort de la zone des vents téléchargés (${fmtInt(h0)} km autour du PTU). Téléchargement des vents sur ${fmtInt(g)} km…`, 9000);
+      /* v0.94.6-0.94.7 (Henri, 25/12) : la trace sortait de la grille des vents (Solenzara FL295 : 67 km, grille de 45 km) → grille agrandie et
+         retéléchargée. Voulu, mais la trace provisoire s'affichait puis bougeait : on la cache jusqu'au recalcul (gridWait, wxWaitNow). */
+      if (say) gridWait = g;
       /* un téléchargement déjà en cours (pose du PTU) rendait l'ancienne grille et la demande était perdue : on attend qu'il finisse */
-      const go = () => (wxBusy ? setTimeout(go, 300) : ensureWx(false).then(r => { compute(); if (sol && sol.ok) fitFigure(); if (say) toast(r && r.halfKm >= g - 0.5 ? `Trace recalculée avec les vents sur ${fmtInt(g)} km autour du PTU.` : `Vents sur ${fmtInt(g)} km impossibles à télécharger : trace calculée avec ceux des ${fmtInt(h0)} km autour du PTU.`, 5000); })); setTimeout(go, 50); } }
+      const go = () => (wxBusy ? setTimeout(go, 300) : ensureWx(false).then(r => { gridWait = 0; solKey = null; compute(); redraw(); if (sol && sol.ok) fitFigure(); if (say && !(r && r.halfKm >= g - 0.5)) toast(`Vents sur ${fmtInt(g)} km impossibles à télécharger : trace calculée avec ceux des ${fmtInt(h0)} km autour du PTU.`, 5000); })); setTimeout(go, 50); } }
     scheduleAlti();
   }
   scheduleRelief(); /* v0.72.0 : contrôle du relief sous la trace, à chaque recalcul */
@@ -2087,7 +2087,7 @@ function draw(light) {
   Object.keys(mk).filter(k => k.startsWith('pt_') && !seen[k]).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; });
   drawShapes(SH); /* v0.59.0 : formes libres (et leurs poignées en mode Déformer) */
 
-  if (!sol || !sol.ok) { noVecHandles(); ouvHandles(null, 'ouvP'); ouvHandles(null, 'ouvE'); ouvHandles(null, 'osoL'); ouvHandles(null, 'osoP');
+  if (!sol || !sol.ok || wxWaitNow()) { noVecHandles(); ouvHandles(null, 'ouvP'); ouvHandles(null, 'ouvE'); ouvHandles(null, 'osoL'); ouvHandles(null, 'osoP');
     ptuLab = []; if (sol && sol.pend) { drawOthers(I, light); drawAppr(); drawPtuZones(light); drawPending(I); } /* v0.51.0 : équipe du passage pas encore posée */
     try { aipDrawLoose(SH); } catch (e) { console.error(e); } /* v0.89.0 : zones de l'AIP avant la trace */
     if (!light) updateInfo(); capInfo(); if (!light && window._stepsReady) { syncSteps(); requestAnimationFrame(syncStepBar); } return; }
@@ -2193,6 +2193,7 @@ function draw(light) {
 /* Cap avion / longueur du vecteur et cap para / longueur de la trace, sous les boutons ronds du haut (v0.5.3) */
 function capInfo() {
   const el = $('capInfo'); if (!el) return;
+  if (wxWaitNow()) { el.innerHTML = `<div>⏳ Vents en cours de téléchargement${gridWait ? ` sur ${fmtInt(gridWait)} km` : ''}</div><div>La trace s'affiche dès qu'ils sont arrivés</div>`; el.classList.remove('hidden'); return; }
   if (!sol || !sol.ok) { el.classList.add('hidden'); el.innerHTML = ''; return; }
   const P = passInfo(); el.innerHTML = (P ? `<div>Équipe ${tl(P.idx + 1)}/${P.teams.length}${isv().link ? ` · +${Math.round(+isv().link.delay || 0)} s` : ''}</div>` : '') + `<div>Cap avion : ${hdg(sol.vec.heading)} / ${fmtInt(sol.vec.length)} m</div><div>Cap para : ${hdg(sol.cap)} / ${fmtKm(sol.length)}</div><div class="altil">Altimétrie : <span id="altiState" class="ast wait">…</span></div>`;
   el.classList.remove('hidden'); altiState(); /* v0.13.0 : l'état du point haut (… / ✓ / !) remplace le bouton Alti */
@@ -2512,7 +2513,10 @@ function wxStatus(rec, when) {
   const ok = (rec.time || []).includes(when);
   return `${rec.model.split(' (')[0]} · prévision du ${fmtFetched(rec.fetched)} · 9 points sur ${Math.round(rec.halfKm * 2)} km${Date.now() - rec.fetched > 3 * 3600e3 && !/archives/.test(rec.model) ? ' <b class="warn">(ancienne : mets à jour si tu as du réseau)</b>' : ''}${/archives/.test(rec.model) ? ' · <b>vents archivés : rejeu d\'un saut passé</b>' : ''}${ok ? '' : ' <b class="warn">(pas de donnée à cette heure)</b>'}`;
 }
-let wxBusy = false;
+let wxBusy = false, wxBusyD = '', gridWait = 0;
+/* v0.94.7 (Henri, 25/12) : la trace est cachée tant que les vents de l'ISV se téléchargent (première prévision, ou grille agrandie parce que la
+   trace en sortait) : avant, une trace provisoire s'affichait puis bougeait toute seule quelques secondes plus tard. */
+function wxWaitNow() { return !!(gridWait || (wxBusy && wxBusyD === current.when.slice(0, 10))); }
 async function ensureWx(force, date) {
   date = date || current.when.slice(0, 10);
   const fz = wxFrozen(date); if (fz && !force) return fz; /* v0.51.5 : vents de l'export gardés */
@@ -2525,10 +2529,10 @@ async function ensureWx(force, date) {
   if (have && !force && wxFits(have)) return have;
   if (have && !force && !wxFits(have) && navigator.onLine === false) return have;
   if (!force && !isv().ptu && !zmtOf(isv())) return have; /* v0.81.0 : ZMT propre à l'équipe comptée aussi */ // rien à calculer tant qu'aucun point n'est placé
-  if (wxBusy) return have; wxBusy = true; $('wxInfo').innerHTML = 'Téléchargement de la prévision…';
+  if (wxBusy) return have; wxBusy = true; wxBusyD = date; $('wxInfo').innerHTML = 'Téléchargement de la prévision…'; redraw();
   try { const r = await wxFetch(current, date); delete wxFailed[date]; return r; }
   catch (e) { wxFailed[date] = e && e.why ? { why: e.why } : true; toast(e && e.why ? (have ? 'Prévision refusée : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : wxWhy(e.why, date)) : have ? 'Pas de réseau : prévision gardée, téléchargée le ' + fmtFetched(have.fetched) : 'Prévision impossible à télécharger (réseau ?)'); return have; }
-  finally { wxBusy = false; fillInputs(); redraw(); }
+  finally { wxBusy = false; wxBusyD = ''; fillInputs(); redraw(); }
 }
 function setWhen(w) { current.when = w; setTimeout(() => { try { syncTUse(); } catch (e) { } }, 0); const I = isv(); passTeams(I).forEach(x => { x.when = w; if (x.nameAuto) x.name = isvAutoName(x); }); { const L0 = passLead(I); if (L0) passRename(L0, isvAutoName(L0)); } /* v0.50.0 : date et heure communes au passage */ I.when = w; if (I.nameAuto) I.name = isvAutoName(I); persist(); fillInputs(); redraw(); ensureWx(false); }
 $('qWhen').addEventListener('click', () => { $('jumpBox').classList.toggle('hidden'); syncJump(); if ($('jumpBox').classList.contains('hidden')) closeWhenFirst(); });
