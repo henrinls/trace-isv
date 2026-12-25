@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.0';
+const VERSION = '0.94.1';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3132,7 +3132,7 @@ $('btnAddN').addEventListener('click', async () => {
   changed();
 });
 $('btnDtAll').addEventListener('click', () => { const v = numIn($('i_dtAll')); if (isNaN(v) || v < 0 || v > 120) return toast('Saisis un temps de sortie en secondes'); isv().team.forEach(p => { p.dt = v; }); applyVal = null; changed(); toast(`Temps de sortie de ${fmt1(v)} s pour tous`); });
-$('btnDtPick').addEventListener('click', () => { const v = numIn($('i_dtAll')); if (isNaN(v) || v < 0 || v > 120) return toast('Saisis un temps de sortie en secondes'); applyVal = v; renderIsvTab(); }); /* v0.92.0 : choisir les paras concernés */
+$('btnDtPick').addEventListener('click', () => { const v = numIn($('i_dtAll')); if (isNaN(v) || v < 0 || v > 120) return toast('Saisis un temps de sortie en secondes'); applyVal = v; renderIsvTab(); stepOpenTo('team'); }); /* v0.92.0 : choisir les paras concernés ; v0.94.1 (Henri) : l'étape Équipe remonte en haut, les paras à toucher sont tout de suite visibles */
 onNum('i_hPtu', v => { isv().hPtu = Math.round(v); isv().manual = null; }, 0, 5000);
 $('i_hand').addEventListener('change', e => { const I = isv(), v = e.target.value; if (v === 'droite' || v === 'gauche') I.handManual = v; else delete I.handManual; e.target.blur(); changed(); }); /* v0.58.0 : le calcul ne change pas, seulement la consigne affichée */
 onNum('i_tGreen', v => { isv().tGreen = v; }, 0, 120);
