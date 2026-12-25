@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.93.7';
+const VERSION = '0.93.8';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3989,7 +3989,7 @@ async function lieuActions(id) {
 async function lieuDo(id, k) {
   const z = id === current.id ? current : zones.find(x => x.id === id); if (!z) return;
   if (k === 'open') { closeIsvMenu(); loadZone(z.id); return; }
-  if (k === 'ren') { const n = await ask('Nom du lieu :', z.name); if (!n || !String(n).trim()) return; z.name = String(n).trim(); if (current.id === z.id) current.name = z.name; store.set('isv.zones', zones); persist(); fillInputs(); renderIsvTree(); return; }
+  if (k === 'ren') { const n = await ask('Nom du lieu :', z.name); if (!n || !String(n).trim()) return; z.name = String(n).trim(); z.nameAuto = false; if (current.id === z.id) { current.name = z.name; current.nameAuto = false; } store.set('isv.zones', zones); persist(); fillInputs(); renderIsvTree(); return; }
   if (k === 'offno') { toast('Rien à télécharger : ce lieu n\'utilise pas Internet pour le fond de carte ni les altitudes (Prépa ISV › Fichiers du lieu)'); return; }
   if (k === 'offbusy') { toast('Téléchargement pour le hors-ligne en cours : ' + (dlProgress[z.id] || '')); return; }
   if (k === 'off') { downloadOffline(z.id); renderIsvTree(); return; }
@@ -4022,6 +4022,7 @@ async function lieuCheck(I, p) {
     let k = near.length ? await choose('Cette ZMT est près de lieux déjà enregistrés : où ranger l\'ISV ?', btn.concat([['new', 'Nouveau lieu']])) : 'new';
     if (k && k !== 'new') { moveIsv(I, near[+k.slice(1)].z.id, p); return true; }
     await askZoneName(undefined, p); return false; }
+  await lieuNameFromZmt(p); /* v0.93.8 : lieu encore « Nouveau lieu » → nom d'après la ZMT */
   const others = current.isvs.some(x => x.id !== I.id && x.ozmt), dCur = lieuDist(current, p, I.id), fresh = !!I.askLieu; delete I.askLieu;
   if (!fresh && (!others || dCur <= R)) return false; /* ZMT déplacée sans quitter son lieu */
   const cur = [['stay', fresh ? `Ranger dans ${current.name}${isFinite(dCur) ? ` (${kmTxt(dCur)})` : ''}` : `Rester dans ${current.name}`]];
@@ -4097,17 +4098,21 @@ function loadZone(id, keepIsvTab) {
   if (sol && sol.ok) fitFigure();
   ensureWx(false); refreshPtuElev(); setTimeout(zrtNote, 600);
 }
-// Zone jamais nommée : on demande son nom AVANT le premier point, et elle s'enregistre ensuite toute seule
+/* v0.93.8 (Henri, 25/12) : plus de « Nom du lieu ? » avant tout (on ne savait pas encore où, d'où « Lieu 1 »). Le lieu s'enregistre tout
+   seul ; tant que sa ZMT n'est pas posée il s'appelle « Nouveau lieu » (current.nameAuto), puis il prend le nom du terrain ou de l'aérodrome
+   le plus proche de la ZMT d'après le fichier AIP (lieuNameFromZmt). ✎ dans Mes ISV le renomme (le nom devient alors fixe). */
 async function askZoneName(msg, p) {
   if (current.id) return true;
-  const n = await ask(msg || 'Nom du lieu ? (fichiers, calques et ISV voisines y sont regroupés ; il s\'enregistre ensuite tout seul)', current.name && !/^(Nouvelle zone|Nouveau lieu)$/.test(current.name) ? current.name : await lieuDefaultName(p || zmtOf() || map.getCenter()));
-  if (!n || !String(n).trim()) return false;
-  current.name = String(n).trim(); current.id = 'z' + Date.now(); current.updated = Date.now();
+  const n = p ? await lieuDefaultName(p) : 'Nouveau lieu';
+  current.name = n; current.nameAuto = !p || /^Lieu \d+$/.test(n); current.id = 'z' + Date.now(); current.updated = Date.now();
   // la prévision déjà téléchargée pour la zone sans nom suit la zone
   try { Object.keys(localStorage).filter(k => k.startsWith('isv.wx.tmp.')).forEach(k => { const nk = k.replace('isv.wx.tmp.', `isv.wx.${current.id}.`); localStorage.setItem(nk, localStorage.getItem(k)); localStorage.removeItem(k); delete wxMem[k]; }); } catch (e) {}
   zones.push(clone(current)); store.set('isv.zones', zones); persist(); fillInputs();
-  toast(`Lieu « ${current.name} » enregistré`); return true;
+  if (p && !current.nameAuto) toast(`Lieu « ${current.name} » (✎ dans ≡ Mes ISV pour le renommer)`); return true;
 }
+async function lieuNameFromZmt(p) { if (!current.id || !p || !(current.nameAuto || (current.nameAuto === undefined && /^(Lieu \d+|Nouveau lieu)$/.test(current.name || '')))) return; /* « Lieu 1 » des versions d'avant : renommé aussi */ const n = await lieuDefaultName(p); if (!n || /^Lieu \d+$/.test(n)) return;
+  current.name = n; current.nameAuto = false; const k = zones.findIndex(z => z.id === current.id); if (k >= 0) zones[k].name = n; try { autoNames(); } catch (e) {} store.set('isv.zones', zones); persist(); fillInputs(); try { renderIsvTree(); } catch (e) {}
+  toast(`Lieu nommé « ${n} » d'après la ZMT (✎ dans ≡ Mes ISV pour le renommer)`); }
 /* v0.89.0 : plus de « Nouvelle zone » : pour une ISV à une autre ZMT, la fenêtre « Nouvelle ZMT : où ? » amène la carte (ici, ma position,
    centre-école, coordonnées, recherche), puis la ZMT se pose ; le lieu se choisit juste après (lieuCheck) */
 function startNewZone(center, zoom) {
