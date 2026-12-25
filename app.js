@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.93.6';
+const VERSION = '0.93.7';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5080,7 +5080,7 @@ async function dropFiles(L) {
   window.addEventListener('dragleave', e => { if (!isF(e)) return; depth = Math.max(0, depth - 1); if (!depth || !e.relatedTarget) { depth = 0; hint.classList.add('hidden'); } }, true);
   window.addEventListener('drop', e => { if (!isF(e)) return; e.preventDefault(); e.stopPropagation(); depth = 0; hint.classList.add('hidden'); const L = [...(e.dataTransfer.files || [])]; if (L.length) dropFiles(L); }, true); }
 $('btnWipe').addEventListener('click', async () => {
-  if (!(await ask('Effacer TOUTES les zones enregistrées (et la zone en cours) ? C\'est définitif. Tes paramètres sont gardés. Pense à exporter les zones avant si besoin.'))) return;
+  if (!(await ask('Effacer TOUS les lieux et toutes leurs ISV, ainsi que le fichier des zones de l\'AIP ? C\'est définitif. Tes paramètres sont gardés. Pense à les exporter avant (Exporter…) si besoin.' /* v0.93.7 : texte « zones » d'avant les lieux */))) return;
   Object.keys(localStorage).filter(k => k.startsWith('isv.') && !/^isv\.(profile|author|basemap)/.test(k)).forEach(k => { try { localStorage.removeItem(k); } catch (er) {} });
   if ((typeof Photo !== 'undefined')) await Photo.clearAll();
   location.reload();
