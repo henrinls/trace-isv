@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.9';
+const VERSION = '0.94.10';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -429,6 +429,10 @@ const isDragging = m => !!(m && (m._lpDragging || (m.dragging && m.dragging._dra
 // Un glissement immédiat déplace la carte ; il faut rester appuyé HOLD_MS sans bouger pour « soulever » le point.
 const HOLD_MS = 450, MOVE_TOL = 10;
 let suppressClickUntil = 0;
+/* v0.94.10 : un « contextmenu » qui vient du doigt (appui long de l'iPhone) n'ouvre rien : au doigt, c'est le relâcher sans avoir bougé
+   qui ouvre le menu ; seul le clic droit de la souris l'ouvre tout de suite. Vaut pour tout ce qui a un menu (objets déplaçables et gest()). */
+let lastTouchT = 0; document.addEventListener('touchstart', () => { lastTouchT = Date.now(); }, { capture: true, passive: true });
+function ctxFromTouch(e) { return !!e && (e.pointerType === 'touch' || e.pointerType === 'pen' || Date.now() - lastTouchT < 3000); }
 function longPressDrag(marker, onMove, onEnd, onStart) {
   const el = marker.getElement(); if (!el) return;
   let timer = null, start = null;
@@ -466,9 +470,8 @@ function longPressDrag(marker, onMove, onEnd, onStart) {
   };
   /* v0.94.9 (Henri, 25/12) : l'iPhone envoie aussi « contextmenu » à l'appui long au doigt → le menu s'ouvrait PENDANT qu'il glissait le vecteur.
      Le clic droit (souris) ouvre le menu tout de suite ; au doigt, seul le relâcher sans avoir bougé l'ouvre (up). */
-  el.addEventListener('touchstart', () => { el._lpTouchT = Date.now(); }, { passive: true });
   el.addEventListener('contextmenu', e => { /* v0.90.0 : clic droit = le menu tout de suite */ e.preventDefault(); e.stopPropagation(); if (placing || typeof LPMove === 'undefined') return;
-    if (e.pointerType === 'touch' || e.pointerType === 'pen' || marker._lpDragging || Date.now() - (el._lpTouchT || 0) < 3000) return;
+    if (ctxFromTouch(e) || marker._lpDragging) return;
     const r = map.getContainer().getBoundingClientRect(), q = map.containerPointToLatLng([e.clientX - r.left, e.clientY - r.top]), P = { lat: q.lat, lng: q.lng };
     suppressClickUntil = Date.now() + 400; LPMove.open(e.clientX, e.clientY, marker._lpMenu ? marker._lpMenu(P) : LPMove.defaultItems(marker, P, onMove, onEnd, onStart)); });
   const up = () => {
@@ -5645,7 +5648,7 @@ function gestMenu(x, y, items) { suppressClickUntil = Date.now() + 400; LPMove.o
 /* gestes d'un trait ou d'un marqueur non déplaçable : toucher bref = tap(ev), appui long relâché ou clic droit = menu() */
 function gest(layer, tap, menu) {
   layer.on('click', ev => { L.DomEvent.stop(ev); if (Date.now() < suppressClickUntil) return; if (placing) { map.fire('click', { latlng: ev.latlng, layerPoint: ev.layerPoint, containerPoint: ev.containerPoint, originalEvent: ev.originalEvent }); return; } tap(ev); });
-  layer.on('contextmenu', ev => { L.DomEvent.stop(ev); if (ev.originalEvent) ev.originalEvent.preventDefault(); if (placing) return; const items = menu ? menu(ev) : null; if (items && items.length) gestMenu(ev.originalEvent.clientX, ev.originalEvent.clientY, items); else tap(ev); });
+  layer.on('contextmenu', ev => { L.DomEvent.stop(ev); if (ev.originalEvent) ev.originalEvent.preventDefault(); if (placing || ctxFromTouch(ev.originalEvent)) return; const items = menu ? menu(ev) : null; if (items && items.length) gestMenu(ev.originalEvent.clientX, ev.originalEvent.clientY, items); else tap(ev); });
   if (!menu) return layer;
   const bind = () => { const el = layer.getElement ? layer.getElement() : layer._path; if (!el || el._gest) return; el._gest = 1; let tm = null, st = null, held = false;
     const pt = e => (e.touches ? (e.touches[0] || e.changedTouches[0]) : e);
