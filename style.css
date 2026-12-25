@@ -588,3 +588,4 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 /* v0.93.5 (Henri) : Mes ISV recouvre la barre Param. / Prépa ISV / Briefing (juste sous ≡) */
 #isvMenu{top:calc(76px + env(safe-area-inset-top));max-height:calc(100% - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));z-index:1501}
 #jumpBox .jop{margin:6px 0}#jumpBox .jop label{font-size:13px;font-weight:700}#jumpBox .jop input{width:100%;box-sizing:border-box;font-size:18px;font-weight:700}
+.dtbtn{margin-top:6px}.dtbtn button{width:100%}

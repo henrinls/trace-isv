@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.93.9';
+const VERSION = '0.94.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -28,7 +28,9 @@ const PH_MES = {
   j: { id: 'm_lap_j', date: '2026-12-01', label: 'Johanny, ISV Lapalisse (Garmin + Impact)', mte: 145, qfe: 989, tC: null, h1: 2750, h2: 50, dur: 816, fin: 3.77, cdo: null, ouv: null, src: 'import' },
   h: { id: 'm_lap_h', date: '2026-12-01', label: 'Henri en tandem, ISV Lapalisse (Garmin + Impact)', mte: 230, qfe: 989, tC: null, h1: 2770, h2: 50, dur: 800, fin: 3.62, cdo: null, ouv: null, src: 'import' },
   b: { id: 'm_lap_b', date: '2026-12-02', label: 'Billy, Lapalisse (Garmin + Impact)', mte: 140, qfe: 992, tC: 5, h1: 1270, h2: 50, dur: 373, fin: 3.57, cdo: 1450, ouv: 1300, src: 'import' } };
-const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, mes: [] }];
+/* v0.94.0 (Henri, 25/12) : ouvreur de sécurité par défaut selon la voile : Ph 490 2 500 ft, Ph 400 1 900 ft, Ph 260 1 000 ft (modifiable dans la fiche de la voile, et para par para) */
+const CAN_OSO = { ph: 1900, p490: 2500, p260: 1000 };
+const PHANTOMS = [{ id: 'ph', name: 'Phantom 400', model: 'Phantom', surf: 400, osoFt: 1900, mes: [PH_MES.j, PH_MES.b] }, { id: 'p490', name: 'Phantom 490', model: 'Phantom', surf: 490, osoFt: 2500, mes: [PH_MES.h] }, { id: 'p260', name: 'Phantom 260', model: 'Phantom', surf: 260, osoFt: 1000, mes: [] }];
 const DEFAULT_PARAMS = { holdMs: 400, /* v0.90.0 (Henri) : appui long = 0,4 s */ lieuKm: 50, /* v0.89.0 (Henri) : lieux proposés pour une nouvelle ZMT à moins de 50 km */ canopies: PHANTOMS, /* v0.63.0 (Henri, 02/12) : voile = modèle + surface ; performances = moyenne des mesures du modèle (canopy.js) */ margin: 20, perfMargin: 20, openLoss: 100, vff: 50, sumMargin: 300, sumProm: 300, sumGlide: 20, sumDup: 600, /* v0.73.0 : sommets proposés — domination minimale, finesse en moins pour le tri (%), distance sous laquelle un sommet déjà posé n'est pas doublé */ relRound: 10, relCapMax: 90, /* v0.72.0 : contrôle du relief — arrondi des hauteurs proposées (SAUT, PTU), écart de cap maximal essayé */ courtKm: 5, osoKm: 0.5, zdAfterKm: 1, plKm: 15, plTraceKm: 3, gpxTick: 80, gpxZoneSym: 'Waypoint', osoFt: 1900, offKm: 200, tRef: 4, zrtBtnMax: 4, tileQ: 85, tileMax: 60000, bgUnder: 'esri', /* v0.67.0 : fond Internet affiché autour d'un fond qui ne couvre pas tout (esri, ign ou topo) */ zfMemMo: 100, zfWaitS: 15, /* v0.65.0 : fichiers chargés d'un coup — copie en mémoire jusqu'à zfMemMo Mo par fichier (3 fois cette taille au total), et zfWaitS secondes de nouveaux essais pour un fichier reçu vide */ zpnH: 1500, zpnOff: 400, zpnSpan: 500, zpnStep: 100, zdrDrop: 1000, zdrAng: 30, zdrOff: 200, zdrEnd: 1500, zdrSeeM: 800, aipKm: 100, aipPjeNm: 2, aipUp: 300, aipActKm: 3, /* v0.75.0 : zones de l'AIP (rayon de recherche autour de la ZMT, marges de chaque côté et au-dessus de la trace, distance des activités signalées) */ ptuCircle: 300, /* v0.75.0 (Henri) : rayon du cercle repère autour de la ZMT pour poser le PTU */ /* v0.66.0 (Henri, 08/12) : ZPN (départ, écart, étendue, pas) et ZDR (hauteur mini sous OUV, angle de sortie et de retour, écart, fin) */ wxGapH: 6, /* v0.64.1 : écart maximal (h) entre deux heures d'un fichier météo pour interpoler les vents entre elles */ /* v0.64.0 : au-delà de zrtBtnMax couches ZRT, un seul bouton dans Affichage ; qualité JPEG (%) et nombre maximal d'images d'un fond de carte importé */
   def: { hPtu: 300, nParas: 4, mte: 150, dt: 3, tGreen: 4, tRed: 10, fl: 295, acMs: 65, secLong: 1000, secLat: 500, apprNm: 5, exitNm: 3, linkDelay: 60 }, apprV: 1, routeTol: 50, lostVmin: 4, lostVmax: 10 }; /* lostVmin / lostVmax (v0.49.0) : vitesses de chute d'une voile libérée, pour sa zone de recherche */ /* def (v0.45.0, Henri) : valeurs par défaut d'une nouvelle ISV / d'un nouveau para, réglables dans Param › Valeurs par défaut */ /* tRef (v0.37.0, Henri) : temps de chute de référence « 4 s », valeur arbitraire → réglable */ /* v0.32.0 : rayon du hors-ligne d'une zone (km) */ /* v0.30.0 : hauteur de déclenchement de l'ouvreur de sécurité (ft au-dessus du point haut), réglable */ /* v0.28.0 : point court à moins de 5 km de la ZMT */ /* v0.24.0 : marge au-dessus d'un sommet S (m) */
 const n360 = h => ((h % 360) + 360) % 360;
@@ -147,7 +149,8 @@ function fieldOf(rec, when) {
    jamais à modifier l'existant. try : ces fonctions peuvent être appelées avant que prm soit lu (chargement). */
 function dv(k) { let v = NaN; try { v = +prm.def[k]; } catch (e) {} return isFinite(v) && v >= 0 ? v : DEFAULT_PARAMS.def[k]; }
 function osoDef() { let v = NaN; try { v = +prm.osoFt; } catch (e) {} return isFinite(v) && v >= 0 ? v : 1900; }
-function newPara(canopy) { return { id: uid('p'), name: '', canopy: canopy || (prm && prm.canopies[0] ? prm.canopies[0].id : 'ph'), mte: dv('mte') || MTE_DEF, dt: dv('dt'), osoFt: osoDef() }; } /* osoFt (v0.45.0) : hauteur de déclenchement de l'ouvreur de sécurité de CE para (ft au-dessus du point haut) */
+function canOso(id) { let c = null; try { c = prm.canopies.find(x => x.id === id); } catch (e) {} const v = c && c.osoFt !== '' && c.osoFt != null ? +c.osoFt : NaN; return isFinite(v) && v >= 0 ? v : osoDef(); }
+function newPara(canopy) { const cid = canopy || (prm && prm.canopies[0] ? prm.canopies[0].id : 'ph'); return { id: uid('p'), name: '', canopy: cid, mte: dv('mte') || MTE_DEF, dt: dv('dt'), osoFt: canOso(cid) }; } /* osoFt (v0.45.0) : hauteur de déclenchement de l'ouvreur de sécurité de CE para (ft au-dessus du point haut) */
 function newIsv(name) {
   return { id: uid('i'), name: name || 'ISV 1', ptu: null, hPtu: dv('hPtu'), ptuElev: null, team: Array.from({ length: Math.max(1, Math.min(60, Math.round(dv('nParas')) || 4)) }, () => newPara()),
     tGreen: dv('tGreen'), tRed: dv('tRed'), fl: dv('fl') || 295, acMs: dv('acMs') || 65, apprNm: dv('apprNm'), exitNm: dv('exitNm'), apprV: 1, /* v0.45.0 : approche avant le vert et dégagement après le rouge (NM) */ tFall: (typeof prm !== 'undefined' && +prm.tRef > 0) ? +prm.tRef : 4, capManual: null, vecHeading: null, reversed: false, dropId: null, manual: null, relaxRef: 'green',
@@ -204,6 +207,7 @@ if (prm.apprV === undefined && prm.def && +prm.def.apprNm === 3 && +prm.def.exit
 Object.keys(DEFAULT_PARAMS).forEach(k => { if (prm[k] === undefined) prm[k] = clone(DEFAULT_PARAMS[k]); });
 prm.def = Object.assign({}, DEFAULT_PARAMS.def, typeof prm.def === 'object' && prm.def ? prm.def : {});
 if (!Array.isArray(prm.canopies) || !prm.canopies.length) prm.canopies = clone(DEFAULT_PARAMS.canopies);
+prm.canopies.forEach(c => { if ((c.osoFt == null || c.osoFt === '') && CAN_OSO[c.id] != null) c.osoFt = CAN_OSO[c.id]; }); /* v0.94.0 : voiles déjà enregistrées */
 if (!prm.noPbo) { /* v0.4.0 : la PBO d'origine est retirée des données enregistrées (une fois) */
   const keep = prm.canopies.filter(c => !(c.id === 'pbo' && c.name === 'PBO')); prm.canopies = keep.length ? keep : clone(DEFAULT_PARAMS.canopies); prm.noPbo = true;
 }
@@ -3104,7 +3108,7 @@ function renderIsvTab() {
         `<label>Temps de sortie (s)</label><input class="pdtin" inputmode="decimal" value="${fmt1(+p.dt)}">` + `</div>` +
         `<div class="pr2"><label>Ouvreur de sécurité (ft)</label><input class="poso" inputmode="numeric" value="${esc(String(paraOso(p)))}"></div>`; /* v0.45.0 (Henri) : hauteur de déclenchement par para */
       li.querySelector('.pname').addEventListener('change', e => { p.name = e.target.value.trim(); persist(); draw(); });
-      li.querySelector('.pcan').addEventListener('change', e => { p.canopy = e.target.value; changed(); });
+      li.querySelector('.pcan').addEventListener('change', e => { p.canopy = e.target.value; p.osoFt = canOso(p.canopy); changed(); renderIsvTab(); }); /* v0.94.0 : changer de voile reprend l'ouvreur par défaut de la voile */
       li.querySelector('.pmte').addEventListener('change', e => { const t = e.target.value.trim().replace(',', '.'); if (t !== '' && !(+t >= 30 && +t <= 400)) { toast('MTE refusée (30 à 400 kg)'); e.target.value = p.mte; return; } p.mte = t === '' ? MTE_DEF : +t; e.target.value = p.mte; changed(); });
       li.querySelector('.poso').addEventListener('change', e => { const t = e.target.value.trim().replace(',', '.'); if (t !== '' && !(+t >= 0 && +t <= 20000)) { toast('Valeur refusée (0 à 20 000 ft)'); e.target.value = paraOso(p); return; } p.osoFt = t === '' ? osoDef() : Math.round(+t); e.target.value = p.osoFt; changed(); });
       li.querySelector('.pdel').addEventListener('click', async () => { if (I.team.length < 2) return toast('Il faut au moins un para'); if (!(await ask(`Retirer le para ${pName(i)} ?`))) return; I.team = I.team.filter(x => x.id !== p.id); changed(); });
@@ -3826,6 +3830,7 @@ function renderCans() { /* v0.63.0 (Henri, 02/12) : une fiche par voile (modèle
     const others = P.pool > 1 ? ` — moyenne de ${P.n} mesure${P.n > 1 ? 's' : ''} du modèle « ${esc(P.model)} » (toutes tailles, ramenées à ${fmtInt(+c.surf || 0)} ft²)` : ` — ${P.n} mesure${P.n > 1 ? 's' : ''}`;
     li.innerHTML = `<div class="ch"><input class="cn" value="${esc(c.name)}" placeholder="Nom"><button class="cdel" title="Supprimer la voile">🗑</button></div>
       <div class="grid2"><div><label>Modèle</label><input class="cmod" value="${esc(c.model || '')}"></div><div><label>Surface (ft²)</label><input class="csurf" inputmode="numeric" value="${+c.surf > 0 ? fmtInt(+c.surf) : ''}"></div></div>
+      <div class="grid2"><div><label>Ouvreur de sécurité par défaut (ft)</label><input class="coso" inputmode="numeric" value="${fmtInt(canOso(c.id))}"></div><div></div></div>
       <div class="cperf">À 1 000 m et 150 kg : ${pf}, ${pl}${others}.</div>
       <div class="csub">Mesures de cette voile</div><ul class="cmes"></ul>
       <div class="grid2"><button class="cimp">⬇︎ Importer des traces</button><button class="cman">✏️ Mesure à la main</button></div>`;
@@ -3837,6 +3842,7 @@ function renderCans() { /* v0.63.0 (Henri, 02/12) : une fiche par voile (modèle
     li.querySelector('.cn').addEventListener('change', e => { c.name = e.target.value.trim() || c.name; saveProfile(); changed(); renderCans(); });
     li.querySelector('.cmod').addEventListener('change', e => { c.model = e.target.value.trim(); saveProfile(); canDeriveAll(); changed(); renderCans(); });
     li.querySelector('.csurf').addEventListener('change', e => { const v = numIn(e.target); if (e.target.value.trim() !== '' && !(v >= 50 && v <= 2000)) { toast('Surface refusée (50 à 2 000 ft²)'); e.target.value = +c.surf > 0 ? fmtInt(+c.surf) : ''; return; } c.surf = e.target.value.trim() === '' ? null : v; saveProfile(); canDeriveAll(); changed(); renderCans(); });
+    li.querySelector('.coso').addEventListener('change', e => { const v = numIn(e.target); if (!(v >= 0 && v <= 20000)) { toast('Valeur refusée (0 à 20 000 ft)'); e.target.value = fmtInt(canOso(c.id)); return; } c.osoFt = Math.round(v); saveProfile(); toast(`${c.name} : ouvreur ${fmtInt(c.osoFt)} ft pour les nouveaux paras (les paras déjà saisis gardent le leur)`); });
     li.querySelector('.cimp').addEventListener('click', () => mesImport(c));
     li.querySelector('.cman').addEventListener('click', () => mesEdit(c, null));
     li.querySelector('.cdel').addEventListener('click', async () => {
