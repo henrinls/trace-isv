@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.10';
+const VERSION = '0.94.11';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3529,7 +3529,11 @@ function drawCut(cvO, so) { /* v0.91.6 : cvO / so = canevas et taille hors écra
   if (so) { g.fillStyle = '#141414'; g.fillRect(0, 0, so.w, so.h); }
   const G = cutGeom(so), { X, Y, W, H, pad } = G;
   g.font = '10px -apple-system,system-ui,sans-serif'; g.fillStyle = '#999'; g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
-  const sy = niceStep(G.hi - G.lo, 4); for (let v = Math.ceil(G.lo / sy) * sy; v <= G.hi; v += sy) { const y = Y(v); g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke(); g.textAlign = 'right'; g.fillText(fmtInt(Math.round(v) || 0) + ' m', pad.l - 4, y + 3); }
+  /* v0.94.11 (Henri, 25/12 : coupe de la mesure à Solenzara, « point le plus haut 105 m » alors que le graphe culminait vers 95 m) :
+     le graphe est tracé en hauteur au-dessus du sol de la ZMT (c.e0) ; sur la trace c'est voulu (hauteurs de la trace), mais la coupe de
+     la mesure parle d'altitudes → ses graduations sont maintenant en altitude, comme le texte et le curseur. */
+  const sy = niceStep(G.hi - G.lo, 4), off = c.mode === 'trace' ? 0 : c.e0;
+  for (let a = Math.ceil((G.lo + off) / sy) * sy; a <= G.hi + off; a += sy) { const y = Y(a - off); g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke(); g.textAlign = 'right'; g.fillText(fmtInt(Math.round(a) || 0) + ' m', pad.l - 4, y + 3); }
   /* v0.66.13 (Henri, coupe de 70 m sur iPhone : « 0,07 km » coupé à droite, étiquettes collées) : le pas grandit (1, 2, 5…) jusqu'à ce que les étiquettes tiennent
      côte à côte ; une étiquette qui déborderait d'un bord est calée sur ce bord */
   const spanKm = (c.v1 - c.v0) / 1000, lab = (v, d) => v.toFixed(d).replace('.', ',') + ' km', decOf = x => x < 0.1 ? 2 : x < 1 ? 1 : 0, nextNice = x => { const e = Math.pow(10, Math.floor(Math.log10(x) + 1e-9)), m = Math.round(x / e); return (m < 2 ? 2 : m < 5 ? 5 : 10) * e; };
