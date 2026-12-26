@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.32';
+const VERSION = '0.94.33';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2133,7 +2133,7 @@ function draw(light) {
   const zclk = (t, g, col) => e => { let pl = null; try { pl = placing; } catch (x) {} if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; } if (Date.now() < suppressClickUntil) return; selSet(selAip(t, g, col)); };
   const flat = p => [].concat(...p.map(a => [a[0], a[1]])), limT = (lo, hi) => `${lo || '?'} / ${hi || '?'}`;
   current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const out = supOut(z), kc = z.sup ? (out ? '#9e9e9e' : C_AIP) : (LAYER_KINDS[ln.kd] || layerKind(z)).c, nm = ln.n || z.name || 'ZRT', num = z.sup ? `SUP AIP ${z.sup.num || ''}`.trim() : '', per = z.sup ? (out ? 'hors période' : 'valable') + ' ' + ZF.supPeriod(z.sup) : '';
-    (ln.ex || []).forEach(e => { if (!e.p || e.p.length < 3) return; L.polygon(e.p, { color: '#bdbdbd', weight: 1.5, dashArray: '2 5', fill: true, fillColor: '#000', fillOpacity: .12, interactive: false }).addTo(fig);
+    (ln.ex || []).forEach(e => { if (!e.p || e.p.length < 3) return; L.polygon(e.p, { color: '#fff', weight: 2.5, opacity: .9, dashArray: '3 6', fill: true, fillColor: '#000', fillOpacity: .22, interactive: false }) /* v0.94.33 : gris fin 1,5 px quasi invisible sur la photo satellite (capture d'Henri) → blanc 2,5 px, fond plus sombre */.addTo(fig);
       const g = flat(e.p), t = z.sup ? `Volume exclu · de ${nm}${num ? ' ' + num : ''} · ${limT(e.lo, e.hi)}${per ? ' · ' + per : ''}` : '';
       if (t && !placing) aipHitLine(g, t, '#bdbdbd', zclk(t, g, '#bdbdbd'), e.p.map(q => L.latLng(q[0], q[1])));
       edgeLabel(e.p, `<b style="color:#bdbdbd">exclu de ${esc(ln.n || 'la ZRT')}</b><br>${esc(limT(e.lo, e.hi))}`, 7.5 * 24, t ? zclk(t, g, '#bdbdbd') : undefined); });
