@@ -31,11 +31,11 @@ Dans le code, un « lieu » s'appelle encore `zone` (`current`, `zones`, `loadZo
 
 ## Publier une version (ce qui est propre à trace-isv)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
-- Numéro (aujourd'hui 0.94.38) : `perl -pi -e "s/\?v=0\.94\.38/?v=X/g; s/'0\.94\.38'/'X'/g; s/isv-app-v0\.94\.38/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
+- Numéro (aujourd'hui 0.94.39) : `perl -pi -e "s/\?v=0\.94\.39/?v=X/g; s/'0\.94\.39'/'X'/g; s/isv-app-v0\.94\.39/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
 - Nouveau fichier JS : l'appli autonome reprend d'elle-même les scripts d'index.html.
 - `node --check` : un `//` collé dans une ligne longue avale la suite, préférer `/* */`.
 - Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement, au format téléphone (`mobile=True`) dès que l'écran est touché ; pour un bug, il échoue sur l'ancienne version.
-- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 3 groupes parallèles, un `ISV_PORT` différent par groupe : 65 tests en 4 min environ. Le serveur local reste ouvert après les tests : l'arrêter.
+- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 3 groupes parallèles, un `ISV_PORT` différent par groupe : 66 tests en 4 min environ. Le serveur local reste ouvert après les tests : l'arrêter.
 
 ## Fichiers communs : ce qui est propre à trace-isv
 La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dans le `CLAUDE.md` du dossier parent. Ici :
@@ -76,6 +76,8 @@ La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dan
 Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du dossier parent ; « règle commune » y renvoie, avec ici le seul détail propre à l'appli.
 - `window.X = …` quand X est déjà le nom d'une fonction du script → récursion infinie (bug `selPower`, v0.94.31).
 - Leaflet : jamais `position:relative` sur la classe d'une icône `divIcon`.
+- **Bandeau jaune** (règle commune) : ici `setBanner(texte, titre, rouge)`. Un bandeau **sans titre** est celui d'un autre mode (point des vents, calage de photo) : `bannerHeld()` le protège dans `updateInfo()` (v0.94.39). Toute consigne de l'appli a donc un titre.
+- **Rechargement après mise à jour** (règle commune) : `busyNow()`, `BUSY_WINS`, import (`ZFbusy`) et vérification d'un SUP AIP compris (v0.94.39).
 - Toute fenêtre flottante passe au-dessus de `#top` (z-index > 1000) ; tout menu en bas de la colonne de gauche masque le bandeau d'étape (`syncStepBar`).
 - `status()` de zfiles-ui vide `#zfStatus` : remettre chez lui tout bloc déplacé dedans avant.
 - Variables lues par `draw()` dès le chargement : `var`, pas `let` (zone morte) ; `STEPS` est déclaré en fin de fichier.

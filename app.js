@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.38';
+const VERSION = '0.94.39';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2386,9 +2386,13 @@ function figurePoints() {
   }
   return pts.map(p => ({ lat: p.lat, lng: p.lng }));
 }
+/* v0.94.39 : point des vents (windpick.js) et calage d'une photo (fonds.js) se servent du bandeau sans passer par placing. updateInfo(), appelé à chaque
+   redessin (zoom compris), remplaçait leur consigne par une alerte de calcul ou l'effaçait. Une consigne sans titre vient de ces modes : on n'y touche pas. */
+var bannerOther = false;
+function bannerHeld() { return (typeof WindPick !== 'undefined' && WindPick.isActive()) || (bannerOther && !$('banner').classList.contains('hidden')); }
 function updateInfo() {
   const I = isv(); let t = null;
-  if (placing) return;
+  if (placing || bannerHeld()) return;
   let ti = null;
   if (I.link && !teamPlaced(I)) {
     return setBanner(null); } /* v0.64.1 (Henri, 08/12) : plus de consigne de guidage dans le bandeau du haut (« Pose la ZMT, puis le PTU », « Pose le PTU », et les mêmes pour une équipe) : le pas à pas le dit déjà. Le bandeau du haut ne sert plus qu'aux poses en cours et aux alertes de calcul. */
@@ -2404,7 +2408,7 @@ function updateInfo() {
 function $(id) { return document.getElementById(id) || document.createElement('div'); }
 /* v0.35.7 (Henri : bandeaux trop gros) : titre court + bouton ⓘ ; l'explication s'affiche dans une bulle SOUS le bandeau du haut */
 let bannerShut = null; /* v0.35.9 : consigne fermée par sa croix ; elle ne revient que si le texte change */
-function setBanner(t, title, bad) { const b = $('banner'); hideBannerInfo();
+function setBanner(t, title, bad) { const b = $('banner'); hideBannerInfo(); bannerOther = !!t && !title;
   let pl = null; try { pl = placing; } catch (e) {}
   if (t !== bannerShut) bannerShut = null;
   b.classList.toggle('bad', !!bad);
@@ -5230,12 +5234,21 @@ if (sol && sol.ok) setTimeout(fitFigure, 60);
 ensureWx(false); refreshPtuElev();
 window.addEventListener('online', () => { ensureWx(false); refreshPtuElev(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ensureWx(false); });
+/* v0.94.39 : ce qu'un rechargement ferait perdre (repris de vecteur-largage). Avant, seule la fenêtre #dialog était surveillée : l'appli pouvait se recharger
+   pendant « Nouvelle zone », le calage d'une photo, l'import d'un fond de carte… Toute nouvelle fenêtre ou tâche à ne pas couper s'ajoute ici. */
+const BUSY_WINS = ['dialog', 'chDlg', 'expDlg', 'gpxDlg', 'nzDlg', 'mesDlg', 'ptEdit', 'calBox', 'calChk', 'zfBlack', 'zfDlg', 'pdfReady', 'pdfView', 'txtView'];
+function busyNow() {
+  const shown = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && e.style.display !== 'none'; }, a = document.activeElement;
+  return BUSY_WINS.some(shown) || !!placing || ptOpen || !!suspended || meas.active || bannerHeld() || (typeof LPMove !== 'undefined' && LPMove.active) // point attendu sur la carte
+    || !!document.querySelector('.lifting') || Object.keys(dlProgress).length > 0 || !!$('btnPdf').disabled || !!$('btnPassPdf').disabled || !!(window.ZFbusy && window.ZFbusy()) || !!(window.ZF && window.ZF.verifying) // glissement, hors-ligne, PDF en préparation
+    || !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox'); // saisie en cours
+}
 // Mise à jour automatique : vérifie une nouvelle version à chaque retour sur l'appli et recharge dès qu'elle est installée
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
-  // Nouvelle version installée : recharger, mais jamais pendant qu'une question est affichée (sinon la réponse est perdue et la question revient)
-  const reloadWhenFree = () => { const d = document.getElementById('dialog'); if (d && !d.classList.contains('hidden')) { setTimeout(reloadWhenFree, 400); return; } location.reload(); };
+  // Nouvelle version installée : recharger, mais jamais pendant une question ou un travail en cours (busyNow), sinon il serait perdu
+  const reloadWhenFree = () => { if (busyNow()) { setTimeout(reloadWhenFree, 400); return; } location.reload(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; reloadWhenFree(); } });
   navigator.serviceWorker.register('sw.js').then(reg => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
