@@ -41,7 +41,7 @@ Applis : trace-isv, setup-psv, prepo-pa, vecteur-largage (dépôts henrinls/…)
 - Identiques dans les 4 : clubs.js, lpmove.js, mypos.js, terrain.js, tiles.js, undo.js, windpick.js, wmm.js.
 - geo.js : identique à prepo-pa et vecteur-largage ; setup-psv a en plus `turnGeom`.
 - pdfview.js : version de trace-isv avec `saSrc` (appli autonome) ; les 3 autres sont identiques entre elles.
-- fonds.js : se dit identique, mais trace-isv a 2 lignes à part (message « Pose d'abord la ZMT », et `renderBgUi()` de la v0.91.1, pas encore reporté dans les 3 autres).
+- fonds.js : identique sauf une ligne propre à trace-isv (message « Pose d'abord la ZMT : le lieu se crée avec ») ; la correction v0.91.1 (`renderBgUi()`) est reportée partout depuis le 26/12 (PSV 3.41.2, PA 1.24.1, largage 0.31.2).
 
 ## Vocabulaire (celui d'Henri, à respecter dans l'appli)
 - ZMT = zone de mise à terre (appartient au lieu) ; **le** PTU = point d'entrée ; **la** PTU = prise de terrain en U (« Sens de la PTU »).
