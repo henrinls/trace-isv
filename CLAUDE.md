@@ -3,12 +3,8 @@
 Appli web (PWA, sans serveur ni compilation) de préparation d'une ISV (infiltration sous voile) : trace à suivre sous voile, calculée à rebours depuis le PTU, vecteur de largage, zone de relaxation, zones de posé, relief, espace aérien, Briefing, PDF, GPX.
 En ligne : https://henrinls.github.io/trace-isv/ (GitHub Pages, branche main). Auteur et utilisateur : Henri. Textes de l'appli et commentaires en français.
 
-Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri et chaque piège rencontré (court, vérifié dans le code). Le dépôt est public : jamais de jeton, de mot de passe ni d'information personnelle.
-
-## Début de session
-1. Sur le Mac d'Henri, un seul emplacement : `trace-isv/trace-isv` dans son dossier « 07-Applis para (conception) » (les autres applis de même). Jamais de travail dans un dossier temporaire ; ne pas toucher à ses autres fichiers. Copie temporaire trouvée : vérifier qu'elle n'a rien de non commité ni de non poussé, ne pas la supprimer sans son accord.
-2. `git status` (modifications non commitées : le dire à Henri avant de continuer), `git pull`, puis lire ce fichier.
-3. Une autre session peut publier entre-temps : push refusé = `git fetch`, lire ses commits, `git pull --rebase`, relancer les tests concernés, push.
+Ce fichier porte ce qui est propre à trace-isv. Les règles communes aux applis d'Henri (début de session, fichiers communs aux applis carte, étapes pour publier, outils du Mac, manière de travailler avec lui) sont dans le `CLAUDE.md` du dossier « 07-Applis para (conception) » de son Mac, chargé tout seul quand le dépôt est à sa place : `trace-isv/trace-isv`. Dépôt cloné ailleurs, sans ce fichier : le dire à Henri avant toute modification.
+Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège rencontré (court, vérifié dans le code). Le dépôt est public : jamais de jeton, de mot de passe ni d'information personnelle.
 
 ## Rôle des fichiers
 | Fichier | Rôle |
@@ -33,28 +29,19 @@ Ordre de chargement (index.html) : les modules purs, puis zfiles.js, windpick.js
 
 Dans le code, un « lieu » s'appelle encore `zone` (`current`, `zones`, `loadZone`) ; une ISV est `isv()` / `I` ; le résultat du calcul est `sol`.
 
-## Publier une version
-1. Numéro : 3e chiffre = correction ou petit changement ; 2e = nouvelle fonction ou ergonomie visible ; 1er = refonte.
-2. Changer partout l'ancien numéro (ici 0.94.38) : `const VERSION` dans app.js, `APP_CACHE` dans sw.js, tous les `?v=` d'index.html.
-   `perl -pi -e "s/\?v=0\.94\.38/?v=X/g; s/'0\.94\.38'/'X'/g; s/isv-app-v0\.94\.38/isv-app-vX/" index.html sw.js app.js` (marche sur Mac et Linux ; `sed -i` sans suffixe échoue sur Mac) puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
-3. Nouveau fichier JS : l'ajouter à index.html (avec `?v=`) **et** à `APP_FILES` de sw.js. L'appli autonome reprend d'elle-même les scripts d'index.html.
-4. `node --check` sur chaque JS modifié (un `//` collé dans une ligne longue avale la suite : préférer `/* */`).
-5. Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement, au format téléphone (`mobile=True`) dès que l'écran est touché ; pour un bug, il échoue sur l'ancienne version.
-6. `git commit -am "vX : …"` puis `git push`, puis vérifier la publication : `curl -s "https://api.github.com/repos/henrinls/trace-isv/actions/runs?per_page=1" | grep -E '"(head_sha|status|conclusion)"'`, puis `VERSION` dans app.js en ligne (une publication Pages a déjà échoué sans prévenir : sinon commit vide et push).
-7. Dire à Henri : la version, ce qui a changé, la cause du bug, ce que Claude a choisi lui-même, ce qui n'a pas pu être testé.
+## Publier une version (ce qui est propre à trace-isv)
+Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
+- Numéro (aujourd'hui 0.94.38) : `perl -pi -e "s/\?v=0\.94\.38/?v=X/g; s/'0\.94\.38'/'X'/g; s/isv-app-v0\.94\.38/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
+- Nouveau fichier JS : l'appli autonome reprend d'elle-même les scripts d'index.html.
+- `node --check` : un `//` collé dans une ligne longue avale la suite, préférer `/* */`.
+- Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement, au format téléphone (`mobile=True`) dès que l'écran est touché ; pour un bug, il échoue sur l'ancienne version.
+- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 3 groupes parallèles, un `ISV_PORT` différent par groupe : 65 tests en 4 min environ. Le serveur local reste ouvert après les tests : l'arrêter.
 
-### Outils sur le Mac d'Henri (Claude Code)
-- Playwright dans un dossier jetable, hors du dépôt et de ses dossiers, avec son Chrome (`ISV_CHANNEL=chrome`, aucun navigateur à télécharger) : `python3 -m venv $T/pw && $T/pw/bin/pip install playwright numpy pillow`, puis `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …`.
-- Tous les tests en 3 groupes parallèles, un `ISV_PORT` différent par groupe : 65 tests en 4 min environ. Le serveur local reste ouvert après les tests : l'arrêter.
-- Ni `node` ni `gh`. `node --check` : celui de Playwright, `$T/pw/lib/python3*/site-packages/playwright/driver/node`.
-- Accès GitHub dans le trousseau, `git push` marche directement. Refusé pour les identifiants = jeton sans doute expiré : le dire à Henri, ne jamais lui demander de le coller dans la conversation.
-
-## Fichiers communs aux 4 applis carte
-Applis : trace-isv, setup-psv, prepo-pa, vecteur-largage (dépôts henrinls/…). Fichier commun à modifier : le changer seulement ici, puis donner à Henri le texte exact à coller dans les sessions des autres applis ; ne jamais modifier leur dépôt. Une modification d'ergonomie commune se reporte dans les 4 ; une fonction propre à une appli ne se reporte pas ; dans le doute, demander.
-- Identiques dans les 4 : clubs.js, lpmove.js, mypos.js, terrain.js, tiles.js, undo.js, windpick.js, wmm.js.
-- geo.js : identique à prepo-pa et vecteur-largage ; setup-psv a en plus `turnGeom`.
-- pdfview.js : version de trace-isv avec `saSrc` (appli autonome) ; les 3 autres sont identiques entre elles.
-- fonds.js : identique sauf une ligne propre à trace-isv (message « Pose d'abord la ZMT : le lieu se crée avec ») ; la correction v0.91.1 (`renderBgUi()`) est reportée partout depuis le 26/12 (PSV 3.41.2, PA 1.24.1, largage 0.31.2).
+## Fichiers communs : ce qui est propre à trace-isv
+La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dans le `CLAUDE.md` du dossier parent. Ici :
+- fonds.js : une ligne propre à trace-isv (message « Pose d'abord la ZMT : le lieu se crée avec »), à garder quand le fichier est recopié.
+- pdfview.js : version propre à trace-isv (`saSrc`, appli autonome).
+- showmenu.js, bgfiles.js, calib.js, wind.js, barb.js : n'existent pas ici.
 
 ## Vocabulaire (celui d'Henri, à respecter dans l'appli)
 - ZMT = zone de mise à terre (appartient au lieu) ; **le** PTU = point d'entrée ; **la** PTU = prise de terrain en U (« Sens de la PTU »).
@@ -97,6 +84,3 @@ Applis : trace-isv, setup-psv, prepo-pa, vecteur-largage (dépôts henrinls/…)
 - Ne pas remettre le texte des zones de SUP AIP dans `aipDraw` (doublon, v0.94.32).
 - À chaque suppression d'un élément d'interface, chercher (grep) les textes d'aide qui le citent.
 - Python : jamais `open(f,'w').write(open(f).read()…)` (fichier vidé avant lecture).
-
-## Manière de travailler avec Henri
-En français. Il dicte : corriger la dictée sans le dire. Être franc et bref, commentaires avant le livrable. S'il veut seulement discuter : pas de code. Dire quand un choix est de Claude ; une valeur arbitraire va dans Param. Bug vu en passant : le corriger et le dire. Ne jamais envoyer de mail ni supprimer sur son Mac sans son accord explicite.
