@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.36';
+const VERSION = '0.94.37';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1262,7 +1262,7 @@ var relief = null, reliefT = 0, reliefSeq = 0, reliefOff = false;
 var relKeyMem = { s: null, x: '', k: '' }, relPend = false;
 const C_REL = '#ff8c00', REL_MAX = 24000;
 const relIcon = L.divIcon({ className: 'tri trio', iconSize: [22, 20], iconAnchor: [11, 13], html: '<span></span>' });
-const sautName = p => `SAUT-${Math.round(p.dA)}`;
+const sautName = p => `MARCHE-${Math.round(p.dA)}`; /* v0.94.37 (Henri) : « MARCHE », pas « SAUT » (le saut, c'est la sortie de l'avion : confusion) */
 /* consigne du point SAUT : ce qu'il y a à perdre, sur la distance qui reste jusqu'au PTU le long de la trace (choix de Claude pour « sur n km ») */
 function sautRule(p) { const T = sol.trace; let i = T.indexOf(p), d = 0; if (i < 0) i = T.findIndex(q => q.saut === 1 && q.ha === p.ha); for (let k = Math.max(1, i + 1); k < T.length; k++) d += Calc.dist(T[k - 1], T[k]);
   return `${fmtInt(p.dA)} m à perdre sur ${d >= 9950 ? Math.round(d / 1000) : fmt1(d / 1000)} km`; }
@@ -1350,15 +1350,15 @@ function relBrief() { if (reliefOff || !sol || !sol.ok) return ''; const r = rel
   const L0 = r.parts.reduce((a, P) => a + (P.s1 - P.s0), 0);
   return `<b class="warn">⚠️ Relief : la trace passe à moins de ${fmtInt(r.mg)} m du terrain sur ${fmt1(Math.max(0.1, L0 / 1000))} km${r.parts.length > 1 ? ` (${r.parts.length} portions)` : ''} · il manque ${fmtInt(r.miss)} m au pire endroit.</b> <button class="seept seerel">🗺 Voir sur la carte</button>`; }
 /* appui sur un point SAUT de la carte : le supprimer (la trace redescend ; le contrôle du relief repart) */
-async function sautTap(p) { const I = isv(), r = await choose(`${sautName(p)} : la trace est remontée de ${fmtInt(p.dA)} m en amont de ce point pour passer le relief. ${sautRule(p)}.`, [['del', 'Supprimer ce SAUT']]);
-  if (r !== 'del') return; I.sauts = (I.sauts || []).filter(j => Math.round(+j.ha) !== Math.round(p.ha)); if (!I.sauts.length) delete I.sauts; solKey = null; changed(); toast('SAUT supprimé : la trace est redescendue'); }
+async function sautTap(p) { const I = isv(), r = await choose(`${sautName(p)} : la trace est remontée de ${fmtInt(p.dA)} m en amont de ce point pour passer le relief. ${sautRule(p)}.`, [['del', 'Supprimer cette MARCHE']]);
+  if (r !== 'del') return; I.sauts = (I.sauts || []).filter(j => Math.round(+j.ha) !== Math.round(p.ha)); if (!I.sauts.length) delete I.sauts; solKey = null; changed(); toast('MARCHE supprimée : la trace est redescendue'); }
 /* --- Corriger : les trois boutons --- */
 const relRd = () => Math.max(1, Math.round(+prm.relRound || 10));
 async function relFix() {
   if (document.body.classList.contains('relbusy')) return; const r = relNow(); if (!r || !r.ok || !r.parts.length) { toast('Relief : rien à corriger'); return; }
   const I = isv(), rd = relRd(), up = Math.ceil(r.miss / rd) * rd, L0 = r.parts.reduce((a, P) => a + (P.s1 - P.s0), 0), pass = !!(passInfo(I) || I.link);
   const pr = choose(`Relief : la trace passe à moins de ${fmtInt(r.mg)} m du terrain sur ${fmt1(Math.max(0.1, L0 / 1000))} km ; il manque ${fmtInt(r.miss)} m au pire endroit. Corrige à la main (rentrer, déplacer ou pivoter le vecteur) ou d'un bouton :`,
-    [['up', 'Remonter la trace (point SAUT)'], ['ptu', `Monter le PTU d'au moins ${fmtInt(up)} m`]].concat(pass ? [] : [['cap', 'Changer de cap para']]));
+    [['up', 'Remonter la trace (point MARCHE)'], ['ptu', `Monter le PTU d'au moins ${fmtInt(up)} m`]].concat(pass ? [] : [['cap', 'Changer de cap para']]));
   try { $('chBtns').querySelectorAll('button').forEach(b => b.classList.remove('primary')); } catch (e) {} /* trois solutions à égalité : pas de bouton mis en avant */
   const k = await pr;
   if (k === 'up') return relFixUp(); if (k === 'ptu') return relFixPtu(); if (k === 'cap') return relFixCap();
@@ -1387,7 +1387,7 @@ async function relFixUp() {
   relBusy(false);
   if (fail || !r || !r.ok) { I.sauts = JSON.parse(keep); if (!I.sauts) delete I.sauts; I.manual = keepM; solKey = null; changed(); toast(`Impossible de remonter la trace : ${fail || 'relief illisible'}. Essaie le PTU ou le cap para.`); return; }
   relief = Object.assign(r, { key: relKey() }); changed(); relAfter();
-  const names = done.map(j => `SAUT-${Math.round(j.d)}`).join(', ');
+  const names = done.map(j => `MARCHE-${Math.round(j.d)}`).join(', ');
   if (r.parts.length) choose(`Trace remontée (${names}), mais ça ne suffit pas : il manque encore ${fmtInt(r.miss)} m. Essaie aussi le PTU ou le cap para.`, []); else toast(`Trace remontée : ${names}. Le vecteur s'est replacé.`);
 }
 /* (2) MONTER LE PTU : hauteur d'arrivée au PTU relevée de ce qui manque (toute la trace monte, calculée à rebours), recontrôlée, relevée
@@ -3689,7 +3689,7 @@ function drawCut(cvO, so) { /* v0.91.6 : cvO / so = canevas et taille hors écra
       g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; const hw = g.measureText(t).width / 2, tx = Math.max(pad.l + hw + 2, Math.min(W - pad.r - hw - 2, x)), ty = Math.max(pad.t + 11, y - 15); g.strokeText(t, tx, ty); g.fillStyle = col; g.fillText(t, tx, ty); g.font = '10px -apple-system,system-ui,sans-serif'; });
     sumRejNow().forEach(q => { const d = cutDOf(q); if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(q.z - c.e0); /* v0.73.0 : sommets écartés, en gris */
       g.fillStyle = '#9a9a9a'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y + 4); g.lineTo(x - 7, y + 4); g.closePath(); g.fill(); g.stroke(); }); /* v0.73.2 (Henri) : plus d'étiquette sous les écartés, la raison n'intéresse pas */
-    stepsD.forEach(sd => { if (sd.d < c.v0 - 1 || sd.d > c.v1 + 1) return; const x = Math.max(pad.l + 34, Math.min(W - pad.r - 34, X(sd.d))), y = Y(sd.a) - 9, t = `SAUT-${Math.round(sd.dA)}`; g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = '#ff3fb4'; g.fillText(t, x, y); g.font = '10px -apple-system,system-ui,sans-serif'; });
+    stepsD.forEach(sd => { if (sd.d < c.v0 - 1 || sd.d > c.v1 + 1) return; const x = Math.max(pad.l + 34, Math.min(W - pad.r - 34, X(sd.d))), y = Y(sd.a) - 9, t = `MARCHE-${Math.round(sd.dA)}`; g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(t, x, y); g.fillStyle = '#ff3fb4'; g.fillText(t, x, y); g.font = '10px -apple-system,system-ui,sans-serif'; });
     g.fillStyle = '#ff3fb4'; if (c.v0 < 1) { g.textAlign = 'left'; g.fillText(`OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}`, X(0) + 3, Y(c.pts[0].h) - 4); } if (c.v1 > c.tot - 1) { g.textAlign = 'right'; g.fillText('PTU', X(c.tot) - 3, Y(c.pts[c.pts.length - 1].h) - 4); } }
   /* curseur */
   cutPin(c.lock && c.cur != null && c.pts[c.cur] ? X(c.pts[c.cur].d) : null);
@@ -4635,7 +4635,7 @@ function roadmapText() {
   let j0 = 0, f0 = 1; const cutS = +s.slide > 1 && s.attachOuv ? +s.slide : 0;
   if (cutS) { let c = 0; for (let i = 1; i <= n; i++) { const L = Calc.dist(T[i - 1], T[i]); if (c + L > cutS + 1) { j0 = i; f0 = (c + L - cutS) / L; break; } c += L; } }
   const R = j0 ? [{ name: 'OUV', h: s.hOpen, a: altiAt(s.attachOuv, s.hOpen), p: s.attachOuv }] : [];
-  T.forEach((p, i) => { if (i >= j0) R.push({ name: i === 0 && !j0 ? 'OUV' : i === n ? 'PTU' : p.saut === 2 ? sautName(p) : p.saut === 1 ? '  après le saut' : String(Math.round(pha(p))) + miniTag(MI, i), h: p.h, a: i === n ? altiAt(p, p.h) : pha(p), p }); }); /* v0.72.0 : marche = deux lignes (arrivée en haut, SAUT-n ; reprise en bas) ; colonne Hauteur en lecture de l'Alpha (elle était restée en hauteur vraie en v0.69.0) */
+  T.forEach((p, i) => { if (i >= j0) R.push({ name: i === 0 && !j0 ? 'OUV' : i === n ? 'PTU' : p.saut === 2 ? sautName(p) : p.saut === 1 ? '  après la marche' : String(Math.round(pha(p))) + miniTag(MI, i), h: p.h, a: i === n ? altiAt(p, p.h) : pha(p), p }); }); /* v0.72.0 : marche = deux lignes (arrivée en haut, SAUT-n ; reprise en bas) ; colonne Hauteur en lecture de l'Alpha (elle était restée en hauteur vraie en v0.69.0) */
   const above = j0 ? s.hOpen - (s.attachH != null ? s.attachH : s.hOpen) : 0;
   if (above > 20) out.push(`Ouverture ${nb(above)} m au-dessus de la trace (trace à ${nb(s.attachH)} m à cet endroit) : rejoindre les hauteurs des points à la descente rapide.`);
   out.push('');
@@ -5811,7 +5811,7 @@ function selTraceSeg(i) { return { key: 'tr:' + i, alive: () => !!(sol && sol.ok
       return `Segment de ${fmtInt(pha(a))} m à ${fmtInt(pha(b))} m · ${fmtDist(Calc.dist(a, b))} · cap ${hdg(Calc.bearingOf(Calc.toLocal(a, b)))} · trace entière ${fmtDist(tot)}`; } }; }
 function selWp(i) { const MI = traceMini(); return { key: 'wp:' + i, alive: () => !!(sol && sol.ok && sol.trace[i]), label: () => (sol.trace[i].saut ? sautName(sol.trace[i]) : `Point de passage ${fmtInt(pha(sol.trace[i]))}`), col: C_TRACE, geo: () => ({ pt: sol.trace[i] }),
     info: () => { const p = sol.trace[i]; let d = 0; for (let k = 1; k <= i; k++) d += Calc.dist(sol.trace[k - 1], sol.trace[k]); return `Hauteur ${fmtInt(pha(p))} m sol ZMT · à ${fmtDist(d)} de l'ouverture · ${fmtPos(p)}`; },
-    menu: sol.trace[i].saut === 1 ? () => [{ label: '🗑 Supprimer ce SAUT…', fn: () => sautTap(sol.trace[i]) }] : MI[i] != null ? () => [{ label: '⇄ Reculer / avancer le -MINI…', fn: () => miniBack(i) }] : null }; }
+    menu: sol.trace[i].saut === 1 ? () => [{ label: '🗑 Supprimer cette MARCHE…', fn: () => sautTap(sol.trace[i]) }] : MI[i] != null ? () => [{ label: '⇄ Reculer / avancer le -MINI…', fn: () => miniBack(i) }] : null }; }
 function selZx(k) { return { key: 'zx:' + k, alive: () => { const r = zxCalc()[k]; return !!(r && r.ok); }, label: k === 'zdr' ? 'ZDR' : 'ZPN', col: C_TRACE, geo: () => ({ line: zxCalc()[k].line }),
     info: () => { const r = zxCalc()[k]; return k === 'zdr' ? `Zone de descente rapide · du point ${fmtInt(r.h1)} au point ${fmtInt(r.h2)} · ${fmtDist(shpLen(r.line))}` : `Zone de perte de niveau · ${r.pts.length} points · ${fmtDist(shpLen(r.line))}`; },
     menu: () => [{ label: '⚙ Régler (Prépa ISV)', fn: () => zxEdit(k) }] }; }
