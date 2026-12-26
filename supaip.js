@@ -16,7 +16,11 @@
     RE_CMP.lastIndex = 0; while ((m = RE_CMP.exec(txt))) { if (m.index > 0 && /[\d.,]/.test(txt[m.index - 1])) { RE_CMP.lastIndex = m.index + 1; continue; } if (!out.some(c => m.index >= c.i && m.index < c.i + c.n)) push(m, m.index); }
     return out.sort((a, b) => a.i - b.i); }
   const rest = (txt, C) => { let s = txt; C.slice().sort((a, b) => b.i - a.i).forEach(c => { s = s.slice(0, c.i) + ' ' + s.slice(c.i + c.n); }); return s.replace(/[-–—,;:.\s]+/g, ' ').trim(); };
-  function dates(txt) { const out = [], re = /(\d{1,2})\s*(?:er)?\s+([A-Za-zéûÉÛ]{3,9})\.?\s+(\d{4})/g; let m; while ((m = re.exec(txt))) { const mo = MONTHS[m[2].toLowerCase()]; if (mo && +m[1] >= 1 && +m[1] <= 31) out.push(`${m[3]}-${String(mo).padStart(2, '0')}-${String(+m[1]).padStart(2, '0')}`); }
+  /* v0.94.29 (SUP AIP 003/24 : « Du lundi 29 janvier au jeudi 1er février 2024 ») : une date sans année prend celle de la date suivante ;
+     avant, seule la 2de était lue (« valable le 01/02/2024 »). */
+  function dates(txt) { const out = [], re = /(\d{1,2})\s*(?:er)?\s+([A-Za-zéûÉÛ]{3,9})\.?(?:\s+(\d{4}))?/g, raw = []; let m; while ((m = re.exec(txt))) { const mo = MONTHS[m[2].toLowerCase()]; if (mo && +m[1] >= 1 && +m[1] <= 31) raw.push([m[3] || null, mo, +m[1]]); }
+    for (let i = raw.length - 1, y = null; i >= 0; i--) { if (raw[i][0]) y = raw[i][0]; else raw[i][0] = y; }
+    raw.forEach(r => { if (r[0]) out.push(`${r[0]}-${String(r[1]).padStart(2, '0')}-${String(r[2]).padStart(2, '0')}`); });
     const re2 = /(\d{1,2})\/(\d{1,2})\/(\d{4})/g; while ((m = re2.exec(txt))) out.push(`${m[3]}-${String(+m[2]).padStart(2, '0')}-${String(+m[1]).padStart(2, '0')}`); return out; }
   const isLat = s => /^\s*LIMITES?\s+LAT[ÉE]RALES?\s*:?\s*$/i.test(s), isVer = s => /^\s*LIMITES?\s+VERTICALES?\s*:?\s*$/i.test(s);
   const JUNK = /^(SUP AIP|Date de publication|Page \d|©|FR$|EN$|Extrait carte)/i;
@@ -33,10 +37,30 @@
   function zoneName(n) { n = String(n || '').replace(/\s+/g, ' ').trim(); if (!/[a-zà-ÿ]{3}/.test(n) && n.length < 60) return n;
     const re = /\b(Z[RDI]T|TSA|TRA)\b[A-Z0-9À-Ý '’\-\/.]*$/g; let m, last = null; while ((m = re.exec(n))) { last = m; if (m.index === re.lastIndex) re.lastIndex++; }
     const t = last ? last[0].replace(/[\s.\-]+$/, '').trim() : ''; return t.length >= 6 ? t : n; }
+  /* v0.94.29 : points d'un contour, ARCS compris : « arc (anti-)horaire de 2.00 NM de rayon centré sur <centre> » entre le point d'avant et
+     le point d'après → points intermédiaires tous les 5° (anti-horaire = cap décroissant vu du centre). */
+  function ptsOf(L, notes) { const tok = [];
+    L.forEach(l => { const s = l.s, am = /arc\s+(anti[\s-]?horaire|horaire)\s+de\s+([\d.,]+)\s*(NM|km|m)\b[^]*?centr[ée]+\s+sur/i.exec(s), C = coordsIn(s);
+      if (am && C.length) { tok.push({ arc: { ccw: /anti/i.test(am[1]), rM: f(am[2]) * (/NM/i.test(am[3]) ? 1852 : /km/i.test(am[3]) ? 1000 : 1), c: C[C.length - 1] } }); return; }
+      const r = rest(s, C); C.forEach(c => tok.push({ lat: c.lat, lng: c.lng, txt: c.txt })); if (r && notes) notes.push(r); });
+    const out = []; tok.forEach((t, i) => { if (!t.arc) { out.push(t); return; } const a = out[out.length - 1], b = tok.slice(i + 1).find(x => !x.arc); if (!a || !b) { if (notes) notes.push('arc incomplet'); return; }
+      const c = t.arc.c, k = Math.cos(c.lat * Math.PI / 180), ang = p => Math.atan2((p.lng - c.lng) * k, p.lat - c.lat), a0 = ang(a); let a1 = ang(b);
+      if (t.arc.ccw) { while (a1 > a0) a1 -= 2 * Math.PI; } else { while (a1 < a0) a1 += 2 * Math.PI; }
+      const rD = t.arc.rM / 111320, n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (5 * Math.PI / 180)));
+      for (let j = 1; j < n; j++) { const q = a0 + (a1 - a0) * j / n; out.push({ lat: c.lat + rD * Math.cos(q), lng: c.lng + rD * Math.sin(q) / k, txt: '' }); }
+      tok.arcDone = true; });
+    if (tok.arcDone && notes) notes.arcOk = true; return out; }
   function zoneFrom(name, colLines, limTxt, meta) { /* colLines : lignes de la colonne entre les deux titres */
     const z = Object.assign({ name: zoneName(name), pts: [], notes: [], warn: [] }, limits(limTxt), meta || {}), all = colLines.map(l => l.s).join('\n'); let cen = null;
-    colLines.forEach(l => { const C = coordsIn(l.s), r = rest(l.s, C); C.forEach(c => z.pts.push({ lat: c.lat, lng: c.lng, txt: c.txt })); if (r) z.notes.push(r); });
-    const cm = /cercle\s+de\s+([\d.,]+)\s*(NM|km|m)\s+de\s+rayon/i.exec(all.replace(/\n/g, ' ')), arc = /\barc\b/i.test(all);
+    /* v0.94.29 (SUP AIP 003/24 DSV Solenzara) : « A l'exclusion de la zone … aux limites verticales SFC / 5000ft AMSL et aux limites
+       latérales suivantes : » → ce qui suit est un VOLUME EXCLU (z.ex), plus mélangé au contour de la zone (13 points au lieu de 7). */
+    const iEx = colLines.findIndex(l => /\bexclusion\b/i.test(l.s));
+    if (iEx >= 0) { const exL = colLines.slice(iEx + 1), head = colLines[iEx].s, lm = /\b(SFC|GND|FL\s*\d{2,3}|\d{3,5}\s*ft(?:\s*AMSL|\s*ASFC)?)\s*\/\s*(FL\s*\d{2,3}|\d{3,5}\s*ft(?:\s*AMSL|\s*ASFC)?|UNL)/i.exec(head);
+      colLines = colLines.slice(0, iEx); const e = { pts: ptsOf(exL, []), lo: lm ? lm[1].trim() : '', hi: lm ? lm[2].trim() : '', txt: head.replace(/\s+/g, ' ').trim() };
+      if (e.pts.length > 1) { const a = e.pts[0], b = e.pts[e.pts.length - 1]; if (Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lng - b.lng) < 1e-6) e.pts.pop(); }
+      z.ex = [e]; if (!lm) z.warn.push('limites verticales du volume exclu non lues'); if (e.pts.length < 3) z.warn.push('volume exclu : moins de 3 points lus'); }
+    z.pts = ptsOf(colLines, z.notes); if (z.notes.arcOk) z.arcOk = true;
+    const allM = colLines.map(l => l.s).join('\n'), cm = /cercle\s+de\s+([\d.,]+)\s*(NM|km|m)\s+de\s+rayon/i.exec(allM.replace(/\n/g, ' ')), arc = /\barc\b/i.test(allM) && !z.arcOk;
     if (cm && z.pts.length === 1 && !arc) { cen = z.pts[0]; const rM = f(cm[1]) * (/NM/i.test(cm[2]) ? 1852 : /km/i.test(cm[2]) ? 1000 : 1); z.circle = { c: { lat: cen.lat, lng: cen.lng }, rM, txt: cm[0] }; z.pts = circle(cen, rM).map(p => Object.assign(p, { txt: '' })); z.notes = z.notes.filter(n => !/cercle|rayon|centr/i.test(n)); }
     if (arc) z.warn.push('arc de cercle non lu : contour à corriger à la main');
     if (z.pts.length > 1) { const a = z.pts[0], b = z.pts[z.pts.length - 1]; if (Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lng - b.lng) < 1e-6) z.pts.pop(); else if (!z.circle) z.warn.push('le dernier point ne revient pas au premier (contour refermé par l\'appli)'); }

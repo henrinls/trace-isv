@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.28';
+const VERSION = '0.94.29';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -187,6 +187,7 @@ function upgrade(z) {
   z.isvs.forEach(x => { if (x.link && x.zst === undefined) { const L = z.isvs.find(q => q.id === x.link.to && !q.link); x.zst = x.ptu ? 'ok' : 'todo'; if (L && L.ptu && x.ptu && !x.ozmt && Math.abs(L.ptu.lat - x.ptu.lat) < 1e-5 && Math.abs(L.ptu.lng - x.ptu.lng) < 1e-5) x.zsrc = L.id; } });
   if (!z.isvs.some(i => i.id === z.cur)) z.cur = z.isvs[0].id;
   z.zrt = Array.isArray(z.zrt) ? z.zrt : [];
+  if (window.SupAip && SupAip.zoneName) z.zrt.forEach(r => { if (r && r.sup) (r.lines || []).forEach(l => { if (l && l.n) l.n = SupAip.zoneName(l.n); }); }); /* v0.94.29 : nom des zones de SUP AIP déjà importés, comme à l'import (v0.94.28) */
   layZoneMigrate(z); z.isvs.forEach(i => layMigrate(i, z)); /* v0.90.0 : calques */
   /* v0.64.0 : fichiers de la zone (fond, altitudes, météo) et droits Internet ; zone d'avant la v0.64.0 : ce qu'elle avait (prm.netLegacy) */
   z.files = Array.isArray(z.files) ? z.files : [];
@@ -1563,7 +1564,8 @@ function aipZrtZones() { const d = current.when.slice(0, 10), out = [];
     (z.lines || []).forEach(ln => { if ((ln.kd || z.kind || 'zrt') !== 'zrt' || !ln.c || !ln.p || ln.p.length < 3) return; const g = []; let s = 90, n = -90, w = 180, e = -180;
       ln.p.forEach(a => { g.push(a[0], a[1]); s = Math.min(s, a[0]); n = Math.max(n, a[0]); w = Math.min(w, a[1]); e = Math.max(e, a[1]); });
       const lo = AIP.parseLim(ln.lo), hi = AIP.parseLim(ln.hi);
-      out.push({ id: ln.n || z.name || 'ZRT', t: 'ZRT', k: 'C', nm: z.sup ? `SUP AIP ${z.sup.num || ''}`.trim() : '', g, b: [s, w, n, e], v: [{ lo: lo || ['SFC', 0], hi: hi || ['UNL', 0], nolim: !lo || !hi, hc: '', ht: z.sup ? `valable ${ZF.supPeriod(z.sup)}` : '' }] }); }); });
+      const ex = (ln.ex || []).filter(x => x.p && x.p.length >= 3).map(x => ({ g: [].concat(...x.p.map(a => [a[0], a[1]])), lo: AIP.parseLim(x.lo) || ['SFC', 0], hi: AIP.parseLim(x.hi) || ['UNL', 0] })); /* v0.94.29 : volume exclu de la ZRT */
+      out.push({ ex, id: ln.n || z.name || 'ZRT', t: 'ZRT', k: 'C', nm: z.sup ? `SUP AIP ${z.sup.num || ''}`.trim() : '', g, b: [s, w, n, e], v: [{ lo: lo || ['SFC', 0], hi: hi || ['UNL', 0], nolim: !lo || !hi, hc: '', ht: z.sup ? `valable ${ZF.supPeriod(z.sup)}` : '' }] }); }); });
   return out; }
 function aipKey() {
   const rk = relKey(); if (!rk) return ''; const I = isv(), f = aipFile(), zs = (current.zrt || []).filter(z => z.sup).map(z => z.id + (z.show === false ? 0 : 1) + (z.lines || []).length).join(','); if (!f && !zs) return '';
@@ -2113,8 +2115,13 @@ function draw(light) {
   const I = isv(), SH = current.show; fig.clearLayers(); edgeLab = []; /* SH (v0.45.0) : ce que le bouton Affichage laisse voir */
   // ZRT : affichage seulement
   if (window.drawPower) drawPower(fig, !!SH.power); /* v0.52.0 : lignes électriques (masquées par défaut) */
-  current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const kc = (LAYER_KINDS[ln.kd] || layerKind(z)).c; L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig);
-    if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ /* v0.80.0 : le long d'un contour visible (edgeLabels) */ edgeLabel(ln.p, `<b style="color:${kc}">${esc(ln.n)}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 7.5 * Math.max(String(ln.n).length, ((ln.lo || '?') + ' / ' + (ln.hi || '?')).length)); } }); });
+  /* v0.94.29 (Henri : « l'appli prend le SUP AIP pour une zone interdite ») : une zone de SUP AIP était dessinée en rouge (couleur ZRT des calques),
+     comme une zone P. Maintenant : bleu (zone à faire activer, comme celles de l'AIP) si elle est valable à la date du saut ; gris + « hors
+     période » sinon (elle ne compte pas). Son volume exclu (z.ex) en gris pointillé, avec ses limites verticales. */
+  const supOut = z => { const d = current.when.slice(0, 10); return !!(z.sup && ((z.sup.from && d < z.sup.from) || (z.sup.to && d > z.sup.to))); };
+  current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const out = supOut(z), kc = z.sup ? (out ? '#9e9e9e' : C_AIP) : (LAYER_KINDS[ln.kd] || layerKind(z)).c; (ln.ex || []).forEach(e => { if (!e.p || e.p.length < 3) return; L.polygon(e.p, { color: '#bdbdbd', weight: 1.5, dashArray: '2 5', fill: true, fillColor: '#000', fillOpacity: .12, interactive: false }).addTo(fig); edgeLabel(e.p, `<b style="color:#bdbdbd">exclu de ${esc(ln.n || 'la ZRT')}</b><br>${esc(e.lo || '?')} / ${esc(e.hi || '?')}`, 7.5 * 24); });
+    L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig);
+    if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ /* v0.80.0 : le long d'un contour visible (edgeLabels) */ edgeLabel(ln.p, `<b style="color:${kc}">${esc(ln.n)}${out ? ' (hors période)' : ''}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 7.5 * Math.max(String(ln.n).length, ((ln.lo || '?') + ' / ' + (ln.hi || '?')).length)); } }); });
   drawImpLayers(SH); /* v0.90.0 : calques importés de l'ISV */
   // ZMT et PTU
   { const zc = SH.ptuc !== false && SH.ptu ? zmtOf(I) : null; /* v0.75.0 (Henri) : cercle repère très fin autour de la ZMT, pour poser le PTU à peu près dedans ; aucun contrôle, aucune alerte */ if (zc) L.circle(LL(zc), { radius: Math.max(1, +prm.ptuCircle || 300), color: '#ffd400', weight: 1, opacity: .7, dashArray: '3 6', fill: false, interactive: false }).addTo(fig); }
@@ -5524,7 +5531,7 @@ function syncStepBar() { /* masqué quand la feuille du bas ou la coupe est ouve
   const bar = $('stepBar'), w = $('sumWarn'), busy = (() => { try { return !!(ptOpen || placing || suspended || zxOpen || whenFirst); } catch (e) { return false; } })() /* v0.66.0 : le bandeau de réglage ZDR / ZPN prend la place */, hide = busy || (() => { try { return !!showOpen; } catch (e) { return false; } })() || (!guideOn() && !stepFocus) || !$('sheet').classList.contains('hidden') || !$('cutBox').classList.contains('hidden');
   bar.classList.toggle('off', hide); avoidQuick(bar); if (hide || bar.classList.contains('hidden')) hideStepInfo();
   w.style.bottom = !bar.classList.contains('hidden') && !hide ? `calc(${bar.offsetHeight + 52}px + env(safe-area-inset-bottom))` : '';
-  avoidQuick(w); placeRelWarn(); placeMeasBox();
+  avoidQuick(w); placeRelWarn(); placeMeasBox(); if (window.placeSupBar) window.placeSupBar(); /* v0.94.29 */
 }
 /* v0.72.0 : alerte relief, posée au-dessus du bandeau d'étape et de « la trace a bougé » */
 function placeRelWarn() { const rw = $('relWarn'), bar = $('stepBar'), w = $('sumWarn'); if (!rw || rw.classList.contains('hidden')) return; const on = !bar.classList.contains('hidden') && !bar.classList.contains('off');
