@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.35';
+const VERSION = '0.94.36';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3268,8 +3268,11 @@ function passRelax(X) { const I = X || isv(), PI = passInfo(I); if (!PI) return 
   return { t, pt, label: lab, before: me.green - t, after: me.red != null ? me.red - t : null, slots: PT.map(p => ({ n: p.n, I: p.I, sol: p.sol, a: p.green - t, b: p.red != null ? p.red - t : null })) }; }
 function relOf() { const P = passRelax(); return P ? { pt: P.pt, before: P.before, after: P.after, label: P.label, pass: P } : { pt: sol.relax.pt, before: sol.relax.before, after: sol.relax.after, label: null, pass: null }; }
 /* Dessin des sorties d'une équipe : • (marge) · temps de sortie de chaque para (1er compris, v0.92.0) · (marge) • */
-function sortiesOf(I, html) { const sx = v => `${fmt1(v)}s`, parts = [`(${sx(+I.tGreen)})`].concat(I.team.map(p => sx(+p.dt))).concat([`(${sx(+I.tRed)})`]);
-  return html ? `<span style="color:${C_GREEN_DOT}">•</span> ${parts.join(' · ')} <span style="color:${C_RED_DOT}">•</span>` : `• ${parts.join(' · ')} •`; }
+/* v0.94.36 (Henri, 26/12) : chaque « · » est un para qui sort. Le 1er sort après la marge du vert ET son propre temps de sortie : pas de point entre
+   (4s) et 3s. Avant : « • (4s) · 3s · 5s … · (10s) • » (un point de trop après la marge). Maintenant : « • (4s) 3s · 5s · … · 5s · (10s) • ». */
+function sortiesOf(I, html) { const sx = v => `${fmt1(v)}s`, T = I.team.map(p => sx(+p.dt)), g = `(${sx(+I.tGreen)})`, r = `(${sx(+I.tRed)})`;
+  const mid = T.length ? `${g} ${T.join(' · ')} · ${r}` : `${g} ${r}`;
+  return html ? `<span style="color:${C_GREEN_DOT}">•</span> ${mid} <span style="color:${C_RED_DOT}">•</span>` : `• ${mid} •`; }
 /* … et d'un passage : les équipes à la suite, avec entre CROCHETS le délai entre le rouge d'une équipe et le vert de la suivante */
 function sortiesPass(I, html) { return passTeams(I).map((X, k) => (k ? `[${fmt1(+X.link.delay || 0)}s] ` : '') + sortiesOf(X, html)).join(' '); }
 function volRows() { // [libellé, valeur, mis en évidence] — sert à l'écran et au PDF
