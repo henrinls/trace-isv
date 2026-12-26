@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.15';
+const VERSION = '0.94.16';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1953,7 +1953,8 @@ async function proposeSummits() {
   await openCut();
   const t = keep.length ? `${keep.length} sommet${keep.length > 1 ? 's' : ''} retenu${keep.length > 1 ? 's' : ''}${had ? ` (dont ${had} déjà posé${had > 1 ? 's' : ''})` : ''}` : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m';
   const msg = `${t}${rej.length ? `, ${rej.length} écarté${rej.length > 1 ? 's' : ''} (en gris)` : ''}. Appui sur un sommet pour le supprimer${rej.length ? ', sur un sommet gris pour l\'ajouter' : ''}.`;
-  toast(msg); if (cutData) $('cutInfo').textContent = msg; }
+  /* v0.94.16 (Henri, 26/12) : le message s'affichait deux fois (bulle + texte de la coupe), la bulle cachant les sommets → bulle seulement si la coupe est fermée */
+  if (cutData) $('cutInfo').textContent = msg; else toast(msg); }
 const sumRejNow = () => (sumProp && sol && sol.ok && sumProp.sig === traceSig() ? sumProp.rej : []);
 async function sumTap(S) { const k = await choose(`${pointLabel(S)} : sommet à ${fmtInt(S.elev)} m. Le supprimer ?`, [['del', 'Supprimer ce sommet']]);
   if (k !== 'del') return; delPoint(S); syncSumWarn(); try { syncSteps(); } catch (e) {} if (cutData) { drawCut(); cutText(cutData.cur); } toast('Sommet supprimé'); }
