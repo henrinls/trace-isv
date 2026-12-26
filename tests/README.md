@@ -11,7 +11,7 @@ Ou sans télécharger de navigateur, avec le Chrome déjà installé : `ISV_CHAN
 ## Lancer
 Depuis la racine du dépôt :
 
-    python3 tests/lancer.py              # tous les tests (67 tests, ≈ 11 min), résumé à la fin
+    python3 tests/lancer.py              # tous les tests (68 tests, ≈ 11 min), résumé à la fin
     python3 tests/lancer.py t310 t311    # seulement ceux-là
     python3 tests/t310.py                # un test, sortie détaillée
 

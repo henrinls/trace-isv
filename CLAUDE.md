@@ -31,11 +31,11 @@ Dans le code, un « lieu » s'appelle encore `zone` (`current`, `zones`, `loadZo
 
 ## Publier une version (ce qui est propre à trace-isv)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
-- Numéro (aujourd'hui 0.94.40) : `perl -pi -e "s/\?v=0\.94\.40/?v=X/g; s/'0\.94\.40'/'X'/g; s/isv-app-v0\.94\.40/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
+- Numéro (aujourd'hui 0.94.41) : `perl -pi -e "s/\?v=0\.94\.41/?v=X/g; s/'0\.94\.41'/'X'/g; s/isv-app-v0\.94\.41/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
 - Nouveau fichier JS : l'appli autonome reprend d'elle-même les scripts d'index.html.
 - `node --check` : un `//` collé dans une ligne longue avale la suite, préférer `/* */`.
 - Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement, au format téléphone (`mobile=True`) dès que l'écran est touché ; pour un bug, il échoue sur l'ancienne version.
-- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 4 groupes parallèles, un `ISV_PORT` différent par groupe : 67 tests en 3 à 4 min. Le serveur local reste ouvert après les tests : l'arrêter, sinon le lancement suivant sur ce port s'en sert (`serve()` de base.py), même s'il sert une autre copie du dépôt.
+- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 4 groupes parallèles, un `ISV_PORT` différent par groupe : 68 tests en 3 à 4 min. Le serveur local reste ouvert après les tests : l'arrêter, sinon le lancement suivant sur ce port s'en sert (`serve()` de base.py), même s'il sert une autre copie du dépôt.
 
 ## Fichiers communs : ce qui est propre à trace-isv
 La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dans le `CLAUDE.md` du dossier parent. Ici :

@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.40';
+const VERSION = '0.94.41';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -275,6 +275,7 @@ function declCur() {
   return _dz.v;
 }
 const hdgN = h => String(Math.round(n360(h - declCur())) % 360).padStart(3, '0') + '°'; // magnétique, sans suffixe (tableaux)
+const hdgAt = (h, p) => { let d; try { d = magDeclination(p.lat, p.lng, new Date()); } catch (e) { d = declCur(); } return String(Math.round(n360(h - d)) % 360).padStart(3, '0') + '°'; }; /* v0.94.41 : magnétique avec la déclinaison du point p (vents en un point choisi), pas celle du lieu ; repris de vecteur-largage v0.32.0 */
 const hdg = h => hdgN(h) + ' M';
 const magOf = h => Math.round(n360(h - declCur())) % 360;
 const trueOf = m => n360(m + declCur());
@@ -2313,7 +2314,8 @@ function freeRect() {
 function freeRects() {
   const A = freeRect(), m = 4;
   let rb = Infinity; A.tops.forEach(q => { if (q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
-  const B = { l: A.l, t: m, r: Math.min(A.r, rb), b: A.b };
+  let tb = m; A.tops.forEach(q => { if (q.left <= A.l && q.right > A.l) tb = Math.max(tb, q.bottom + m); }); // v0.94.41 : boutons du haut à gauche qui dépassent de la colonne (repris de vecteur-largage v0.32.1)
+  const B = { l: A.l, t: tb, r: Math.min(A.r, rb), b: A.b };
   return B.r - B.l >= 120 && B.t < A.t ? [A, B] : [A];
 }
 // Étiquettes (degrés, chiffres, hauteurs…) : leur débord en pixels au-delà de la figure est réservé en plus,
@@ -2680,7 +2682,7 @@ function renderWinds() {
     $('t_info').innerHTML = (zr ? wxStatus(zr, tWhen) : ZF.hasWx() ? '⚠️ Ce point est hors de la zone couverte par le fichier météo (ou le fichier ne couvre pas ce jour).' : '⚠️ Aucune donnée météo : charge un fichier météo ou autorise Internet (Prépa ISV › Fichiers du lieu).') + ` · <b>au point choisi</b> (${fmtPos(windPt)})` + (Fx ? ` · hauteurs au-dessus du sol (${fmtInt(e0)} m)` : '');
     const tb = $('windsTable').querySelector('tbody'); tb.innerHTML = '';
     if (!Fx) { tb.innerHTML = '<tr><td colspan="6" class="mut">Pas de donnée.</td></tr>'; return; }
-    windRows(Fx, windPt, e0).forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${hdgN(r.dir)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; tb.append(tr); });
+    windRows(Fx, windPt, e0).forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${hdgAt(r.dir, windPt)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; tb.append(tr); });
     return;
   }
   if (windPt) { /* point choisi sur la carte */
@@ -2690,7 +2692,7 @@ function renderWinds() {
       ` · <b>au point choisi</b> (${fmtPos(windPt)})` + (rec ? ` · hauteurs au-dessus du sol (${fmtInt(e0)} m)` : '');
     const tb = $('windsTable').querySelector('tbody'); tb.innerHTML = '';
     if (!Fx) { tb.innerHTML = `<tr><td colspan="6" class="mut">${rec ? 'Pas de donnée pour cette heure.' : '…'}</td></tr>`; return; }
-    windRows(Fx, windPt, e0).forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${hdgN(r.dir)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; tb.append(tr); });
+    windRows(Fx, windPt, e0).forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.lab}</td><td>${fmtInt(r.h)} m</td><td>${hdgAt(r.dir, windPt)}</td><td>${Math.round(r.spd * KT)} kt</td><td>${fmt1(r.spd)} m/s</td><td>${r.T == null ? '–' : Math.round(r.T) + ' °C'}</td><td>${r.RH == null ? '–' : Math.round(r.RH) + ' %'}</td>`; tb.append(tr); });
     return;
   }
   /* v0.8.0 : par défaut à la verticale de la ZMT (demande d'Henri), visible dès la ZMT posée, avant le PTU */
