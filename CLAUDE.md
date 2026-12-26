@@ -58,7 +58,7 @@ Applis : trace-isv, setup-psv, prepo-pa, vecteur-largage (dépôts henrinls/…)
 ## Règles de calcul à ne pas changer
 - Toutes les hauteurs sont au-dessus du sol de la ZMT (`elev0()`), jamais au-dessus du sol du PTU. Afficher la hauteur d'un point de trace avec `pha(p)` (lecture Alpha), pas `p.h`.
 - Trace à rebours depuis le PTU, cap para constant ; points aux lectures rondes de l'Alpha tous les 500 m, plus 750 et 1 250.
-- Marge de vent : 20 % de la force du vent, contre le para à tout cap (vitesse air = Vx − marge × |vent|). Jamais vent × 0,8 / 1,2.
+- Deux marges, toutes deux dans Param. : marge sur le vent (`prm.margin`, 20 % par défaut ; Henri la règle à 0 %) = cette part de la force du vent, contre le para à tout cap (vitesse air = Vx − marge × |vent|), jamais vent × 0,8 / 1,2 ; marge sur les performances de voile (`prm.perfMargin`, 20 % de la vitesse horizontale). Les Param. ne voyagent pas avec un fichier de lieu : une préparation d'Henri réimportée avec les réglages par défaut donne une autre trace.
 - Voiles : finesse constante, vitesses ∝ √(MTE / densité) ; mesures ramenées à 1 000 m et 150 kg (`canRef`). Perte à l'ouverture : la plus forte de l'équipe.
 - Zone de relaxation = ligne de tous les bouts de trace pour tous les caps para ; ce sont les points d'ouverture (rose clair compris) qui doivent être dedans, pas le vert et le rouge. Ne jamais dessiner `sol.circle` ni revenir à un cercle (`L.circle`).
 - Trace d'une équipe mélangée : voile + MTE la plus restrictive (`weak`), posée sur le para du milieu (`defaultDropIdx = floor(n/2)`).

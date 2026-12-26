@@ -1,5 +1,5 @@
 """Banc d'essai de trace-isv : Chromium sans écran (Playwright) sur l'appli servie en local.
-run(fn, zone=…) ouvre l'appli, importe un lieu (export JSON de l'appli), l'ouvre, puis appelle fn(page).
+run(fn, zone=…) ouvre l'appli, importe un lieu (export JSON de l'appli ; Oloron par défaut, zone=None = appli vide), l'ouvre, puis appelle fn(page).
 Hors localhost, tout est bloqué, sauf :
   - relief=False (défaut) : toute tuile d'altitude « terrarium » = dem250.png (terrain PLAT à 250 m) ;
   - relief=True : altitudes, API d'altitude d'Open-Meteo et fond de carte tirés du SRTM de la Corse (relief_tuiles.py),
@@ -40,9 +40,9 @@ def _relief_route(r):
     if m and 'arcgisonline' in u: z, y, x = map(int, m.groups()); return r.fulfill(body=RT.shade(z, x, y), content_type='image/png', headers=H)
     return r.abort()
 
-def run(fn, zone=None, vp=(1280, 900), mobile=False, dem=True, relief=False, scale=None):
+def run(fn, zone='oloron', vp=(1280, 900), mobile=False, dem=True, relief=False, scale=None):
     serve()
-    if zone is None: zone = D('20261210_Oloron.json')
+    if zone == 'oloron': zone = D('20261210_Oloron.json')   # zone=None : aucun lieu importé (appli vide)
     with sync_playwright() as p:
         b = p.chromium.launch(args=(['--js-flags=--stack-size=' + os.environ['STK']] if os.environ.get('STK') else []))
         ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, device_scale_factor=scale or (2 if mobile else 1), has_touch=mobile, is_mobile=mobile, service_workers='block')
