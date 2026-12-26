@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.25';
+const VERSION = '0.94.26';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5474,9 +5474,9 @@ function powerTmpSync() { try {
 } catch (e) {} }
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
 function stepEndBar(bar) { const end = () => { const I = isv(); (window._stepEndOff = window._stepEndOff || {})[I && I.id] = 1; window._stepEndShow = null; syncSteps(); };
-  bar.innerHTML = `<div class="sh">Préparation terminée</div><div class="sb"></div>`; bar.classList.remove('hidden');
+  bar.innerHTML = `<div class="sh">Préparation terminée <button class="sclose" title="Fermer">✕</button></div><div class="sb"></div>`; bar.classList.remove('hidden'); bar.querySelector('.sclose').onclick = () => end(); /* v0.94.26 (Henri) : ✕ en haut à droite, pas un bouton de la rangée */
   const sb = bar.querySelector('.sb'), btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; sb.append(b); };
-  btn('Vue d\'ensemble', () => { end(); openCut(); }, 'go'); btn('Briefing', () => { end(); openSheet('brief'); }); btn('✕', end);
+  btn('Vue d\'ensemble', () => { end(); openCut(); }, 'go'); btn('Briefing', () => { end(); openSheet('brief'); });
   syncStepBar(); }
 function syncSteps() {
   const I = isv(), SL = stepList(), states = SL.map(stepState), n = SL.length, fi = SL.findIndex(x => x.id === stepFocus), open = s => s === 'todo' || s === 'recheck';

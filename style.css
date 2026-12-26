@@ -595,3 +595,7 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 /* (Henri, 25/12/2026, comme prepo-PA 1.24.0) : un appui long sur la carte sélectionnait son texte (« Copier / Chercher / Traduire » d iOS) → rien n est sélectionnable sur la carte, sauf les champs de saisie */
 #map,#map *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #map input,#map textarea{-webkit-user-select:text;user-select:text}
+
+/* v0.94.26 (Henri) : ✕ du bandeau « Préparation terminée » en haut à droite, sans fond, comme les autres fenêtres */
+#stepBar .sclose{position:absolute;top:4px;right:6px;width:32px;height:32px;min-width:32px;padding:0;margin:0;border:0;background:transparent!important;color:#111!important;font:700 20px/32px system-ui,sans-serif;box-shadow:none}
+#stepBar:has(.sclose){padding-right:40px}
