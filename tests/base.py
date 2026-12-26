@@ -44,7 +44,7 @@ def run(fn, zone='oloron', vp=(1280, 900), mobile=False, dem=True, relief=False,
     serve()
     if zone == 'oloron': zone = D('20261210_Oloron.json')   # zone=None : aucun lieu importé (appli vide)
     with sync_playwright() as p:
-        b = p.chromium.launch(args=(['--js-flags=--stack-size=' + os.environ['STK']] if os.environ.get('STK') else []))
+        b = p.chromium.launch(channel=os.environ.get('ISV_CHANNEL') or None, args=(['--js-flags=--stack-size=' + os.environ['STK']] if os.environ.get('STK') else []))
         ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, device_scale_factor=scale or (2 if mobile else 1), has_touch=mobile, is_mobile=mobile, service_workers='block')
         page = ctx.new_page(); errs = []
         page.on('pageerror', lambda e: errs.append('PAGE ' + str(e) + ' @ ' + (e.stack or '')[:400]))

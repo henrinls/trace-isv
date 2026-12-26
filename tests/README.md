@@ -6,6 +6,8 @@ Chaque `tNNN.py` ouvre l'appli dans Chromium sans écran (Playwright), fait les 
     pip install playwright numpy pillow
     python3 -m playwright install chromium
 
+Ou sans télécharger de navigateur, avec le Chrome déjà installé : `ISV_CHANNEL=chrome` devant les commandes ci-dessous.
+
 ## Lancer
 Depuis la racine du dépôt :
 
