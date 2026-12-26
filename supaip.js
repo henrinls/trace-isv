@@ -27,8 +27,14 @@
   function lines(items) { const L = []; items.slice().sort((a, b) => a.p - b.p || a.y - b.y || a.x - b.x).forEach(it => { const l = L[L.length - 1]; if (l && l.p === it.p && Math.abs(l.y - it.y) < 3) { l.s += (it.x - l.x1 > Math.max(1, (it.h || 10) * 0.2) ? ' ' : '') + it.s; l.x1 = it.x + it.w; l.items.push(it); } else L.push({ p: it.p, y: it.y, x: it.x, x1: it.x + it.w, s: it.s, h: it.h || 10, items: [it] }); });
     L.forEach(l => { l.items.sort((a, b) => a.x - b.x); let s = '', x1 = null; l.items.forEach(it => { s += (x1 != null && it.x - x1 > Math.max(1, (it.h || 10) * 0.2) ? ' ' : '') + it.s; x1 = it.x + it.w; }); l.s = s; l.x = l.items[0].x; l.x1 = x1; }); return L; }
   function limits(txt) { const t = String(txt || '').replace(/\s+/g, ' ').trim(), m = /^(.*?)\s*\/\s*(.*)$/.exec(t); return m ? { lo: m[1].trim(), hi: m[2].trim(), txt: t } : { lo: '', hi: '', txt: t }; }
+  /* v0.94.28 (capture d'Henri, SUP AIP 003/24 DSV Solenzara) : le nom pris était une phrase entière (« …la ZRT interfère. LIMITES
+     LATERALES ET VERTICALES ZRT DSV SOLENZARA »). Quand la ligne contient du texte courant avant un intitulé en majuscules, on garde
+     l'intitulé à partir du DERNIER ZRT / ZDT / ZIT / TSA / TRA. */
+  function zoneName(n) { n = String(n || '').replace(/\s+/g, ' ').trim(); if (!/[a-zà-ÿ]{3}/.test(n) && n.length < 60) return n;
+    const re = /\b(Z[RDI]T|TSA|TRA)\b[A-Z0-9À-Ý '’\-\/.]*$/g; let m, last = null; while ((m = re.exec(n))) { last = m; if (m.index === re.lastIndex) re.lastIndex++; }
+    const t = last ? last[0].replace(/[\s.\-]+$/, '').trim() : ''; return t.length >= 6 ? t : n; }
   function zoneFrom(name, colLines, limTxt, meta) { /* colLines : lignes de la colonne entre les deux titres */
-    const z = Object.assign({ name: String(name || '').replace(/\s+/g, ' ').trim(), pts: [], notes: [], warn: [] }, limits(limTxt), meta || {}), all = colLines.map(l => l.s).join('\n'); let cen = null;
+    const z = Object.assign({ name: zoneName(name), pts: [], notes: [], warn: [] }, limits(limTxt), meta || {}), all = colLines.map(l => l.s).join('\n'); let cen = null;
     colLines.forEach(l => { const C = coordsIn(l.s), r = rest(l.s, C); C.forEach(c => z.pts.push({ lat: c.lat, lng: c.lng, txt: c.txt })); if (r) z.notes.push(r); });
     const cm = /cercle\s+de\s+([\d.,]+)\s*(NM|km|m)\s+de\s+rayon/i.exec(all.replace(/\n/g, ' ')), arc = /\barc\b/i.test(all);
     if (cm && z.pts.length === 1 && !arc) { cen = z.pts[0]; const rM = f(cm[1]) * (/NM/i.test(cm[2]) ? 1852 : /km/i.test(cm[2]) ? 1000 : 1); z.circle = { c: { lat: cen.lat, lng: cen.lng }, rM, txt: cm[0] }; z.pts = circle(cen, rM).map(p => Object.assign(p, { txt: '' })); z.notes = z.notes.filter(n => !/cercle|rayon|centr/i.test(n)); }
@@ -78,5 +84,5 @@
     for (let p = 1; p <= doc.numPages; p++) { const pg = await doc.getPage(p), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(); pages.push({ w: vp.width, h: vp.height });
       tc.items.forEach(it => { if (it.str && it.str.trim()) out.push({ p, s: it.str, x: it.transform[4], y: vp.height - it.transform[5], w: it.width, h: it.height || Math.abs(it.transform[3]) || 10 }); }); }
     return { items: out, pages }; }
-  root.SupAip = { parse, itemsOf, coordsIn, dates, circle, limits };
+  root.SupAip = { parse, itemsOf, coordsIn, dates, circle, limits, zoneName };
 })(typeof window !== 'undefined' ? window : globalThis);
