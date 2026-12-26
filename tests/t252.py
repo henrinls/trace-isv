@@ -1,0 +1,93 @@
+from base import *
+ZIP = D('export_xml_bd_sia_2026-11-26-v03.zip')
+t = T()
+def wait_aip(page, ms=8000):
+    page.wait_for_function("() => !!aipNow()", timeout=ms); return page.evaluate("() => { const r = aipNow(); return { ok: r.ok, err: r.err, need: r.need.map(z => ({ id: z.id, name: z.name, lim: z.lim, top: z.top, where: z.where, ht: z.ht, ges: z.ges, cur: z.cur })), holes: r.holes.map(h => h.txt), proh: r.proh.map(z => z.name), act: r.act.map(a => a.name + ' ' + a.d.toFixed(1)), lines: r.lines.length, n: r.n, nZ: r.nZ, noGnd: r.noGnd, cut: r.cut.length }; }")
+def fn(page):
+    page.wait_for_function('() => sol && sol.ok && sol.elev0 > 100', timeout=8000)
+    # avant tout fichier : bulle avec l'adresse du SIA, pas de calcul
+    page.evaluate("() => { openSheet('isv'); }"); page.wait_for_timeout(300)
+    h = page.inner_html('#aipBox')
+    t.ok('www.sia.aviation-civile.gouv.fr' in h and '« XML »' in h and 'bulle' in h and 'Charger des fichiers' in h, 'Prépa ISV sans fichier : bulle avec l\'adresse du SIA et « XML »')
+    t.ok(page.evaluate("() => aipKey() === '' && !aipNow()"), 'sans fichier ni ZRT : aucun calcul')
+    page.evaluate("() => { openSheet('isv'); }"); page.wait_for_timeout(300)
+    hz = page.inner_html('#zfStatus')
+    t.ok('Zones de l\'AIP' in hz and 'aucun fichier' in hz and 'sia.aviation-civile.gouv.fr' in hz, 'Fichiers du lieu : ligne « Zones de l\'AIP » + bulle')
+    # import du zip du SIA tel quel
+    page.set_input_files('#zfFile', ZIP); page.wait_for_selector('#zfDlg:not(.hidden)', timeout=30000)
+    rep = page.inner_text('#zdRep'); print(rep)
+    t.ok('XML_SIA_2026-11-26.xml' in rep and '26/11/2026 au 23/12/2026' in rep and 'AIXM' not in rep and 'isez' not in rep and 'non reconnu' not in rep, 'zip du SIA : le XML SIA est lu, l\'AIXM et le Lisez_moi sont ignorés sans bruit')
+    page.click('#zdOk')
+    f = page.evaluate("() => aipFiles().map(f => ({ eff: f.eff, end: f.end, n: f.n, nC: f.nC, nP: f.nP, nA: f.nA }))"); print(f)
+    t.ok(len(f) == 1 and f[0]['eff'] == '2026-11-26' and f[0]['end'] == '2026-12-23' and f[0]['n'] > 150, 'fichier rangé (cycle, nombre de zones ; extrait du fichier SIA), commun à toutes les zones')
+    r = wait_aip(page); print(json.dumps(r, ensure_ascii=False, indent=1))
+    t.ok(r['ok'] and len(r['holes']) >= 1 and r['lines'] >= 1, 'cap 225 (sans vent) : le haut de l\'ISV est au nord de la R 201 C → parties hors zone')
+    t.ok(any(z['id'] == 'R 201 C1' for z in r['need']), 'R 201 C1 à activer pour le bas de la trace')
+    page.screenshot(path=S('a1.png'))
+    # cap para 290 : toute l'ISV dans la R 201 C
+    page.evaluate("() => { isv().capManual = 290; solKey = null; persist(); fillInputs(); redraw(); }"); page.wait_for_timeout(300)
+    r = wait_aip(page); print(json.dumps(r, ensure_ascii=False, indent=1))
+    ids = [z['id'] for z in r['need']]
+    t.ok(ids == ['R 201 C2', 'R 201 C1'], f'cap 290 : R 201 C2 puis R 201 C1, rien d\'autre à activer ({ids})')
+    t.ok(not r['holes'] and not r['proh'], 'plus rien hors zone, aucune zone P')
+    c2 = r['need'][0]; c1 = r['need'][1]
+    t.ok(c2['top'] == "jusqu'au FL 180" and c1['top'] == "jusqu'au plafond" and c2['lim'] == 'FL 145 / FL 195' and c1['lim'] == 'SFC / FL 145', f"C2 occupée jusqu'au FL 180 (FL de largage), C1 jusqu'au plafond ({c2['top']} / {c1['top']})")
+    t.ok('largage' in c2['where'] and 'trace de' in c2['where'] and 'trace' in c1['where'], f"partie couverte : {c2['where']} | {c1['where']}")
+    t.ok('NOTAM' in c1['ht'] and 'LUN-VEN' in c1['ht'] and 'troupes aéroportées' in c1['ges'], 'horaires en abréviations françaises, gestionnaire lu')
+    t.ok(any('Pje 308' in a for a in r['act']), 'activité signalée : Pje 308 Oloron Herrère')
+    page.evaluate("() => { openSheet('isv'); }"); page.wait_for_timeout(300)
+    h = page.inner_text('#aipBox'); print(h[:900])
+    t.ok('À faire activer (2)' in h and 'Couvre : largage' in h and 'passent aussi dans R 201 B2' in h and 'Couvert par le parachutage déclaré' in h and 'Pje 308' in h and 'R 201 C2 OLORON' in h and 'la trace affichée est couverte' in h and 'pointillé bleu sur la carte' in h and 'Parachutage · Pje 308' in h and 'bulle' not in page.inner_html('#aipBox'), 'Prépa ISV : liste, phrase « tout est couvert », activités ; plus de bulle')
+    page.screenshot(path=S('a2.png'))
+    # Briefing et PDF
+    page.evaluate("() => { openSheet('brief'); }"); page.wait_for_timeout(300)
+    b = page.inner_text('#briefBody'); i = b.upper().find('ESPACE AÉRIEN'); print(b[i:i + 400])
+    t.ok(i > 0 and i > b.upper().find('NAVIGATION SOUS VOILE') and 'À faire activer : R 201 C2 OLORON' in b and 'occupée jusqu\'au FL 180' in b and 'tél. 05 59 40 49 01' in b, 'Briefing : dernier paragraphe « Espace aérien », une ligne par zone (limites, horaires, occupation, gestionnaire, téléphone)')
+    secs = page.evaluate("() => briefSections().filter(s => s.title.toUpperCase() === 'ESPACE AÉRIEN').map(s => s.rows)")
+    t.ok(len(secs) == 1 and len([x for x in secs[0] if x[0].startswith('À faire activer')]) == 2 and any(x[0] == 'Couvert par le parachutage' for x in secs[0]) and 'Voir' not in json.dumps(secs), 'PDF : même paragraphe, une ligne par zone')
+    # Affichage : interrupteurs, ordre, défilement
+    page.evaluate("() => { closeSheet(); showOpen = true; syncShowPop(); }"); page.wait_for_timeout(200)
+    labs = page.evaluate("() => [...document.querySelectorAll('#showPop > button span')].map(s => s.textContent)"); print(labs)
+    t.ok(labs.index('Cercle PTU') == labs.index('ZMT et PTU') + 1 and labs.index('Zones de posé') == labs.index('Cercle PTU') + 1, 'Affichage : « Cercle PTU » entre « ZMT et PTU » et « Zones de posé »')
+    t.ok('Zones de l\'AIP à activer' in labs, 'Affichage : « Zones de l\'AIP à activer »')
+    g = page.evaluate("() => { const p = $('showPop'); return { h: p.clientHeight, sh: p.scrollHeight, vh: innerHeight, oy: getComputedStyle(p).overflowY }; }"); print(g)
+    t.ok(g['h'] <= 0.72 * g['vh'] + 2 and g['oy'] == 'auto', 'menu Affichage : au plus 72 % de l\'écran, défilant')
+    page.evaluate("() => { const p = $('showPop'); p.scrollTop = 120; [...p.querySelectorAll('button span')].find(s => s.textContent === 'Lignes électriques').parentNode.click(); }"); page.wait_for_timeout(200)
+    sc = page.evaluate("() => $('showPop').scrollTop"); t.ok(sc >= min(120, g['sh'] - g['h']) - 1, f'après un appui, le menu ne remonte pas en haut (scrollTop {sc})')
+    # cercle PTU : dessiné, rayon du Param, masquable
+    nC = lambda: page.evaluate("() => { let n = 0; fig.eachLayer(l => { if (l instanceof L.Circle && !(l instanceof L.CircleMarker && !l.getRadius) && l.options.dashArray === '3 6') n += (Math.round(l.getRadius()) === Math.round(+prm.ptuCircle) ? 1 : 100); }); return n; }")
+    t.ok(nC() == 1, 'cercle PTU : un cercle en pointillé de 300 m autour de la ZMT')
+    page.evaluate("() => { current.show.ptuc = false; redraw(); }"); page.wait_for_timeout(200); t.ok(nC() == 0, 'cercle PTU masqué par son interrupteur')
+    page.evaluate("() => { current.show.ptuc = true; prm.ptuCircle = 450; redraw(); }"); page.wait_for_timeout(200); t.ok(nC() == 1, 'rayon réglable dans Param (450 m)')
+    page.evaluate("() => { prm.ptuCircle = 300; closeShowPop(); }")
+    # zones de l'AIP masquées : plus rien sur la carte ni dans le Briefing
+    nP = lambda: page.evaluate("() => { const pj = new Set([].concat(aipNow().pje || [], aipNow().pjeFam || []).map(z => z.g[0] + ',' + z.g[1])), isPj = l => { const p = l.getLatLngs()[0][0]; return pj.has(p.lat + ',' + p.lng); }; let n = 0; fig.eachLayer(l => { if (l instanceof L.Polygon && l.options.color === C_AIP && !l.options.dashArray && !isPj(l)) n++; /* v0.84.0 : zones du secteur en pointillé exclues */ }); return n; }")
+    t.ok(nP() == 1 and page.evaluate("() => edgeLab.filter(o => /autres traces/.test(o.html)).length") >= 2, f'carte (v0.84.0) : C1 et C2 en trait plein (un contour), B et A en pointillé avec « autres traces » : {nP()}')
+    page.evaluate("() => { current.show.aip = false; redraw(); }"); page.wait_for_timeout(200)
+    t.ok(nP() == 0 and page.evaluate("() => aipBrief().length") > 0, 'interrupteur éteint : plus de contour, paragraphe du Briefing gardé (v0.91.5)')
+    page.evaluate("() => { current.show.aip = true; redraw(); }")
+    # coupe
+    page.evaluate("() => { openCut(); }"); page.wait_for_timeout(1500); page.screenshot(path=S('a3.png'))
+    t.ok(page.evaluate("() => !!cutData && cutData.mode === 'trace'"), 'coupe ouverte sans erreur')
+    t.ok(page.evaluate("() => aipNow().noGnd === false && aipNow().cut.every(q => Math.abs(q.lo) < 60)"), 'altitudes du sol lues (carte des altitudes) pour les limites au-dessus du sol')
+    page.evaluate("() => { closeCut(); }")
+    # date hors du cycle : avertissement dans Prépa ISV et dans les fichiers, PAS dans le Briefing
+    page.evaluate("() => { setWhen('2027-01-05T12:00'); }"); page.wait_for_timeout(600); wait_aip(page)
+    page.evaluate("() => { openSheet('isv'); }"); page.wait_for_timeout(300); h = page.inner_text('#aipBox')
+    t.ok('pas en vigueur le 05/01/2027' in h and 'sia.aviation-civile.gouv.fr' in page.inner_html('#aipBox'), 'saut hors du cycle : avertissement + bulle dans Prépa ISV')
+    page.evaluate("() => { openSheet('brief'); }"); page.wait_for_timeout(300)
+    t.ok('en vigueur' not in page.inner_text('#briefBody') and 'ESPACE AÉRIEN' in page.inner_text('#briefBody').upper(), 'rien sur la validité dans le Briefing')
+    page.evaluate("() => { openSheet('isv'); }"); page.wait_for_timeout(300)
+    t.ok('pas en vigueur le 05/01/2027' in page.inner_text('#zfStatus'), 'Fichiers du lieu : avertissement de validité')
+    page.evaluate("() => { setWhen('2026-12-08T12:00'); }"); page.wait_for_timeout(600)
+    # ZRT importée (KML) qui couvre tout : elle suffit seule
+    page.evaluate("""() => { isv().capManual = null; solKey = null; current.zrt.push({ id: 'rT', kind: 'zrt', name: 'ZRT ESSAI', show: true, sup: { num: '9/26', from: '2020-01-01', to: '2030-12-31' }, lines: [{ c: true, p: [[43.5, -0.2], [43.5, -0.8], [43.0, -0.8], [43.0, -0.2]], n: 'ZRT ESSAI', lo: 'SFC', hi: 'FL 195' }] }); persist(); fillInputs(); redraw(); }"""); page.wait_for_timeout(300)
+    r = wait_aip(page); print([z['id'] for z in r['need']], r['holes'])
+    t.ok([z['id'] for z in r['need']] == ['ZRT ESSAI'] and not r['holes'], 'ZRT importée qui couvre toute l\'ISV : elle seule dans la liste, plus de trou (cap 225)')
+    page.evaluate("() => { current.zrt[0].show = false; redraw(); }"); page.wait_for_timeout(300); r = wait_aip(page)
+    t.ok(all(z['id'] != 'ZRT ESSAI' for z in r['need']) and len(r['holes']) >= 1, 'ZRT masquée : elle ne compte plus, les trous reviennent')
+    # fichier retiré
+    page.evaluate("async () => { await aipRemove(aipFiles()[0].id); current.zrt = []; persist(); fillInputs(); redraw(); }"); page.wait_for_timeout(500)
+    t.ok(page.evaluate("() => aipKey() === '' && !aipFiles().length"), 'fichier retiré : plus de calcul')
+    return None
+r, errs = run(fn); t.end(errs)

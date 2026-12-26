@@ -1,0 +1,20 @@
+import sys, json; from base import *
+def fn(page):
+    t = T(); page.wait_for_function('() => sol && sol.ok', timeout=8000)
+    page.evaluate("() => { const I = isv(); I.tFall = 25; I.capManual = trueOf(200); persist(); solKey = null; compute(); draw(); fillInputs(); }"); page.wait_for_timeout(500)
+    a = page.evaluate("() => ({ t: sol.tFall, h: Math.round(sol.hOpen), len: Math.round(sol.length) })")
+    page.click('#qVec'); page.wait_for_timeout(300)
+    labs = page.evaluate("() => [...document.querySelectorAll('#vecPop button')].map(b => b.textContent.trim())")
+    t.ok(labs == ['Trace la plus longue', '⇅ Sens vecteur', 'Trace couverte'], f'menu Ajuster : {labs}')
+    page.screenshot(path=S('t269.png'), clip={'x': 0, 'y': 250, 'width': 700, 'height': 350})
+    t.ok(not page.evaluate("() => $('qVecAuto').disabled"), 'bouton actif (temps de chute différent de 4 s)')
+    page.click('#qVecAuto'); page.wait_for_timeout(800)
+    b = page.evaluate("() => ({ t: sol.tFall, h: Math.round(sol.hOpen), len: Math.round(sol.length), cap: isv().capManual, tf: isv().tFall })")
+    t.ok(abs(b['t'] - 4) < 0.05 and b['tf'] == 4, f'temps de chute ramené à 4 s : {a} → {b}')
+    t.ok(b['h'] > a['h'] and b['len'] >= a['len'], 'ouverture plus haute, trace plus longue')
+    t.ok(b['cap'] is None, 'cap para remis en automatique')
+    page.click('#qVec'); page.wait_for_timeout(200)
+    t.ok(page.evaluate("() => $('qVecAuto').disabled"), 'grisé ensuite (rien à remettre)')
+    t.ok(page.evaluate("() => VERSION") == VER, 'version')
+    return t
+t, errs = run(fn); t.end(errs)

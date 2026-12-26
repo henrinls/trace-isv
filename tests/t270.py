@@ -1,0 +1,25 @@
+import sys, json; from base import *
+ZIP = D('export_xml_bd_sia_2026-11-26-v03.zip')
+def fn(page):
+    t = T(); page.wait_for_function('() => sol && sol.ok', timeout=8000)
+    for f in [ZIP, D('20261223_Oloron_vent_285_40ms.grib2')]:
+        page.evaluate("() => { openSheet('isv'); }"); page.wait_for_timeout(300)
+        page.set_input_files('#zfFile', f); page.wait_for_selector('#zfDlg:not(.hidden)', timeout=30000); page.click('#zdOk'); page.wait_for_timeout(800)
+    page.evaluate("async () => { closeSheet(); const I = isv(); current.net = Object.assign(ZF.NET_NONE(), { alt: true }); current.when = '2026-12-23T10:00'; I.fl = 295; I.tFall = 4; I.manual = null; I.capManual = trueOf(130); I.keepH = false; I.vecHeading = null; current.show.aip = true; persist(); await ensureWx(false); solKey = null; compute(); draw(); }")
+    page.wait_for_timeout(2500)
+    page.evaluate('() => openCut()'); page.wait_for_timeout(2500)
+    page.screenshot(path=S('t270a.png'))
+    print('DBG', page.evaluate("() => ({ ok: sol && sol.ok, why: sol && sol.why, cd: !!cutData, box: $('cutBox').className, src: (wxFor('2026-12-23') || {}).src })"))
+    r = page.evaluate("() => { const r = aipNow(); const ids = new Set(); r.cut.forEach(q => q.cov.forEach(v => ids.add(v.id))); const tra = r.cut.filter(q => q.cov.some(v => v.id.startsWith('TRA'))).length; return { ids: [...ids], tra, n: r.cut.length, labs: cutLabs.map(b => b.id), hi: Math.round(cutGeom().hi), open: Math.round(sol.hOpen) }; }")
+    print(r)
+    t.ok(r['tra'] > r['n'] * 0.8, f"TRA 34 B montrée sur presque toute la coupe ({r['tra']}/{r['n']} stations), même au-dessus de la R 201")
+    t.ok(len(r['labs']) >= 2, 'noms des zones écrits sur la coupe')
+    L0 = page.evaluate("() => { const b = cutLabs.find(x => x.id.startsWith('R 201 B2')) || cutLabs[0], c = $('cutCv').getBoundingClientRect(); return { id: b.id, x: c.left + b.x + b.w / 2, y: c.top + b.y - 4 }; }")
+    page.mouse.click(L0['x'], L0['y']); page.wait_for_timeout(400)
+    st = page.evaluate("() => ({ toast: $('toast') ? $('toast').textContent : '', hi: cutHiZ && cutHiZ.id, map: !!zoneHiL })")
+    t.ok(st['hi'] == L0['id'] and L0['id'] in st['toast'] and st['map'], f"toucher « {L0['id']} » : bandeau, volume souligné sur la coupe, contour sur la carte {st}")
+    page.screenshot(path=S('t270b.png'))
+    page.wait_for_timeout(7300)
+    t.ok(page.evaluate("() => !cutHiZ && !zoneHiL"), 'mise en évidence retirée après 7 s')
+    return t
+t, errs = run(fn); t.end(errs)

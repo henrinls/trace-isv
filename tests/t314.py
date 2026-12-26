@@ -1,0 +1,20 @@
+# v0.94.38 : deux MARCHE proches à l'écran — la plus haute garde son nom ; banc du relief réel (Calacuccia)
+from base import *
+import wxgen
+t = T(); wxgen.CFG.update({'dir': 305, 'vmax': 30})
+def labs(page): return page.evaluate("() => [...document.querySelectorAll('.leaflet-marker-icon')].map(e => e.textContent.trim()).filter(x => /^MARCHE-/.test(x))")
+def fn(page):
+    page.evaluate("async () => { current.aipSkip = true; persist(); await ensureWx(true); solKey = null; compute(); draw(); }")
+    page.wait_for_function('() => relNow() && relNow().ok && relNow().parts.length', timeout=30000)
+    t.ok(page.evaluate("() => VERSION") == VER, 'version ' + VER)
+    page.click('#relFix'); page.wait_for_timeout(400); page.click("#chBtns button:has-text('Remonter')")
+    page.wait_for_function("() => !document.body.classList.contains('relbusy')", timeout=120000); page.wait_for_timeout(800)
+    M = page.evaluate("() => sol.trace.filter(p => p.saut === 1).map(p => sautName(p))"); print(M)
+    t.ok(len(M) >= 2, f'au moins deux marches ({M})')
+    big = max(M, key=lambda s: int(s.split('-')[1]))
+    page.evaluate("() => { const T = sol.trace, i0 = T.findIndex(p => p.saut); fitBox(T.slice(Math.max(0, i0 - 2))); }"); page.wait_for_timeout(600)
+    a = labs(page); print(a); t.ok(big in a and len(a) < len(M), 'dézoomé : points trop près, la plus haute MARCHE garde son nom, pas l\'autre')
+    page.evaluate("() => { const T = sol.trace, ix = T.map((p, i) => p.saut ? i : -1).filter(i => i >= 0); fitBox(T.slice(Math.max(0, ix[0] - 1), ix[ix.length - 1] + 2)); }"); page.wait_for_timeout(600)
+    b = labs(page); print(b); t.ok(sorted(b) == sorted(M), 'zoomé : tous les noms')
+    t.ok(page.evaluate("() => document.querySelectorAll('.leaflet-marker-icon').length") > 5, 'points toujours dessinés')
+r, e = run(fn, zone=D('20261226_Calacuccia_essai_relief.json'), vp=(393, 852), mobile=True, scale=3, relief=True); t.end(e)
