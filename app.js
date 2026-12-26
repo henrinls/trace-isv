@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.18';
+const VERSION = '0.94.19';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1939,21 +1939,34 @@ function sumChoose(r, S) {
     if (pk.prom < X) { if (pk.prom >= X / 2) rej.push(Object.assign(q, { why: `domine de ${fmtInt(pk.prom)} m` })); return; }
     const A = keep.find(a => gap >= a.gap + P * Math.max(0, a.h - h)); if (A) { rej.push(Object.assign(q, { why: `couvert par le sommet ${fmtInt(A.z)} m`, by: A })); return; }
     keep.push(q); });
-  /* v0.94.17 (Henri, 26/12) : dans une zone délicate, tous les sommets et la fin de la zone donnent LE MÊME point d'alerte (celui de la zone,
-     traceMini), qui prend le plus restrictif. Donc : si la fin de la zone est la plus contraignante, aucun sommet dedans ; sinon seulement
-     le sommet le plus contraignant. Les autres sont écartés (gris, avec la raison), pour que l'utilisateur le voie. Exigence calculée comme
-     dans traceMini, au point d'alerte de la zone. */
   /* v0.94.18 (Henri, 26/12) : un sommet sur le point haut du réglage altimétrique (point O, altiVals().max) ne sert à rien : écarté d'office,
      en gris avec la raison. « Sur » = à moins de prm.sumDup (600 m, même distance que « déjà posé ») : choix de Claude. */
   const av = altiVals(), O = av && av.max, dO = Math.max(50, +prm.sumDup || 600);
   if (O) keep.slice().forEach(q => { if (Calc.dist(q, O) >= dO) return; keep.splice(keep.indexOf(q), 1); rej.push(Object.assign(q, { ar: 1, why: 'point haut du réglage altimétrique' })); });
-  const mg = +prm.sumMargin || 0;
-  zdPairs().forEach(z => { const nd = Calc.nearestOn(T, z.d), nf = Calc.nearestOn(T, z.f), first = nd.s <= nf.s, deb = first ? z.d : z.f, fin = first ? z.f : z.d, nF = first ? nf : nd, s0 = Math.min(nd.s, nf.s), s1 = Math.max(nd.s, nf.s);
-    const inZ = keep.filter(q => { q._n = Calc.nearestOn(T, q); return q._n.s >= s0 - 1 && q._n.s <= s1 + 1; }); if (!inZ.length) return;
-    const k = sumVertex(T, deb).k, nm = pointLabel(deb).replace('-DEB', ''), need = (el, n) => el + mg - e0 + (T[k].h - n.h) - sautDrop(T, k, n.seg);
-    const nFin = typeof fin.elev === 'number' ? need(fin.elev, nF) : -Infinity, best = inZ.reduce((a, b) => need(b.z, b._n) > need(a.z, a._n) ? b : a), finWins = need(best.z, best._n) <= nFin;
-    inZ.forEach(q => { if (q === best && !finWins) return; keep.splice(keep.indexOf(q), 1);
-      rej.push(Object.assign(q, { zr: 1, why: finWins ? `dans ${nm} : la fin de la zone est plus contraignante` : `dans ${nm} : le sommet ${fmtInt(best.z)} m est plus contraignant` })); }); });
+  /* v0.94.19 (Henri, 26/12) : règle générale (remplace celle de la v0.94.17, limitée aux sommets DANS une zone délicate). Un sommet
+     proposé qui partage son point d'alerte avec une contrainte plus restrictive (fin de zone délicate, sommet posé à la main, autre
+     sommet proposé) ne sert à rien : le point d'alerte garde la valeur de la plus restrictive. Même regroupement que traceMini (point k
+     de chaque cible, une cible dont le point tombe avant la cible la plus lointaine du groupe rejoint le groupe), même exigence calculée
+     au point du groupe. Dans chaque groupe, seul le plus contraignant est gardé (aucun sommet si c'est une zone ou un sommet posé à la
+     main) ; les autres sont écartés (gris, q.zr = 1, avec la raison). On recommence tant qu'un retrait change les groupes.
+     NE PAS revenir à une règle limitée aux zones délicates. */
+  const mg = +prm.sumMargin || 0, cum = [0]; for (let i = 1; i < T.length; i++) cum.push(cum[i - 1] + Calc.dist(T[i - 1], T[i]));
+  const need = (el, n, kk) => el + mg - e0 + (T[kk].h - n.h) - sautDrop(T, kk, n.seg);
+  const Z = zdPairs().map(z => { const nd = Calc.nearestOn(T, z.d), nf = Calc.nearestOn(T, z.f), first = nd.s <= nf.s;
+    return { s0: Math.min(nd.s, nf.s), s1: Math.max(nd.s, nf.s), k: sumVertex(T, first ? z.d : z.f).k, fin: first ? z.f : z.d, nF: first ? nf : nd, nm: pointLabel(first ? z.d : z.f).replace('-DEB', '') }; });
+  const kOf = n => { const Q = Z.find(q => n.s >= q.s0 - 1 && n.s <= q.s1 + 1); return Q ? Q.k : null; };
+  const fixed = []; Z.forEach(Q => { if (typeof Q.fin.elev === 'number') fixed.push({ k: Q.k, sT: Q.s1, nd: kk => need(Q.fin.elev, Q.nF, kk), who: `la fin de ${Q.nm}` }); });
+  isv().points.forEach(P => { if (P.auto !== 'S' || P.prop || typeof P.elev !== 'number') return; const n = Calc.nearestOn(T, P), kz = kOf(n);
+    fixed.push({ k: kz != null ? kz : sumVertex(T, P).k, sT: n.s, nd: kk => need(P.elev, n, kk), who: `le sommet ${pointLabel(P)} (${fmtInt(P.elev)} m)` }); });
+  keep.forEach(q => { const n = q._n = Calc.nearestOn(T, q), kz = kOf(n); q._k = kz != null ? kz : sumVertex(T, q).k; });
+  for (let pass = 0; pass < 20; pass++) {
+    const items = fixed.concat(keep.map(q => ({ k: q._k, sT: q._n.s, nd: kk => need(q.z, q._n, kk), who: `le sommet ${fmtInt(q.z)} m`, q })));
+    items.sort((u, v) => u.k - v.k || u.sT - v.sT);
+    const G = []; items.forEach(it => { const g = G[G.length - 1]; if (g && it.k >= g.k && cum[it.k] < g.reach - 1e-6) { g.items.push(it); g.reach = Math.max(g.reach, it.sT); } else G.push({ k: it.k, reach: it.sT, items: [it] }); });
+    let out = 0; G.forEach(g => { if (g.items.length < 2) return; const best = g.items.reduce((a, b) => b.nd(g.k) > a.nd(g.k) ? b : a);
+      g.items.forEach(it => { if (it === best || !it.q) return; keep.splice(keep.indexOf(it.q), 1); out++;
+        rej.push(Object.assign(it.q, { zr: 1, why: `même point d'alerte que ${best.who}, plus contraignant` })); }); });
+    if (!out) break; }
   return { keep, rej }; }
 async function proposeSummits() {
   if (!sol || !sol.ok) { toast('Pas encore de trace'); return; } if (document.body.classList.contains('relbusy')) return;
@@ -1968,7 +1981,7 @@ async function proposeSummits() {
     I.points.push({ id: uid('q'), kind: 'free', auto: 'S', name: 'S', lat: q.lat, lng: q.lng, color: '#ffffff', elev: Math.round(q.z), sig: traceSig(), prop: 1 }); added++; });
   sumProp = { sig: traceSig(), rej }; persist(); redraw(); fillInputs(); syncSumWarn(); try { syncSteps(); } catch (e) {}
   await openCut();
-  const nz = rej.filter(q => q.zr).length, na = rej.filter(q => q.ar).length, t = (keep.length ? `${keep.length} sommet${keep.length > 1 ? 's' : ''} retenu${keep.length > 1 ? 's' : ''}${had ? ` (dont ${had} déjà posé${had > 1 ? 's' : ''})` : ''}` : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m') + (nz ? ` ; ${nz} dans une zone délicate écarté${nz > 1 ? 's' : ''} (un seul point d'alerte par zone)` : '') + (na ? ` ; ${na > 1 ? na + ' sommets' : '1 sommet'} sur le point haut du réglage altimétrique écarté${na > 1 ? 's' : ''}` : '') + (gone ? ` ; ${gone} déjà proposé${gone > 1 ? 's' : ''} retiré${gone > 1 ? 's' : ''}` : '');
+  const nz = rej.filter(q => q.zr).length, na = rej.filter(q => q.ar).length, t = (keep.length ? `${keep.length} sommet${keep.length > 1 ? 's' : ''} retenu${keep.length > 1 ? 's' : ''}${had ? ` (dont ${had} déjà posé${had > 1 ? 's' : ''})` : ''}` : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m') + (nz ? ` ; ${nz} écarté${nz > 1 ? 's' : ''} (point d'alerte partagé avec plus contraignant)` : '') + (na ? ` ; ${na > 1 ? na + ' sommets' : '1 sommet'} sur le point haut du réglage altimétrique écarté${na > 1 ? 's' : ''}` : '') + (gone ? ` ; ${gone} déjà proposé${gone > 1 ? 's' : ''} retiré${gone > 1 ? 's' : ''}` : '');
   const msg = `${t}${rej.length ? `, ${rej.length} écarté${rej.length > 1 ? 's' : ''} (en gris)` : ''}. Appui sur un sommet pour le supprimer${rej.length ? ', sur un sommet gris pour l\'ajouter' : ''}.`;
   /* v0.94.16 (Henri, 26/12) : le message s'affichait deux fois (bulle + texte de la coupe), la bulle cachant les sommets → bulle seulement si la coupe est fermée */
   if (cutData) $('cutInfo').textContent = msg; else toast(msg); }
