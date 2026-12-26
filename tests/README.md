@@ -13,6 +13,10 @@ Depuis la racine du dépôt :
     python3 tests/lancer.py t310 t311    # seulement ceux-là
     python3 tests/t310.py                # un test, sortie détaillée
 
+Sans navigateur, les cas chiffrés de la spécification (calcul pur, cas A à E) :
+
+    node tests/outils/cas_spec.js
+
 Le banc lance tout seul un serveur HTTP local sur la racine du dépôt (port 8811, `ISV_PORT` pour en changer). Les captures et les PDF produits vont dans `tests/sorties/` (ignoré par git). Rien à changer dans les tests à chaque version : ils comparent `VERSION` à celle lue dans app.js.
 
 ## Le banc (base.py)
