@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.21';
+const VERSION = '0.94.22';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5396,7 +5396,7 @@ const STEPS = [ /* ordre v0.36.1 (Henri) : altitudes avant ZRT, OSO juste après
   /* v0.66.0 (Henri, 08/12) : deux étapes à la toute fin, ZDR d'abord (en la parcourant on arrive au point où commence la ZPN), ZPN ensuite.
      Zones facultatives : own = l'étape a ses propres boutons (« Prévoir » / « Sans », puis « Régler » / « Fait ») à la place de « Fait » et
      « Passer ». noRt : les zones suivent la trace toutes seules, jamais « à revérifier ». */
-  { id: 'zdr', t: 'ZDR (zone de descente rapide)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Ligne où prendre les oreilles à l'écart de la trace : elle la quitte à ${fmtInt(+prm.zdrAng || 30)}° au premier point de passage au moins ${fmtInt(+prm.zdrDrop || 0)} m sous le point OUV, la longe à ${fmtInt(+prm.zdrOff || 200)} m et y revient là où commence la ZPN. « Prévoir » la dessine avec ces valeurs, du côté opposé à la ZPN, et recentre la carte sur son départ ; le bandeau du bas règle le départ, la fin, le côté et l'écart. « Sans ZDR » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zdr'), go: () => (isv().zx && isv().zx.zdr ? zxEdit('zdr', true) : zxPlan('zdr')) },
+  { id: 'zdr', t: 'ZDR (zone de descente rapide)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Ligne où prendre les oreilles à l'écart de la trace : elle la quitte à ${fmtInt(+prm.zdrAng || 30)}° au premier point de passage au moins ${fmtInt(+prm.zdrDrop || 0)} m sous le point OUV, la longe à ${fmtInt(+prm.zdrOff || 200)} m et y revient là où commence la ZPN. « Prévoir » la dessine avec ces valeurs, du côté opposé à la ZPN, et recentre la carte sur son départ ; départ, fin, côté et écart se règlent juste en dessous (réduis la feuille avec la poignée pour voir la carte en même temps). « Sans ZDR » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zdr'), go: () => (isv().zx && isv().zx.zdr ? zxEdit('zdr', true) : zxPlan('zdr')) },
   { id: 'zpn', t: 'ZPN (zone de perte de niveau)', tr: 1, noRt: 1, own: 1, d: () => `Facultative. Circuit d'attente du para arrivé trop haut au point ${fmtInt(+prm.zpnH || 1500)} de la trace : un segment perpendiculaire de ${fmtInt(+prm.zpnOff || 400)} m, puis une ligne parallèle à la trace, en sens inverse, avec un point tous les ${fmtInt(+prm.zpnStep || 100)} m de hauteur, chacun en face du point de même hauteur de la trace. Côté par défaut : celui de la main de la PTU ; le changer bascule la ZDR de l'autre côté. « Sans ZPN » valide l'étape sans rien dessiner.`, btns: () => zxStepBtns('zpn'), go: () => (isv().zx && isv().zx.zpn ? zxEdit('zpn', true) : zxPlan('zpn')) },
 ];
 const stepT = st => (typeof st.t === 'function' ? st.t() : st.t), stepD = st => (typeof st.d === 'function' ? st.d() : st.d);
