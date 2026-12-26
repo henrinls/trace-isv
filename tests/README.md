@@ -31,7 +31,7 @@ Le banc lance tout seul un serveur HTTP local sur la racine du dépôt (port 881
 |---|---|
 | 20261210_Oloron.json, 20261210_Lapalisse.json, 20261210_Solenzara.json | lieux de test (export de l'appli du 10/12) |
 | 20261224_Solenzara_Henri.json, 20261226_Solenzara_Henri_1.json, _2.json | vraies préparations d'Henri (Solenzara, FL 295, 6 paras) du 24 et du 26/12 |
-| 20261226_Solenzara_passage_3_equipes.json | la même préparation passée à trois équipes sur le banc (deux sur la même ZMT, une à Ghisonaccia) : `t315.py` |
+| 20261226_Solenzara_passage_3_equipes.json | la même préparation passée à trois équipes sur le banc (deux sur la même ZMT, la dernière sortie sur une ZMT plus au sud, à Porto-Vecchio : aucune trace n'en croise une autre) : `t315.py` |
 | 20261226_Calacuccia_essai_relief.json | cas d'essai du contrôle du relief (ZMT à Calacuccia, même équipe) |
 | export_xml_bd_sia_2026-11-26-v03.zip, …2026-12-24-v01.zip | **extraits** des fichiers XML SIA (zones de la Corse, des Pyrénées-Atlantiques / Landes et de Lapalisse) ; refaits par `outils/extrait_sia.py` depuis le zip complet du SIA |
 | 20240104_SUP_AIP_003-24_ZRT_DSV_Solenzara.pdf | SUP AIP réel (ZRT DSV Solenzara) |
