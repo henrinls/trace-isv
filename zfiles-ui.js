@@ -15,7 +15,13 @@
   const supBar = el('div', 'hidden'); supBar.id = 'supBar'; $('sumWarn').after(supBar);
   const supIsv = el('p', 'hint warnline hidden'); supIsv.id = 'supWarnIsv'; { const t = $('tab-isv'); t.insertBefore(supIsv, t.firstChild); }
   /* avertissement de validité des SUP AIP affichés : sur la carte et en tête de Prépa ISV (jamais dans le Briefing : Henri, 08/12) */
-  function syncWarn() { const W = Z.verifying ? [] : Z.supWarn(), t = W.join(' · '); supBar.textContent = t ? '⚠️ ' + t : ''; supBar.classList.toggle('hidden', !t); supIsv.textContent = t ? '⚠️ ' + t : ''; supIsv.classList.toggle('hidden', !t); }
+  function syncWarn() { const W = Z.verifying ? [] : Z.supWarn(), t = W.join(' · '); supBar.textContent = t ? '⚠️ ' + t : ''; supBar.classList.toggle('hidden', !t); supIsv.textContent = t ? '⚠️ ' + t : ''; supIsv.classList.toggle('hidden', !t); placeSupBar(); }
+  /* v0.94.29 (capture d'Henri) : #supBar était posé à 132 px du haut (d'avant la barre rose) et passait sous le cadre Cap avion / Cap para.
+     Maintenant : sous le cadre des caps (et la barre rose), à droite de la colonne de boutons de gauche. */
+  function placeSupBar() { if (supBar.classList.contains('hidden')) return; const r = el => { const e = document.getElementById(el) || document.querySelector(el); if (!e) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
+    const cap = r('capInfo'), rc = r('.rightcol'), tabs = r('tabBar') || r('.tabbar'), q = r('quick'), top = Math.max(cap ? cap.bottom : 0, rc ? rc.bottom : 0, tabs ? tabs.bottom : 0, 120) + 8;
+    supBar.style.top = top + 'px'; supBar.style.left = ((q ? q.right : 0) + 8) + 'px'; supBar.style.right = '12px'; }
+  window.placeSupBar = placeSupBar; window.addEventListener('resize', placeSupBar);
 
   // ---------- écran noir, écran gardé allumé ----------
   let lock = null, wantLock = false;
@@ -302,7 +308,7 @@
       const good = K.filter(z => z.pts.length >= 3); if (!good.length) return toast('Aucune zone utilisable'); await saveV(good); } });
   async function saveV(good) { const P = V.job.parsed, Lr = V.layer || { id: uid('r'), kind: 'zrt', show: true };
     Lr.name = P.num ? `SUP AIP ${P.num}` : V.job.name.replace(/\.pdf$/i, ''); Lr.sup = { num: P.num || '?', title: P.title || '', from: P.from || null, to: P.to || null, file: V.job.name };
-    Lr.lines = good.map(z => ({ c: true, p: z.pts.map(p => [r5(p.lat), r5(p.lng)]), n: z.name, lo: z.lo || '', hi: z.hi || '', kd: z.kind === 'danger' ? 'danger' : 'zrt', mx: z.mixed ? 1 : 0, ed: z.edited ? 1 : 0 }));
+    Lr.lines = good.map(z => ({ c: true, p: z.pts.map(p => [r5(p.lat), r5(p.lng)]), n: z.name, lo: z.lo || '', hi: z.hi || '', kd: z.kind === 'danger' ? 'danger' : 'zrt', mx: z.mixed ? 1 : 0, ed: z.edited ? 1 : 0, ex: (z.ex || []).filter(e => e.pts && e.pts.length >= 3).map(e => ({ p: e.pts.map(p => [r5(p.lat), r5(p.lng)]), lo: e.lo || '', hi: e.hi || '' })) })); /* v0.94.29 : ex = volume exclu */
     if (!V.layer) current.zrt.push(Lr);
     try { await DB.set('data', 'sup:' + Lr.id, { name: V.job.name, parsed: P, zones: V.zones }); await DB.set('data', 'pdf:' + Lr.id, { name: V.job.name, buf: V.job.buf }); } catch (e) { console.error(e); }
     endV({ n: good.length, period: Z.supPeriod(Lr.sup), layer: Lr }); }

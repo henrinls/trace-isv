@@ -87,7 +87,10 @@
     const pieces = []; /* morceaux élémentaires de colonne : { i (échantillon), a, b, by : tranches qui le couvrent } */
     S.forEach((p, i) => { const gnd = p.gnd != null ? p.gnd : (o.gnd0 != null ? o.gnd0 : 0), ctx = { gnd, fl: n => (o.fl ? o.fl(n, p) : n * 100 * FT) }, lo = isFinite(p.zb) ? p.zb : gnd, hi = Math.max(lo, p.zt), zn = Math.max(lo, Math.min(hi - EPS, p.zn != null ? p.zn : lo));
       p.hole = []; p.cov = []; p.hn = false; if (hi - lo < EPS) return;
-      const here = []; sl.forEach(k => { if (p.lat < k.z.b[0] || p.lat > k.z.b[2] || p.lng < k.z.b[1] || p.lng > k.z.b[3] || !inPoly(k.z.g, p.lat, p.lng)) return; const zh = limZ(k.v.hi, ctx), a = Math.max(lo, limZ(k.v.lo, ctx)), b = Math.min(hi, zh); if (b - a >= EPS) { here.push({ k, a, b }); if (zh <= hi + EPS) k.full = true; /* l'ISV monte jusqu'au plafond de la tranche */ } });
+      const here = []; sl.forEach(k => { if (p.lat < k.z.b[0] || p.lat > k.z.b[2] || p.lng < k.z.b[1] || p.lng > k.z.b[3] || !inPoly(k.z.g, p.lat, p.lng)) return; const zh = limZ(k.v.hi, ctx), a = Math.max(lo, limZ(k.v.lo, ctx)), b = Math.min(hi, zh); if (b - a >= EPS) {
+        /* v0.94.29 : volume exclu d'une ZRT de SUP AIP (k.z.ex : contour + limites) retiré de la tranche à cet endroit */
+        let iv = [[a, b]]; (k.z.ex || []).forEach(e => { if (!inPoly(e.g, p.lat, p.lng)) return; const xa = limZ(e.lo, ctx), xb = limZ(e.hi, ctx); iv = [].concat(...iv.map(([u, w]) => [[u, Math.min(w, xa)], [Math.max(u, xb), w]].filter(([q, r]) => r - q >= EPS))); });
+        iv.forEach(([u, w]) => here.push({ k, a: u, b: w })); if (iv.length && zh <= hi + EPS) k.full = true; /* l'ISV monte jusqu'au plafond de la tranche */ } });
       pz.forEach(k => { if (p.lat < k.z.b[0] || p.lat > k.z.b[2] || p.lng < k.z.b[1] || p.lng > k.z.b[3] || !inPoly(k.z.g, p.lat, p.lng)) return; const zl = limZ(k.v.lo, ctx), zh = limZ(k.v.hi, ctx), a = Math.max(lo, zl), b = Math.min(hi, zh); if (b - a >= EPS) { k.S.push(i); k.parts[p.part] = 1; if (Math.min(hi, zh) - Math.max(zn, zl) >= EPS) k.Sn.push(i); } });
       const cuts = [lo, hi]; here.forEach(h => { cuts.push(h.a, h.b); }); cuts.sort((x, y) => x - y);
       for (let j = 1; j < cuts.length; j++) { const a = cuts[j - 1], b = cuts[j]; if (b - a < EPS) continue; const m = (a + b) / 2, by = here.filter(h => h.a <= m && h.b >= m);
