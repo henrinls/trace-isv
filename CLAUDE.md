@@ -29,12 +29,19 @@ Dans le code, un « lieu » s'appelle encore `zone` (`current`, `zones`, `loadZo
 ## Publier une version
 1. Numéro : 3e chiffre = correction ou petit changement ; 2e = nouvelle fonction ou ergonomie visible ; 1er = refonte.
 2. Changer partout l'ancien numéro (ici 0.94.38) : `const VERSION` dans app.js, `APP_CACHE` dans sw.js, tous les `?v=` d'index.html.
-   `sed -i "s/?v=0\.94\.38/?v=X/g; s/'0\.94\.38'/'X'/g; s/isv-app-v0\.94\.38/isv-app-vX/" index.html sw.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
+   `perl -pi -e "s/\?v=0\.94\.38/?v=X/g; s/'0\.94\.38'/'X'/g; s/isv-app-v0\.94\.38/isv-app-vX/" index.html sw.js app.js` (marche sur Mac et Linux ; `sed -i` sans suffixe échoue sur Mac) puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
 3. Nouveau fichier JS : l'ajouter à index.html (avec `?v=`) **et** à `APP_FILES` de sw.js. L'appli autonome reprend d'elle-même les scripts d'index.html.
 4. `node --check` sur chaque JS modifié (un `//` collé dans une ligne longue avale la suite : préférer `/* */`).
 5. Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement.
 6. `git commit -am "vX : …"` puis `git push`, puis vérifier la publication : `gh run list -R henrinls/trace-isv -L 1` (une publication Pages a déjà échoué sans prévenir : sinon commit vide et push).
 7. Dire à Henri ce qui a changé, la cause d'un bug, et ce qui a été choisi par Claude plutôt que demandé par lui.
+
+### Sur le Mac d'Henri (Claude Code)
+- Tests : Playwright est dans le dossier `venv` à côté du dépôt, pas dans le Python du système : `../venv/bin/python3 tests/lancer.py …`. Un venv copié ou déplacé ne marche plus : `python3 -m venv ../venv` le répare.
+- Tous les tests en 3 groupes parallèles, un `ISV_PORT` différent par groupe : 65 tests en moins de 4 min (26/12). Le serveur local reste ouvert après les tests : l'arrêter.
+- Pas de `node` : prendre celui de Playwright, `../venv/lib/python3.9/site-packages/playwright/driver/node --check app.js`.
+- Pas de `gh` : vérifier la publication en lisant la version en ligne (`curl -s https://henrinls.github.io/trace-isv/app.js | grep -m1 "const VERSION"`).
+- Accès GitHub : jeton gardé par le trousseau du Mac ; un push refusé = jeton expiré, Henri en refait un (Contents : Read and write).
 
 ## Fichiers communs aux 4 applis carte
 Applis : trace-isv, setup-psv, prepo-pa, vecteur-largage (dépôts henrinls/…). Une modification d'ergonomie commune se reporte dans les 4 (en le disant à Henri) ; une fonction propre à une appli ne se reporte pas ; dans le doute, demander.
