@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.22';
+const VERSION = '0.94.23';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -4486,7 +4486,7 @@ $('zxOk').addEventListener('click', () => { const k = zxOpen; if (!k) return; zx
 ['zdr', 'zpn'].forEach(k => { $('x_' + k).addEventListener('change', e => { if (e.target.checked) zxPlan(k); else zxDel(k); }); $('x_' + k + 'E').addEventListener('click', () => zxEdit(k, true)); });
 /* boutons du pas à pas : la zone est facultative → « Prévoir » ou « Sans » ; une fois prévue : « Régler » et « Fait » */
 function zxStepBtns(k) { const on = !!(isv().zx && isv().zx[k]), T = ZX_T[k][0];
-  return on ? [['✓ Fait', () => stepSet(k, 'done'), 'ok']] : /* v0.92.1 (Henri) : plus de « Aller » (cocher recentre déjà la carte sur le départ) */ [[`Prévoir la ${T}`, () => zxPlan(k), 'go'], [`Sans ${T}`, () => stepSet(k, 'done')]]; }
+  return on ? [['✓ Fait', () => { stepSet(k, 'done'); seeZx(k); }, 'ok']] : /* v0.94.23 (Henri, 26/12) : « Fait » ferme Prépa ISV et montre la zone sur la carte (début de la ZDR, ZPN entière) */ /* v0.92.1 (Henri) : plus de « Aller » (cocher recentre déjà la carte sur le départ) */ [[`Prévoir la ${T}`, () => zxPlan(k), 'go'], [`Sans ${T}`, () => stepSet(k, 'done')]]; }
 
 /* v0.65.0 (Henri, 08/12/2026) : « Export GPX » ouvre la liste de TOUT ce que contient le fichier, élément par élément, tout coché à
    chaque ouverture ; ce qui est décoché n'est pas écrit. gpxItems() est la SEULE source : la liste affichée et le fichier en sortent
@@ -5473,6 +5473,10 @@ function syncSteps() {
   if (fi < 0 || !open(states[fi])) stepFocus = null;
   const i = stepFocus ? fi : states.findIndex(open);
   curStepId = i >= 0 && guideOn() ? SL[i].id : null; powerTmpSync();
+  /* v0.94.23 (Henri, 26/12) : quand la DERNIÈRE étape ouverte vient d'être faite ou passée (même ISV, pas au chargement ni en changeant
+     d'ISV), la coupe s'ouvre pour une vue d'ensemble de l'ISV. */
+  { const iid = I && I.id, P = window._stepEndPrev; if (P && P.id === iid && P.open && i < 0 && guideOn() && sol && sol.ok) setTimeout(() => { try { openCut(); } catch (e) { console.error(e); } }, 50);
+    window._stepEndPrev = { id: iid, open: i >= 0 }; }
   /* v0.91.0 : liste en tête de Prépa ISV = le pas-à-pas dépliable */
   try { renderStepAcc(SL, states, i); } catch (e) { console.error(e); }
   /* bandeau */
