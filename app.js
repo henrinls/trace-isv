@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.37';
+const VERSION = '0.94.38';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2192,13 +2192,16 @@ function draw(light) {
   if (SH.sum) zdSpans().forEach(z => L.polyline(traceSlice(sol.trace, z.s0, z.s1).map(LL), { color: z.stale || PB.ids.has(z.zid) ? C_WARN : C_ZD, weight: 7, opacity: .75, dashArray: '10 8', interactive: false }).addTo(fig)); /* v0.27.0 : zones délicates */
   const TP = sol.trace.map(p => map.latLngToContainerPoint(LL(p))), k0 = TP.length - 1;
   const flat = Math.abs(TP[k0].x - TP[0].x) > Math.abs(TP[k0].y - TP[0].y); let lastLab = null;
+  /* v0.94.38 : deux MARCHE proches à l'écran se recouvraient (étiquettes toujours affichées) : la plus haute garde son nom, l'autre
+     n'a que son point tant qu'on n'a pas zoomé ; une hauteur trop près d'une MARCHE nommée s'efface aussi. Choix de Claude : 24 px. */
+  const SL = []; sol.trace.map((p, i) => i).filter(i => sol.trace[i].saut === 1 && i !== k0).sort((a, b) => (+sol.trace[b].dA || 0) - (+sol.trace[a].dA || 0)).forEach(i => { if (SL.every(j => TP[j].distanceTo(TP[i]) >= 24)) SL.push(i); });
   const ouvNear = sol.attachOuv && map.latLngToContainerPoint(LL(sol.attachOuv)).distanceTo(TP[0]) < 46; /* v0.66.0 : OUV s'affiche avec la trace */ /* v0.46.0 : l'étiquette OUV porte déjà cette hauteur */
   sol.trace.forEach((p, i) => {
     if (i === k0) return; // le PTU a son propre point
     if (p.saut === 2) return; /* v0.72.0 : haut d'une marche, même endroit que le point SAUT */
-    if (p.saut === 1) { lastLab = TP[i]; gest(L.marker(LL(p), { interactive: true, icon: dotIcon(C_TRACE, 12, sautName(p), flat ? ' up' : '') }).addTo(fig), () => selSet(selWp(i)), () => selWp(i).menu()); return; }
-    const far = !lastLab || TP[i].distanceTo(lastLab) >= (flat ? 26 : 20) || i === 0, farPtu = TP[i].distanceTo(TP[k0]) >= 30;
-    const show = far && (farPtu || i === 0); if (show) lastLab = TP[i]; /* hauteurs toujours affichées (bouton Infos retiré en v0.5.3) */
+    if (p.saut === 1) { lastLab = TP[i]; gest(L.marker(LL(p), { interactive: true, icon: dotIcon(C_TRACE, 12, SL.includes(i) ? sautName(p) : '', flat ? ' up' : '') }).addTo(fig), () => selSet(selWp(i)), () => selWp(i).menu()); return; }
+    const far = !lastLab || TP[i].distanceTo(lastLab) >= (flat ? 26 : 20) || i === 0, farPtu = TP[i].distanceTo(TP[k0]) >= 30, farS = SL.every(j => TP[j].distanceTo(TP[i]) >= (flat ? 26 : 20));
+    const show = far && farS && (farPtu || i === 0); if (show) lastLab = TP[i]; /* hauteurs toujours affichées (bouton Infos retiré en v0.5.3) */
     const vm = L.marker(LL(p), { interactive: true, icon: dotIcon(MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : C_TRACE, /* v0.29.0 : points d'alerte en violet */ MI[i] != null ? 12 : 8, /* v0.22.0 : point de passage -MINI en blanc (appli seulement, pas dans les exports) */ ((show && !(i === 0 && ouvNear)) || MI[i] != null) ? fmtInt(pha(p)) + miniTag(MI, i) : '', flat ? ' up' : '') }).addTo(fig);
     gest(vm, () => selSet(selWp(i)), MI[i] != null ? () => selWp(i).menu() : null); /* v0.90.0 : toucher = sélectionner ; -MINI : Reculer / Avancer par le menu */
   });
