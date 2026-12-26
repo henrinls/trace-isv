@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.33';
+const VERSION = '0.94.34';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -48,7 +48,9 @@ const isvAutoName = (I, zn) => isvAutoBase(I, zn) + (I.autoSuf ? ` (${I.autoSuf}
 function fmtWhenY(w) { const d = new Date(w + ':00'); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} à ${pad2(d.getHours())}h`; }
 function fmtWhen(w) { const d = new Date(w + ':00'); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}h`; }
 const fmt1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
-const fmtInt = v => Math.round(v).toLocaleString('fr-FR');
+/* v0.94.34 (captures d'Henri, 26/12) : sur iPhone, toLocaleString('fr-FR') donnait « 2 500 » mais « 1900 », « 1206 » (Briefing ; le PDF, lui, groupait) →
+   groupement fait ici, espace insécable U+00A0 (rendu partout). PIÈGE : ne pas revenir à toLocaleString pour les nombres affichés. */
+const fmtInt = v => { const n = Math.round(+v || 0), t = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); return (n < 0 ? '-' : '') + t; };
 const fmtKm = m => (m / 1000).toFixed(1).replace('.', ',') + ' km';
 const fmtMin = s => { const m = Math.floor(s / 60), r = Math.round(s - m * 60); return r === 60 ? `${m + 1} min 00 s` : `${m} min ${pad2(r)} s`; };
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -2423,7 +2425,7 @@ function addPlaceCancel() {
 function cancelPlacing() { placing = placing === 'TM' ? 'TP' : null; /* v0.51.0 : annuler le déplacement de la ZMT ramène à la pose du PTU */ ptOpen = false; ptPal = false; placeBanner(); fillInputs(); redraw(); }
 let toastT;
 function toast(t, ms) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), ms || 3200); }
-const numIn = el => parseFloat(String(el.value).replace(',', '.'));
+const numIn = el => parseFloat(String(el.value).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); /* v0.94.34 : « 1 900 » (fmtInt) relu 1900, pas 1 */
 function setVal(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v == null ? '' : v; }
 function changed(fit) { persist(); fillInputs(); draw(); if (fit && sol && sol.ok) fitFigure(); }
 const PASS_WATCH = { v_fl: 'le FL', v_ac: 'la vitesse', v_acKt: 'la vitesse', i_linkDelay: 'le délai', i_tGreen: 'la marge de début', i_tRed: 'la marge de fin' }; /* v0.51.0 : saisies après lesquelles on vérifie que chaque équipe du passage reste dans sa zone */
@@ -4528,6 +4530,8 @@ const GPX_ORD = ['vec', 'ouv', 'trace', 'wp', 'zdr', 'zpn', 'ptu', 'zmt', 'alt',
 /* v0.66.0 (Henri, 08/12) : la liste contient tout ce qui est PRÉVU ; à chaque ouverture, est coché ce qui est AFFICHÉ et décoché ce qui est
    masqué dans Affichage. Interrupteur dont dépend chaque famille (OUV et les points de passage vont avec la trace) : */
 const GPX_SK = { vec: 'vec', ouv: 'trace', trace: 'trace', wp: 'trace', zdr: 'zdr', zpn: 'zpn', ptu: 'ptu', zmt: 'ptu', alt: 'alt', zd: 'sum', sum: 'sum', free: 'free', shp: 'shape' };
+/* v0.94.34 : « Solenzara - Solenzara · … » dans le GPX et « …_Solenzara_Solenzara_… » dans les noms de fichiers → le nom de l'ISV seul s'il commence par le lieu (comme le titre du PDF, v0.91.6) */
+function isvFull(I) { I = I || isv(); const n = String(I.name || ''); return n.startsWith(current.name || '\u0000') ? n : `${current.name} - ${n}`; }
 function gpxLayOff(k) { const I = isv(), o = k.startsWith('pt') ? (I.points || []).find(p => 'pt' + p.id === k) : (I.shapes || []).find(f => 'sh' + f.id === k); return !!(o && !layShown(o.lay)); } /* v0.90.0 */
 function gpxItems() {
   const I = isv(), s = sol, x = t => esc(t).replace(/'/g, '&apos;'), ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lng.toFixed(7)}"`;
@@ -4549,12 +4553,12 @@ function gpxItems() {
   // Vecteur : une ligne, un trait à droite du sens de vol à chaque sortie
   { const g = s.vec.green, d = Calc.toLocal(g, s.vec.red), n = Math.hypot(d.x, d.y) || 1, r = { x: d.y / n, y: -d.x / n }, Lt = Math.max(5, +prm.gpxTick || 80), V = [g];
     s.vec.exits.forEach(e => { V.push(e, Calc.fromLocal(e, { x: r.x * Lt, y: r.y * Lt }), e); }); V.push(s.vec.red);
-    add('vec', 'vec', 'Vecteur de largage', `ligne, un trait par sortie (${s.vec.exits.length})`, 2, trk('', V, 'White')); }
+    add('vec', 'vec', 'Vecteur de largage', `ligne, un trait par sortie (${s.vec.exits.length})`, 2, trk('VECTEUR', V, 'White')); } /* v0.94.34 : la ligne n'avait pas de nom */
   // v0.66.0 : ZDR (une ligne) et ZPN (une ligne + ses points nommés par leur hauteur), une seule case chacune
   { const Z = zxCalc(I, s);
     if (Z.zdr && Z.zdr.ok) add('zdr', 'zdr', 'ZDR', `zone de descente rapide, du point ${fmtInt(Z.zdr.h1)} au point ${fmtInt(Z.zdr.h2)}`, 2, trk('ZDR', Z.zdr.line, 'Magenta'));
     if (Z.zpn && Z.zpn.ok) { add('zpn', 'zpn', 'ZPN', `zone de perte de niveau, ligne et ${Z.zpn.pts.length} points`, 2, trk('ZPN', Z.zpn.line, 'Magenta'));
-      add('zpn', 'zpn', '', '', 0, Z.zpn.pts.map(q => wpt(q, String(Math.round(q.h)), STAR, s.elev0 + q.h)).join(''), true); } }
+      add('zpn', 'zpn', '', '', 0, Z.zpn.pts.map(q => wpt(q, 'ZPN-' + Math.round(q.h), STAR, s.elev0 + q.h)) /* v0.94.34 : « 1500 », « 2000 » portaient le même nom que des points de la trace (un GPS écrase ou renomme les doublons) */.join(''), true); } }
   // Formes libres : une ligne chacune
   (I.shapes || []).forEach(f => { const P = shpLine(f); if (P.length > 1) add('sh' + f.id, 'shp', f.name || SHP_T[f.type], 'forme libre' + (f.name ? ' : ' + SHP_T[f.type].toLowerCase() : ''), 2, trk(f.name || '', P, 'White')); });
   return A;
@@ -4563,7 +4567,7 @@ function gpxItems() {
 function gpxText(off) {
   const I = isv(), x = t => esc(t).replace(/'/g, '&apos;'), A = gpxItems().filter(a => !(off && off.has(a.k)));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="trace-isv ${VERSION}" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">\n` +
-    `  <metadata><name>${x(current.name + ' - ' + I.name)}</name><time>${new Date().toISOString()}</time></metadata>\n` + [0, 1, 2].map(sec => A.filter(a => a.sec === sec).map(a => a.xml).join('')).join('') + '</gpx>\n';
+    `  <metadata><name>${x(isvFull(I))}</name><time>${new Date().toISOString()}</time></metadata>\n` + [0, 1, 2].map(sec => A.filter(a => a.sec === sec).map(a => a.xml).join('')).join('') + '</gpx>\n';
 }
 /* Liste à cocher : un groupe (case qui coche ou décoche tous ses éléments) dès qu'une famille a au moins deux éléments */
 function gpxPick() { return new Promise(res => {
@@ -4582,7 +4586,7 @@ function fileReady(file, note) { pdfFile = file; $('pdfName').textContent = file
 $('btnGpx').addEventListener('click', async () => {
   compute(); if (!sol || !sol.ok) return toast(sol && sol.err ? sol.err : 'Pas encore de trace');
   const off = await gpxPick(); if (!off) return;
-  fileReady(new File([gpxText(off)], `${dateStamp()}_Trace_ISV_${safeName(current.name)}_${safeName(isv().name)}.gpx`, { type: 'application/gpx+xml' }));
+  fileReady(new File([gpxText(off)], `${dateStamp()}_Trace_ISV_${safeName(isvFull())}.gpx`, { type: 'application/gpx+xml' }));
 });
 
 /* ---------- Feuille de route .txt (v0.45.0, Henri — exigence « Black Out » : naviguer sans GPS, au cap, à la distance et au temps) ----------
@@ -4651,7 +4655,7 @@ function roadmapText() {
 }
 $('btnTxt').addEventListener('click', () => {
   compute(); if (!sol || !sol.ok) return toast(sol && sol.err ? sol.err : 'Pas encore de trace');
-  fileReady(new File(['\uFEFF' + roadmapText()], `${dateStamp()}_Feuille_de_route_ISV_${safeName(current.name)}_${safeName(isv().name)}.txt`, { type: 'text/plain;charset=utf-8' }));
+  fileReady(new File(['\uFEFF' + roadmapText()], `${dateStamp()}_Feuille_de_route_ISV_${safeName(isvFull())}.txt`, { type: 'text/plain;charset=utf-8' }));
 });
 
 // ---------- Export PDF ----------
@@ -4962,7 +4966,7 @@ $('btnPdf').addEventListener('click', async () => {
     const { canvas, fails } = await renderPdfCanvas({ W: Math.round(mapW * PXMM), H: 2480, u: 3.508 });
     const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     window._pdfFs = pdfBriefPage(doc, canvas, mapW); try { await aipPdfPage(doc, mapW, PXMM); } catch (e) { console.error(e); } /* v0.75.0 : page 2 « Espace aérien », seulement s'il y a des zones à activer ou des parties hors zone */ /* v0.39.0 : une seule page (l'ancien PDF de 3 pages : pdfDataPages, gardé dans le code) */
-    fileReady(new File([doc.output('blob')], `${dateStamp()}_Trace_ISV_${safeName(current.name)}_${safeName(isv().name)}.pdf`, { type: 'application/pdf' }), fails ? ` (${fails} morceaux de photo manquants)` : '');
+    fileReady(new File([doc.output('blob')], `${dateStamp()}_Trace_ISV_${safeName(isvFull())}.pdf`, { type: 'application/pdf' }), fails ? ` (${fails} morceaux de photo manquants)` : '');
   } catch (e) { console.error(e); toast('Échec du PDF : ' + (e && e.message ? e.message : 'erreur')); }
   finally { b.disabled = false; b.textContent = old; }
 });
