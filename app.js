@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.26';
+const VERSION = '0.94.27';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5474,7 +5474,7 @@ function powerTmpSync() { try {
 } catch (e) {} }
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
 function stepEndBar(bar) { const end = () => { const I = isv(); (window._stepEndOff = window._stepEndOff || {})[I && I.id] = 1; window._stepEndShow = null; syncSteps(); };
-  bar.innerHTML = `<div class="sh">Préparation terminée <button class="sclose" title="Fermer">✕</button></div><div class="sb"></div>`; bar.classList.remove('hidden'); bar.querySelector('.sclose').onclick = () => end(); /* v0.94.26 (Henri) : ✕ en haut à droite, pas un bouton de la rangée */
+  bar.innerHTML = `<div class="sh">Préparation terminée <button class="sclose" title="Fermer">✕</button></div><div class="sb"></div>`; bar.classList.remove('hidden'); bar.classList.add('endbar'); bar.querySelector('.sclose').onclick = () => end(); /* v0.94.26 (Henri) : ✕ en haut à droite, pas un bouton de la rangée */
   const sb = bar.querySelector('.sb'), btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; sb.append(b); };
   btn('Vue d\'ensemble', () => { end(); openCut(); }, 'go'); btn('Briefing', () => { end(); openSheet('brief'); });
   syncStepBar(); }
@@ -5494,7 +5494,8 @@ function syncSteps() {
   try { renderStepAcc(SL, states, i); } catch (e) { console.error(e); }
   /* bandeau */
   const bar = $('stepBar'); if (!bar) return;
-  if (i < 0) { if (window._stepEndShow) { stepEndBar(bar); return; } bar.classList.add('hidden'); syncStepBar(); return; }
+  if (i < 0 && window._stepEndShow) { stepEndBar(bar); return; } bar.classList.remove('endbar');
+  if (i < 0) { bar.classList.add('hidden'); syncStepBar(); return; }
   const st = SL[i], s = states[i], pr = st.chk ? stepProblems(st.chk) : [], nt = st.note ? st.note() : '', sub = st.id + (nt ? '+' + nt : '');
   /* v0.35.7 (Henri : bandeaux trop gros) : explication derrière un bouton ⓘ (bulle au-dessus du bandeau, ✕ pour fermer) ; seul un contrôle en défaut reste écrit */
   bar.innerHTML = `<div class="sh">Étape ${i + 1}/${n} · ${esc(stepT(st))}${s === 'recheck' ? ' <span class="rc">à revérifier</span>' : ''}${nt ? ` <span class="rc">${esc(nt)}</span>` : ''} <button class="sinfo" title="Explication">i</button></div><div class="sb"></div>`; /* v0.35.11 (Henri) : plus la liste des défauts dans le bandeau (les points en défaut sont orange sur la carte) ; elle reste dans la bulle ⓘ */

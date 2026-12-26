@@ -598,4 +598,5 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 
 /* v0.94.26 (Henri) : ✕ du bandeau « Préparation terminée » en haut à droite, sans fond, comme les autres fenêtres */
 #stepBar .sclose{position:absolute;top:4px;right:6px;width:32px;height:32px;min-width:32px;padding:0;margin:0;border:0;background:transparent!important;color:#111!important;font:700 20px/32px system-ui,sans-serif;box-shadow:none}
-#stepBar:has(.sclose){padding-right:40px}
+/* v0.94.27 : la marge droite de 38 px (pour ⓘ) faisait passer « Briefing » à la ligne sur iPhone ; ici seul le titre laisse la place au ✕ */
+#stepBar.endbar{padding-right:10px}#stepBar.endbar .sh{padding-right:34px}
