@@ -3,7 +3,7 @@
 Appli web (PWA, sans serveur ni compilation) de préparation d'une ISV (infiltration sous voile) : trace à suivre sous voile, calculée à rebours depuis le PTU, vecteur de largage, zone de relaxation, zones de posé, relief, espace aérien, Briefing, PDF, GPX.
 En ligne : https://henrinls.github.io/trace-isv/ (GitHub Pages, branche main). Auteur et utilisateur : Henri. Textes de l'appli et commentaires en français.
 
-Ce fichier porte ce qui est propre à trace-isv. Les règles communes aux applis d'Henri (début de session, fichiers communs aux applis carte, étapes pour publier, outils du Mac, manière de travailler avec lui) sont dans le `CLAUDE.md` du dossier « 07-Applis para (conception) » de son Mac, chargé tout seul quand le dépôt est à sa place : `trace-isv/trace-isv`. Dépôt cloné ailleurs, sans ce fichier : le dire à Henri avant toute modification.
+Ce fichier porte ce qui est propre à trace-isv. Les règles communes aux applis d'Henri (début de session, fichiers, pièges et règles communs aux applis carte, étapes pour publier, outils du Mac, manière de travailler avec lui) sont dans le `CLAUDE.md` du dossier « 07-Applis para (conception) » de son Mac, chargé tout seul quand le dépôt est à sa place : `trace-isv/trace-isv`. Dépôt cloné ailleurs, sans ce fichier : le dire à Henri avant toute modification.
 Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège rencontré (court, vérifié dans le code). Le dépôt est public : jamais de jeton, de mot de passe ni d'information personnelle.
 
 ## Rôle des fichiers
@@ -23,7 +23,7 @@ Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège r
 | fonds.js | fonds de carte et cartes géoréférencées |
 | sw.js | service worker : cache de l'appli (`APP_CACHE`) et des tuiles |
 | tests/ | banc d'essai Playwright, données, mode d'emploi (tests/README.md) |
-| vendor/ | Leaflet, leaflet-rotate, jsPDF, mgrs, pdf.js : ne pas modifier |
+| vendor/ | Leaflet, leaflet-rotate, jsPDF, mgrs, pdf.js |
 
 Ordre de chargement (index.html) : les modules purs, puis zfiles.js, windpick.js, pdfview.js, lpmove.js, fonds.js **avant** app.js ; mypos.js, offline.js, zfiles-ui.js **après**. Le code d'un fichier chargé avant app.js ne touche à rien d'app.js au chargement, seulement à l'appel.
 
@@ -70,17 +70,15 @@ La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dan
 - Point d'alerte -MINI = altitude de la cible + marge (300 m) − sol ZMT + descente prévue de la trace jusqu'à la cible. Sommet = point le plus haut dans la demi-largeur du couloir du relief à cet endroit.
 - Vents : jamais retéléchargés tout seuls (`ensureWx(false)`), vents d'un export gardés (`wxFor`, jamais `wxCached` directement).
 - Comparer deux traces : toujours `sigSame` (tolérance `prm.routeTol`, 50 m), jamais les signatures en strict.
-- Caps : géométrie en vrai, affichage et saisie en magnétique (`hdg`, `magOf`, WMM au point).
+- Caps (règle commune) : `hdg`, `hdgN`, `magOf`, WMM au point.
 
 ## Pièges à ne pas réintroduire
+Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du dossier parent ; « règle commune » y renvoie, avec ici le seul détail propre à l'appli.
 - `window.X = …` quand X est déjà le nom d'une fonction du script → récursion infinie (bug `selPower`, v0.94.31).
-- Nombres affichés : `fmtInt` groupe avec U+00A0 ; pas `toLocaleString` (espace fine de 3 px sur iPhone).
-- Leaflet : jamais `position:relative` sur la classe d'une icône `divIcon` ; un calque retiré puis remis recrée son `<path>` (pas de booléen « déjà branché ») ; `offsetParent` est null pour un élément `position:fixed`.
+- Leaflet : jamais `position:relative` sur la classe d'une icône `divIcon`.
 - Toute fenêtre flottante passe au-dessus de `#top` (z-index > 1000) ; tout menu en bas de la colonne de gauche masque le bandeau d'étape (`syncStepBar`).
 - `status()` de zfiles-ui vide `#zfStatus` : remettre chez lui tout bloc déplacé dedans avant.
 - Variables lues par `draw()` dès le chargement : `var`, pas `let` (zone morte) ; `STEPS` est déclaré en fin de fichier.
-- Toute valeur recalculée enregistrée dans le lieu va dans la liste ignorée d'undo (sinon ↶ « ne fait rien »).
 - Un rec GRIB (`src 'grib'`) ne va jamais dans `wxf` ni dans un export.
 - Ne pas remettre le texte des zones de SUP AIP dans `aipDraw` (doublon, v0.94.32).
-- À chaque suppression d'un élément d'interface, chercher (grep) les textes d'aide qui le citent.
 - Python : jamais `open(f,'w').write(open(f).read()…)` (fichier vidé avant lecture).
