@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.24';
+const VERSION = '0.94.25';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5473,20 +5473,28 @@ function powerTmpSync() { try {
   if (ch) { persist(); redraw(); }
 } catch (e) {} }
 var stepFocus = null; /* étape remise à faire par ↺ : le bandeau la montre en priorité tant qu'elle n'est ni faite ni passée */
+function stepEndBar(bar) { const end = () => { const I = isv(); (window._stepEndOff = window._stepEndOff || {})[I && I.id] = 1; window._stepEndShow = null; syncSteps(); };
+  bar.innerHTML = `<div class="sh">Préparation terminée</div><div class="sb"></div>`; bar.classList.remove('hidden');
+  const sb = bar.querySelector('.sb'), btn = (t, f, c) => { const b = document.createElement('button'); b.textContent = t; if (c) b.className = c; b.onclick = f; sb.append(b); };
+  btn('Vue d\'ensemble', () => { end(); openCut(); }, 'go'); btn('Briefing', () => { end(); openSheet('brief'); }); btn('✕', end);
+  syncStepBar(); }
 function syncSteps() {
   const I = isv(), SL = stepList(), states = SL.map(stepState), n = SL.length, fi = SL.findIndex(x => x.id === stepFocus), open = s => s === 'todo' || s === 'recheck';
   if (fi < 0 || !open(states[fi])) stepFocus = null;
   const i = stepFocus ? fi : states.findIndex(open);
   curStepId = i >= 0 && guideOn() ? SL[i].id : null; powerTmpSync();
-  /* v0.94.23 (Henri, 26/12) : quand la DERNIÈRE étape ouverte vient d'être faite ou passée (même ISV, pas au chargement ni en changeant
-     d'ISV), la coupe s'ouvre pour une vue d'ensemble de l'ISV. */
-  { const iid = I && I.id, P = window._stepEndPrev; if (P && P.id === iid && P.open && i < 0 && guideOn() && sol && sol.ok) setTimeout(() => { try { openCut(); } catch (e) { console.error(e); } }, 50);
-    window._stepEndPrev = { id: iid, open: i >= 0 }; }
+  /* v0.94.25 (Henri, 26/12) : préparation terminée (plus aucune étape ouverte, guide actif) → bandeau « Préparation terminée »
+     (Vue d'ensemble = coupe, Briefing, ✕) à la place du bandeau des étapes. Remplace l'ouverture automatique de la coupe de la v0.94.23,
+     qui cachait la ZPN montrée par le dernier « Fait ». Henri : il revient à chaque rechargement (et en rouvrant l'ISV) ; un appui sur
+     un de ses boutons le ferme jusqu'au prochain rechargement (_stepEndOff, en mémoire seulement) ; une étape rouverte le réarme. */
+  { const iid = I && I.id, off = window._stepEndOff = window._stepEndOff || {};
+    if (i >= 0) delete off[iid];
+    window._stepEndShow = i < 0 && guideOn() && !off[iid] ? iid : null; }
   /* v0.91.0 : liste en tête de Prépa ISV = le pas-à-pas dépliable */
   try { renderStepAcc(SL, states, i); } catch (e) { console.error(e); }
   /* bandeau */
   const bar = $('stepBar'); if (!bar) return;
-  if (i < 0) { bar.classList.add('hidden'); syncStepBar(); return; }
+  if (i < 0) { if (window._stepEndShow) { stepEndBar(bar); return; } bar.classList.add('hidden'); syncStepBar(); return; }
   const st = SL[i], s = states[i], pr = st.chk ? stepProblems(st.chk) : [], nt = st.note ? st.note() : '', sub = st.id + (nt ? '+' + nt : '');
   /* v0.35.7 (Henri : bandeaux trop gros) : explication derrière un bouton ⓘ (bulle au-dessus du bandeau, ✕ pour fermer) ; seul un contrôle en défaut reste écrit */
   bar.innerHTML = `<div class="sh">Étape ${i + 1}/${n} · ${esc(stepT(st))}${s === 'recheck' ? ' <span class="rc">à revérifier</span>' : ''}${nt ? ` <span class="rc">${esc(nt)}</span>` : ''} <button class="sinfo" title="Explication">i</button></div><div class="sb"></div>`; /* v0.35.11 (Henri) : plus la liste des défauts dans le bandeau (les points en défaut sont orange sur la carte) ; elle reste dans la bulle ⓘ */
