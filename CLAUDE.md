@@ -60,6 +60,7 @@ Applis : trace-isv, setup-psv, prepo-pa, vecteur-largage (dépôts henrinls/…)
 - Zones de posé alternatives : OSO, COURT, LONG, INT, avec -P / -N + écart de hauteur avec la ZMT (lecture de l'altimètre une fois posé) ; sommets S-… ; zones délicates ZD1-DEB / ZD1-FIN ; points d'alerte « 4500-MINI3808 » ; marches du contrôle du relief : **MARCHE-n** (plus « SAUT », qui veut dire sortir de l'avion).
 - « Hauteur alti » = lue à l'altimètre (Alpha) calé sur le sol de la ZMT ; « hauteur terrain » = au-dessus du sol survolé.
 - HAHO / HAMO ; ZDR = zone de descente rapide ; ZPN = zone de perte de niveau ; « oreilles » = descente rapide ; passage = plusieurs équipes du même avion (É1, É2…).
+- Passage : les traces de deux équipes ne se croisent jamais (abordage sous voile). L'ordre de sortie le long de l'axe suit l'ordre des ZMT : avion vers le sud, les premières équipes sorties vont à la ZMT du nord, la dernière à celle du sud. L'appli ne le vérifie pas ; tout exemple, capture ou test de passage doit le respecter (`tests/t315.py` le contrôle).
 - Dictée d'Henri : « aux os » = OSO, « AO » = HAHO, « grid » = GRIB, « cas pavillon » = cap avion, « Tracy SV » = trace-isv, « le pot » = le ppt. Un sigle inconnu est d'abord un sigle de l'appli mal transcrit.
 
 ## Règles de calcul à ne pas changer
