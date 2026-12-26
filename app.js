@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.14';
+const VERSION = '0.94.15';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2428,6 +2428,7 @@ const showAvail = k => (k === 'reach' ? !!(isv().link && teamPlaced(isv())) : k 
 function syncShowPop() {
   const pop = $('showPop'), b = $('qShow'); if (!pop || !b) return;
   pop.classList.toggle('hidden', !showOpen); b.classList.toggle('on', showOpen);
+  showPopClosed();
   b.classList.toggle('part', SHOW_ITEMS.some(([k, , , d]) => d && !current.show[k] && showAvail(k))); /* quelque chose d'habituellement affiché est masqué */
   syncStepBar(); /* v0.45.1 (photo d'Henri) : le bandeau jaune d'étape passait par-dessus le menu → masqué tant que le menu est ouvert */
   if (!showOpen) { pop._was = false; $('bgHold').appendChild($('bgBox')); return; }
@@ -2458,6 +2459,8 @@ function syncShowPop() {
   pop.scrollTop = sc0;
 }
 function closeShowPop() { if (showOpen) { showOpen = false; syncShowPop(); } }
+/* v0.94.15 : en fermant le menu Affichage, on revient à la pose mise de côté */
+function showPopClosed() { if (!showOpen && suspended) setTimeout(resumePlacing, 0); }
 $('qShow').addEventListener('click', () => { showOpen = !showOpen; if (showOpen) closeSheet(); syncShowPop(); });
 /* v0.52.12 (Henri) : bouton Vecteur → sous-boutons « Vect. auto » et « ⇅ Sens », à droite du bouton (comme ＋ Point) */
 var vecPopOpen = false;
@@ -2698,13 +2701,15 @@ function addZd(p, what) { /* v0.27.0 : début puis fin d'une zone délicate, pos
 }
 /* un autre bouton de la colonne ferme le choix */
 $('quick').addEventListener('click', e => { const b = e.target.closest('button');
-  if (b && (b.id === 'qMeasure' || b.id === 'qCut') && (placing || ptOpen)) suspendPlacing(); /* v0.36.0 : la pose en cours attend la fin de la mesure / de la coupe */
+  /* v0.36.0 : la pose en cours attend la fin de la mesure / de la coupe. v0.94.15 (Henri, 26/12) : aussi pendant le menu Affichage
+     (changer de fond de carte pour trouver la fin d'une zone délicate) — avant, Affichage annulait la pose. */
+  if (b && (b.id === 'qMeasure' || b.id === 'qCut' || (b.id === 'qShow' && !showOpen)) && (placing || ptOpen)) suspendPlacing();
   if (ptOpen && b && b.id !== 'qPoint') closePtPop(); }, true);
 /* v0.36.0 (Henri, bloqué avec un ZD-DEB sans fin) : pendant une pose de point (n'importe laquelle), on peut faire une mesure 📏 et sa coupe ;
    en quittant la mesure et la coupe, on revient à la pose en cours (ex. la fin d'une zone délicate). */
 function suspendPlacing() { if (suspended || !(placing || ptOpen)) return; suspended = { placing, ptOpen }; placing = null; ptOpen = false; ptPal = false; placeBanner(); syncPtPop(); fillInputs(); }
 function resumePlacing() {
-  if (!suspended || meas.active || !$('cutBox').classList.contains('hidden')) return;
+  if (!suspended || meas.active || showOpen || !$('cutBox').classList.contains('hidden')) return;
   const s = suspended; suspended = null; placing = s.placing; ptOpen = s.ptOpen; placeBanner(); syncPtPop(); fillInputs(); toast('Retour à la pose du point en cours');
 }
 async function pointElev(pt) { /* v0.19.4 : tuiles d'altitude d'abord (même relief que la coupe), Open-Meteo en secours */
