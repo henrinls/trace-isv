@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.94.20">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.94.21">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.94.20">
+<link rel="stylesheet" href="style.css?v=0.94.21">
 </head>
 <body>
 <div id="map"></div>
@@ -352,6 +352,7 @@
       <div><label>Zones de l'AIP : cherchées à moins de (km) de la ZMT</label><input id="p_aipKm" inputmode="numeric"></div>
       <div><label>Marge au-dessus de la trace (m)</label><input id="p_aipUp" inputmode="numeric"></div>
       <div><label>Activités signalées : à moins de (km) de l'ISV</label><input id="p_aipActKm" inputmode="decimal"></div>
+      <div><label>Texte « hors zone » des zones de posé : affiché à partir du zoom (11 ≈ 5 km à l'écran)</label><input id="p_aipAltZoom" inputmode="numeric"></div>
       <div><label>Parachutage d'un terrain sans rayon dans le fichier AIP : rayon (NM)</label><input id="p_aipPjeNm" inputmode="decimal"></div>
     </div>
     <p class="hint">Sert au calcul des zones à faire activer (Prépa ISV › Zones aériennes à activer). Le volume de l'ISV va de la trace à la marge au-dessus (sans dépasser l'altitude de largage), sur la largeur du couloir du contrôle du relief ; il ne descend pas sous la trace. Les activités de l'ENR 5.5 (parachutage, vol à voile, aéromodélisme…) proches de l'ISV sont seulement listées, pour information ; 0 = ne pas les lister.</p>
@@ -530,30 +531,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.94.20"></script>
-<script src="vendor/leaflet-rotate.js?v=0.94.20"></script>
-<script src="vendor/mgrs.min.js?v=0.94.20"></script>
-<script src="geo.js?v=0.94.20"></script>
-<script src="undo.js?v=0.94.20"></script>
-<script src="clubs.js?v=0.94.20"></script>
-<script src="wmm.js?v=0.94.20"></script>
-<script src="calc.js?v=0.94.20"></script>
-<script src="canopy.js?v=0.94.20"></script>
-<script src="pass.js?v=0.94.20"></script>
-<script src="zpn.js?v=0.94.20"></script>
-<script src="aip.js?v=0.94.20"></script>
-<script src="terrain.js?v=0.94.20"></script>
-<script src="grib.js?v=0.94.20"></script>
-<script src="tiles.js?v=0.94.20"></script>
-<script src="supaip.js?v=0.94.20"></script>
-<script src="zfiles.js?v=0.94.20"></script>
-<script src="windpick.js?v=0.94.20"></script>
-<script src="pdfview.js?v=0.94.20"></script>
-<script src="lpmove.js?v=0.94.20"></script>
-<script src="fonds.js?v=0.94.20"></script>
-<script src="app.js?v=0.94.20"></script>
-<script src="mypos.js?v=0.94.20"></script>
-<script src="offline.js?v=0.94.20"></script>
-<script src="zfiles-ui.js?v=0.94.20"></script>
+<script src="vendor/leaflet.js?v=0.94.21"></script>
+<script src="vendor/leaflet-rotate.js?v=0.94.21"></script>
+<script src="vendor/mgrs.min.js?v=0.94.21"></script>
+<script src="geo.js?v=0.94.21"></script>
+<script src="undo.js?v=0.94.21"></script>
+<script src="clubs.js?v=0.94.21"></script>
+<script src="wmm.js?v=0.94.21"></script>
+<script src="calc.js?v=0.94.21"></script>
+<script src="canopy.js?v=0.94.21"></script>
+<script src="pass.js?v=0.94.21"></script>
+<script src="zpn.js?v=0.94.21"></script>
+<script src="aip.js?v=0.94.21"></script>
+<script src="terrain.js?v=0.94.21"></script>
+<script src="grib.js?v=0.94.21"></script>
+<script src="tiles.js?v=0.94.21"></script>
+<script src="supaip.js?v=0.94.21"></script>
+<script src="zfiles.js?v=0.94.21"></script>
+<script src="windpick.js?v=0.94.21"></script>
+<script src="pdfview.js?v=0.94.21"></script>
+<script src="lpmove.js?v=0.94.21"></script>
+<script src="fonds.js?v=0.94.21"></script>
+<script src="app.js?v=0.94.21"></script>
+<script src="mypos.js?v=0.94.21"></script>
+<script src="offline.js?v=0.94.21"></script>
+<script src="zfiles-ui.js?v=0.94.21"></script>
 </body>
 </html>
