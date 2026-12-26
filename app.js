@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.19';
+const VERSION = '0.94.20';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1981,8 +1981,15 @@ async function proposeSummits() {
     I.points.push({ id: uid('q'), kind: 'free', auto: 'S', name: 'S', lat: q.lat, lng: q.lng, color: '#ffffff', elev: Math.round(q.z), sig: traceSig(), prop: 1 }); added++; });
   sumProp = { sig: traceSig(), rej }; persist(); redraw(); fillInputs(); syncSumWarn(); try { syncSteps(); } catch (e) {}
   await openCut();
-  const nz = rej.filter(q => q.zr).length, na = rej.filter(q => q.ar).length, t = (keep.length ? `${keep.length} sommet${keep.length > 1 ? 's' : ''} retenu${keep.length > 1 ? 's' : ''}${had ? ` (dont ${had} déjà posé${had > 1 ? 's' : ''})` : ''}` : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m') + (nz ? ` ; ${nz} écarté${nz > 1 ? 's' : ''} (point d'alerte partagé avec plus contraignant)` : '') + (na ? ` ; ${na > 1 ? na + ' sommets' : '1 sommet'} sur le point haut du réglage altimétrique écarté${na > 1 ? 's' : ''}` : '') + (gone ? ` ; ${gone} déjà proposé${gone > 1 ? 's' : ''} retiré${gone > 1 ? 's' : ''}` : '');
-  const msg = `${t}${rej.length ? `, ${rej.length} écarté${rej.length > 1 ? 's' : ''} (en gris)` : ''}. Appui sur un sommet pour le supprimer${rej.length ? ', sur un sommet gris pour l\'ajouter' : ''}.`;
+  /* v0.94.20 : message refait (Henri, capture 26/12) : « Aucun sommet ne domine son entourage » s'affichait alors que des sommets avaient
+     été écartés pour une autre raison, et le total des écartés se lisait comme une catégorie de plus. Maintenant : retenus, puis
+     « Écartés (en gris) : » avec le détail par raison (la somme = le nombre de sommets gris). */
+  const nz = rej.filter(q => q.zr).length, na = rej.filter(q => q.ar).length, no = rej.length - nz - na, pl = (n, a, b) => (n > 1 ? b : a);
+  const t = keep.length ? `${keep.length} sommet${pl(keep.length, '', 's')} retenu${pl(keep.length, '', 's')}${had ? ` (dont ${had} déjà posé${pl(had, '', 's')})` : ''}`
+    : rej.length ? 'Aucun sommet retenu' : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m';
+  const why = [nz ? `${nz} ${pl(nz, 'partage son', 'partagent leur')} point d'alerte avec plus contraignant` : '', na ? `${na} sur le point haut du réglage altimétrique` : '',
+    no ? `${no} ${pl(no, 'couvert', 'couverts')} par un autre sommet ou trop peu ${pl(no, 'dominant', 'dominants')}` : ''].filter(Boolean);
+  const msg = `${t}.${why.length ? ` Écartés (en gris) : ${why.join(' ; ')}.` : ''}${gone ? ` ${gone} déjà proposé${pl(gone, '', 's')} ${pl(gone, 'retiré', 'retirés')} de la carte.` : ''} Appui sur un sommet pour le supprimer${rej.length ? ', sur un sommet gris pour l\'ajouter' : ''}.`;
   /* v0.94.16 (Henri, 26/12) : le message s'affichait deux fois (bulle + texte de la coupe), la bulle cachant les sommets → bulle seulement si la coupe est fermée */
   if (cutData) $('cutInfo').textContent = msg; else toast(msg); }
 const sumRejNow = () => (sumProp && sol && sol.ok && sumProp.sig === traceSig() ? sumProp.rej : []);
