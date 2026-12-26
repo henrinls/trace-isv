@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.39';
+const VERSION = '0.94.40';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1135,7 +1135,8 @@ function keep(key, ll, icon, z, onMove, onEnd, onClick) {
     m = mk[key] = L.marker(LL(ll), { draggable: false, icon, zIndexOffset: z || 0 }).addTo(handles);
     if (onMove) longPressDrag(m, onMove, onEnd || (() => {}));
     if (onClick) m.on('click', () => { if (Date.now() < suppressClickUntil) return; onClick(); });
-  } else { if (!isDragging(m)) m.setLatLng(LL(ll)); if (icon && m._icoKey !== icon.options.html + icon.options.className) m.setIcon(icon); }
+  } else { if (isDragging(m)) return m; /* v0.94.40 : point tenu au doigt : ni place ni icône (setIcon remplace l'élément touché, le doigt perd le point) ; l'icône est mise à jour au dessin qui suit le lâcher */
+    m.setLatLng(LL(ll)); if (icon && m._icoKey !== icon.options.html + icon.options.className) m.setIcon(icon); }
   m._icoKey = icon.options.html + icon.options.className;
   return m;
 }
