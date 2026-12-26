@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.16';
+const VERSION = '0.94.17';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1939,6 +1939,17 @@ function sumChoose(r, S) {
     if (pk.prom < X) { if (pk.prom >= X / 2) rej.push(Object.assign(q, { why: `domine de ${fmtInt(pk.prom)} m` })); return; }
     const A = keep.find(a => gap >= a.gap + P * Math.max(0, a.h - h)); if (A) { rej.push(Object.assign(q, { why: `couvert par le sommet ${fmtInt(A.z)} m`, by: A })); return; }
     keep.push(q); });
+  /* v0.94.17 (Henri, 26/12) : dans une zone délicate, tous les sommets et la fin de la zone donnent LE MÊME point d'alerte (celui de la zone,
+     traceMini), qui prend le plus restrictif. Donc : si la fin de la zone est la plus contraignante, aucun sommet dedans ; sinon seulement
+     le sommet le plus contraignant. Les autres sont écartés (gris, avec la raison), pour que l'utilisateur le voie. Exigence calculée comme
+     dans traceMini, au point d'alerte de la zone. */
+  const mg = +prm.sumMargin || 0;
+  zdPairs().forEach(z => { const nd = Calc.nearestOn(T, z.d), nf = Calc.nearestOn(T, z.f), first = nd.s <= nf.s, deb = first ? z.d : z.f, fin = first ? z.f : z.d, nF = first ? nf : nd, s0 = Math.min(nd.s, nf.s), s1 = Math.max(nd.s, nf.s);
+    const inZ = keep.filter(q => { q._n = Calc.nearestOn(T, q); return q._n.s >= s0 - 1 && q._n.s <= s1 + 1; }); if (!inZ.length) return;
+    const k = sumVertex(T, deb).k, nm = pointLabel(deb).replace('-DEB', ''), need = (el, n) => el + mg - e0 + (T[k].h - n.h) - sautDrop(T, k, n.seg);
+    const nFin = typeof fin.elev === 'number' ? need(fin.elev, nF) : -Infinity, best = inZ.reduce((a, b) => need(b.z, b._n) > need(a.z, a._n) ? b : a), finWins = need(best.z, best._n) <= nFin;
+    inZ.forEach(q => { if (q === best && !finWins) return; keep.splice(keep.indexOf(q), 1);
+      rej.push(Object.assign(q, { zr: 1, why: finWins ? `dans ${nm} : la fin de la zone est plus contraignante` : `dans ${nm} : le sommet ${fmtInt(best.z)} m est plus contraignant` })); }); });
   return { keep, rej }; }
 async function proposeSummits() {
   if (!sol || !sol.ok) { toast('Pas encore de trace'); return; } if (document.body.classList.contains('relbusy')) return;
@@ -1946,19 +1957,21 @@ async function proposeSummits() {
   let r = relNow(); if (!r || !r.ok) { try { r = await reliefOf(S0, I); } catch (e) { r = null; } }
   if (!r || !r.ok) { toast('Sommets impossibles à proposer : altitudes indisponibles (carte des altitudes de la zone, ou Internet)'); return; }
   if (sol !== S0) { toast('La trace a changé pendant la recherche : relance « Proposer les sommets »'); return; }
-  const { keep, rej } = sumChoose(r, S0), dup = Math.max(50, +prm.sumDup || 600); let added = 0, had = 0;
+  const { keep, rej } = sumChoose(r, S0), dup = Math.max(50, +prm.sumDup || 600); let added = 0, had = 0, gone = 0;
+  /* v0.94.17 : un sommet PROPOSÉ avant (prop) et maintenant écarté parce qu'il est dans une zone délicate est retiré ; un sommet posé à la main reste */
+  rej.filter(q => q.zr).forEach(q => { const i = I.points.findIndex(p => p.auto === 'S' && p.prop && Calc.dist(p, q) < dup); if (i >= 0) { I.points.splice(i, 1); gone++; } });
   keep.forEach(q => { if (I.points.some(p => p.auto === 'S' && Calc.dist(p, q) < dup)) { had++; return; }
     I.points.push({ id: uid('q'), kind: 'free', auto: 'S', name: 'S', lat: q.lat, lng: q.lng, color: '#ffffff', elev: Math.round(q.z), sig: traceSig(), prop: 1 }); added++; });
   sumProp = { sig: traceSig(), rej }; persist(); redraw(); fillInputs(); syncSumWarn(); try { syncSteps(); } catch (e) {}
   await openCut();
-  const t = keep.length ? `${keep.length} sommet${keep.length > 1 ? 's' : ''} retenu${keep.length > 1 ? 's' : ''}${had ? ` (dont ${had} déjà posé${had > 1 ? 's' : ''})` : ''}` : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m';
+  const nz = rej.filter(q => q.zr).length, t = (keep.length ? `${keep.length} sommet${keep.length > 1 ? 's' : ''} retenu${keep.length > 1 ? 's' : ''}${had ? ` (dont ${had} déjà posé${had > 1 ? 's' : ''})` : ''}` : 'Aucun sommet ne domine son entourage d\'au moins ' + fmtInt(+prm.sumProm || 0) + ' m') + (nz ? ` ; ${nz} dans une zone délicate écarté${nz > 1 ? 's' : ''} (un seul point d'alerte par zone)${gone ? `, ${gone} retiré${gone > 1 ? 's' : ''}` : ''}` : '');
   const msg = `${t}${rej.length ? `, ${rej.length} écarté${rej.length > 1 ? 's' : ''} (en gris)` : ''}. Appui sur un sommet pour le supprimer${rej.length ? ', sur un sommet gris pour l\'ajouter' : ''}.`;
   /* v0.94.16 (Henri, 26/12) : le message s'affichait deux fois (bulle + texte de la coupe), la bulle cachant les sommets → bulle seulement si la coupe est fermée */
   if (cutData) $('cutInfo').textContent = msg; else toast(msg); }
 const sumRejNow = () => (sumProp && sol && sol.ok && sumProp.sig === traceSig() ? sumProp.rej : []);
 async function sumTap(S) { const k = await choose(`${pointLabel(S)} : sommet à ${fmtInt(S.elev)} m. Le supprimer ?`, [['del', 'Supprimer ce sommet']]);
   if (k !== 'del') return; delPoint(S); syncSumWarn(); try { syncSteps(); } catch (e) {} if (cutData) { drawCut(); cutText(cutData.cur); } toast('Sommet supprimé'); }
-async function sumRejTap(q) { const k = await choose(`Sommet écarté (${fmtInt(q.z)} m). L'ajouter quand même ?`, [['add', 'Ajouter ce sommet']]);
+async function sumRejTap(q) { const k = await choose(`Sommet écarté (${fmtInt(q.z)} m${q.why ? ', ' + q.why : ''}). L'ajouter quand même ?`, [['add', 'Ajouter ce sommet']]);
   if (k !== 'add') return; const I = isv(); I.points.push({ id: uid('q'), kind: 'free', auto: 'S', name: 'S', lat: q.lat, lng: q.lng, color: '#ffffff', elev: Math.round(q.z), sig: traceSig(), prop: 1 });
   if (sumProp) sumProp.rej = sumProp.rej.filter(x => x !== q); persist(); redraw(); syncSumWarn(); try { syncSteps(); } catch (e) {} if (cutData) { drawCut(); cutText(cutData.cur); } toast('Sommet ajouté'); }
 function cutHitRej(clientX, clientY) { const c = cutData, L = sumRejNow(); if (!c || c.mode !== 'trace' || !L.length) return null;
