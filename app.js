@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.41';
+const VERSION = '0.94.42';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -698,7 +698,7 @@ function teamDone(msg) { placing = null; placeBanner(); passMem = {}; solKey = n
 async function startTeamPlace() { const I = isv(); if (!I.link) return;
   if (teamPlaced(I)) { if (!(await ask(`Reposer la ZMT et le PTU de l'équipe ${tl(teamNo(I))} ? Sa trace sera recalculée une fois le nouveau PTU posé.`, undefined, null, 'Reposer'))) return;
     delete I.zsrc; delete I.ozmt; delete I.ozmtElev; delete I.ozmtElevKey; I.ptu = null; I.zst = 'todo'; passMem = {}; solKey = null; persist(); }
-  placing = I.zst === 'ptu' ? 'TP' : 'TZ'; stopMeasure(); closeSheet(); current.show.ptu = true; current.show.vec = true; placeBanner(); fillInputs(); draw(); fitFigure(); }
+  placing = I.zst === 'ptu' ? 'TP' : 'TZ'; suspended = null; closeSheet(); current.show.ptu = true; current.show.vec = true; placeBanner(); fillInputs(); draw(); fitFigure(); }
 /* Prendre la ZMT (et donc le PTU) d'une autre équipe → toujours recalé : la trace la plus longue au milieu du groupe (Henri, point 7) */
 function teamShare(S) { const I = isv(), R = zRoot(S), nR = teamNo(R); if (R === I) return; if (!R.ptu) return toast(`L'équipe ${tl(nR)} n'a pas encore de PTU`);
   const snap = passSnap(I); delete I.ozmt; delete I.ozmtElev; delete I.ozmtElevKey; I.zsrc = R.id; I.ptu = { lat: R.ptu.lat, lng: R.ptu.lng }; I.ptuElev = R.ptuElev; I.hPtu = R.hPtu; I.zst = 'ok'; I.manual = null; passMem = {}; solKey = null;
@@ -2302,7 +2302,7 @@ function freeRect() {
   // haut : seuls les boutons du haut situés au-dessus de la zone libre comptent (en paysage, Manœuvre/Zones sont
   // au-dessus de la colonne de gauche : la figure peut monter jusqu'au bas des boutons ronds N/AXE/⤢/⌖)
   let t = m;
-  const tops = [...document.querySelectorAll('#top button, #capInfo')].map(rel).filter(q => q.width);
+  const tops = [...document.querySelectorAll('#top button, #capInfo, #insignes img')].map(e => Object.assign(rel(e), { g: !!e.closest('.leftcol') })).filter(q => q.width);
   tops.forEach(q => { if (q.right > l && q.left < r) t = Math.max(t, q.bottom + m); });
   /* v0.66.18 : fenêtre de la coupe ouverte → la figure se cadre au-dessus d'elle */
   let b = H - 22; const cb = $('cutBox'); if (cb && !cb.classList.contains('hidden') && cb.offsetHeight) b = Math.min(b, rel(cb).top - m);
@@ -2313,10 +2313,13 @@ function freeRect() {
 // Le cadrage garde celle qui donne la plus grande figure.
 function freeRects() {
   const A = freeRect(), m = 4;
-  let rb = Infinity; A.tops.forEach(q => { if (q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
-  let tb = m; A.tops.forEach(q => { if (q.left <= A.l && q.right > A.l) tb = Math.max(tb, q.bottom + m); }); // v0.94.41 : boutons du haut à gauche qui dépassent de la colonne (repris de vecteur-largage v0.32.1)
+  let rb = Infinity; A.tops.forEach(q => { if (!q.g && q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
+  let tb = m, lg = A.l; A.tops.forEach(q => { if (q.g && q.right > A.l) { tb = Math.max(tb, q.bottom + m); lg = Math.max(lg, q.right + m); } }); // v0.94.41 : boutons du haut à gauche qui dépassent de la colonne (repris de vecteur-largage v0.32.1)
   const B = { l: A.l, t: tb, r: Math.min(A.r, rb), b: A.b };
-  return B.r - B.l >= 120 && B.t < A.t ? [A, B] : [A];
+  /* v0.94.42 : C = tout en haut, entre les boutons de gauche (leftcol) et ceux de droite. Avant, un bouton de gauche placé après la colonne (↷) passait pour un
+     bouton de droite : B était trop étroite et la bande du haut restait vide, téléphone couché */
+  const C = { l: lg, t: 14, r: B.r, b: A.b }; // 14 px : un drapeau ou un rond entier tient sous le bord de l'écran
+  return [A, B, C].filter(q => q === A || (q.r - q.l >= 120 && q.t < A.t && (q !== C || tb > m)));
 }
 // Étiquettes (degrés, chiffres, hauteurs…) : leur débord en pixels au-delà de la figure est réservé en plus,
 // sinon le cadrage serré les cache sous les boutons (« 180° » devenu « 80° », 20 nov. 2026)
@@ -2725,7 +2728,7 @@ $('t_date').addEventListener('change', e => { if (e.target.value) setTWhen(e.tar
 $('t_hour').addEventListener('change', e => setTWhen(tWhen.slice(0, 11) + e.target.value + ':00'));
 
 // ---------- Placement de la ZMT, du PTU et des points ----------
-function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepBar); powerTmpSync();
+function placeBanner() { measPause(); if (window._stepsReady) requestAnimationFrame(syncStepBar); powerTmpSync();
   if (placing && typeof placing === 'object' && /^shape/.test(placing.kind)) { shapeBanner(); layChip(); return; } /* v0.59.0 ; v0.90.0 : puce du calque */
   if (ptOpen && !placing) { setBanner('Choisis le type de point à droite du ＋ Point.', 'Type de point ?'); return; }
   if (placing === 'TZ' || placing === 'TP' || placing === 'TM') { const n = teamNo(isv()); /* v0.51.0 : pose d'une équipe du passage */
@@ -2737,7 +2740,7 @@ function placeBanner() { if (window._stepsReady) requestAnimationFrame(syncStepB
   layChip();
   if (!placing) updateInfo();
 }
-function startPlacing(what) { placing = placing === what ? null : what; stopMeasure(); if (placing) closeSheet(); placeBanner(); fillInputs(); }
+function startPlacing(what) { placing = placing === what ? null : what; suspended = null; if (placing) closeSheet(); placeBanner(); fillInputs(); }
 $('btnPlaceZ').addEventListener('click', () => startPlacing('Z'));
 $('btnPlaceP').addEventListener('click', () => startPlacing('P'));
 async function setZmt(p) { const I = isv(); current.show.ptu = true; { const H = zmtHost(I); H.o[H.p] = { lat: p.lat, lng: p.lng }; H.o[H.e] = null; H.o[H.k] = null; } persist(); refreshZmtElev(); fillInputs(); draw();
@@ -2791,7 +2794,7 @@ $('quick').addEventListener('click', e => { const b = e.target.closest('button')
    en quittant la mesure et la coupe, on revient à la pose en cours (ex. la fin d'une zone délicate). */
 function suspendPlacing() { if (suspended || !(placing || ptOpen)) return; suspended = { placing, ptOpen }; placing = null; ptOpen = false; ptPal = false; placeBanner(); syncPtPop(); fillInputs(); }
 function resumePlacing() {
-  if (!suspended || meas.active || showOpen || !$('cutBox').classList.contains('hidden')) return;
+  if (!suspended || (suspended.meas && meas.active) || showOpen || !$('cutBox').classList.contains('hidden')) return;
   const s = suspended; suspended = null; placing = s.placing; ptOpen = s.ptOpen; placeBanner(); syncPtPop(); fillInputs(); toast('Retour à la pose du point en cours');
 }
 async function pointElev(pt) { /* v0.19.4 : tuiles d'altitude d'abord (même relief que la coupe), Open-Meteo en secours */
@@ -2914,7 +2917,7 @@ function drawShapes(SH) {
     placing.pts.forEach(p => L.circleMarker(LL(p), { radius: 5, color: '#111', weight: 1.5, fillColor: '#ffd400', fillOpacity: 1, interactive: false }).addTo(fig)); }
   Object.keys(mk).filter(k => k.startsWith('sh_') && !seen[k]).forEach(k => { handles.removeLayer(mk[k]); delete mk[k]; });
 }
-function startShape(type) { ptPal = false; shRow = false; ptOpen = false; placing = { kind: 'shape', type, pts: [] }; stopMeasure(); closeSheet(); placeBanner(); syncPtPop(); fillInputs(); redraw(); }
+function startShape(type) { ptPal = false; shRow = false; ptOpen = false; placing = { kind: 'shape', type, pts: [] }; suspended = null; closeSheet(); placeBanner(); syncPtPop(); fillInputs(); redraw(); }
 async function shapeName(f) { const n = await ask(`Nom de la forme (facultatif) :`, f.name || ''); if (n !== null) f.name = cleanPtName(n); }
 async function shapeClick(what, p) {
   const q = { lat: p.lat, lng: p.lng };
@@ -2965,7 +2968,7 @@ $('shLine').addEventListener('click', () => startShape('line')); $('shPoly').add
 
 // ---------- Mesure : cap et distance entre deux points touchés (dans l'ordre) ----------
 const measLayer = L.layerGroup().addTo(map);
-const meas = { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null };
+var meas = { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null };
 function capDeg(a, b) { // cap initial (orthodromie) de a vers b, en degrés
   const r = Math.PI / 180, f1 = a.lat * r, f2 = b.lat * r, dl = (b.lng - a.lng) * r;
   const y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
@@ -2986,6 +2989,16 @@ function placeMeasBox() { const b = $('measureBox'); if (!b || b.classList.conta
 /* empilée sur le bandeau quelle que soit sa hauteur (Henri : les bandeaux jaunes n'ont pas toujours la même taille) : recalée à chaque changement de taille */
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeBottomBoxes()); ['stepBar', 'sumWarn', 'relWarn', 'cutBox', 'windBox', 'zxBar', 'zvBar', 'archBar', 'bgMix', 'quick'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); }); } /* v0.67.0 : + curseur de mélange des fonds, empilé sur les bandeaux et fenêtres du bas */
 window.addEventListener('resize', () => placeBottomBoxes());
+/* v0.94.42 (Henri, 27/12/2026) : poser un point n'efface plus la mesure. Elle se met en pause pendant la pose (ou le calage d'une photo) : ses points restent
+   affichés, la carte et les autres points répondent à la pose, sa consigne inachevée est cachée ; elle reprend ensuite. Seuls 📏 et un changement de zone l'effacent. */
+var measHold = false;
+function measPause(hold) {
+  if (hold !== undefined) measHold = hold;
+  if (!meas || !meas.active) return;
+  const on = !placing && !measHold;
+  map.getContainer().classList.toggle('measuring', on);
+  if (measHold) measBox(null); else if (meas.b) updateMeasure(); else measBox(on ? `Mesure : touche le <b>${meas.a ? '2e' : '1er'} point</b>` : null);
+}
 function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
   map.getContainer().classList.remove('measuring');
@@ -2995,6 +3008,7 @@ function stopMeasure() {
 $('qMeasure').addEventListener('click', () => {
   if (meas.active) { stopMeasure(); return; }
   if (placing) suspendPlacing();
+  if (suspended) suspended.meas = true; /* la pose reprend quand on quitte la mesure ; mise de côté par Affichage ou Coupe seulement, elle n'attend pas une mesure déjà là */
   meas.active = true; $('qMeasure').classList.add('on'); map.getContainer().classList.add('measuring');
   measBox('Mesure : touche le <b>1er point</b>');
 });
@@ -3002,6 +3016,7 @@ $('qMeasure').addEventListener('click', () => {
 const measIcon = L.divIcon({ className: 'measpt', iconSize: [34, 34], iconAnchor: [17, 17], html: '<span></span>' });
 function measMarker(key) {
   const m = L.marker(LL(meas[key]), { draggable: false, icon: measIcon, zIndexOffset: 900 }).addTo(measLayer);
+  m.on('click', ev => { if (!placing && !bannerHeld()) return; L.DomEvent.stopPropagation(ev); map.fire('click', { latlng: L.latLng(meas[key].lat, meas[key].lng) }); }); /* pose en cours : toucher un point de la mesure pose dessus */
   longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } });
   return m;
 }
@@ -5615,7 +5630,7 @@ Undo.init({ toast, ignore: ['rts', 'locMem', 'ptuElev', 'ptuElevKey', 'ozmtElev'
     const keep = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), files: current.files, net: current.net }; /* v0.64.0 : les fichiers de la zone et ses droits Internet ne s'annulent pas (les données sont sur le téléphone, pas dans la photo) */
     Object.keys(prm).forEach(k => { delete prm[k]; }); Object.assign(prm, o.p); store.set('isv.profile', prm);
     current = upgrade(Object.assign(o.z, keep));
-    resetMarkers(); placing = null; suspended = null; setBanner(null); stopMeasure(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ draw(); persist(); ensureWx(false);
+    resetMarkers(); placing = null; suspended = null; setBanner(null); measPause(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ draw(); persist(); ensureWx(false);
   } });
 
 // ---------- v0.90.0 (Henri, 22/12/2026) : calques ----------

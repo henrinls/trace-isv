@@ -31,11 +31,11 @@ Dans le code, un « lieu » s'appelle encore `zone` (`current`, `zones`, `loadZo
 
 ## Publier une version (ce qui est propre à trace-isv)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
-- Numéro (aujourd'hui 0.94.41) : `perl -pi -e "s/\?v=0\.94\.41/?v=X/g; s/'0\.94\.41'/'X'/g; s/isv-app-v0\.94\.41/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
+- Numéro (aujourd'hui 0.94.42) : `perl -pi -e "s/\?v=0\.94\.42/?v=X/g; s/'0\.94\.42'/'X'/g; s/isv-app-v0\.94\.42/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
 - Nouveau fichier JS : l'appli autonome reprend d'elle-même les scripts d'index.html.
 - `node --check` : un `//` collé dans une ligne longue avale la suite, préférer `/* */`.
 - Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement, au format téléphone (`mobile=True`) dès que l'écran est touché ; pour un bug, il échoue sur l'ancienne version.
-- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 4 groupes parallèles, un `ISV_PORT` différent par groupe : 68 tests en 3 à 4 min. Le serveur local reste ouvert après les tests : l'arrêter, sinon le lancement suivant sur ce port s'en sert (`serve()` de base.py), même s'il sert une autre copie du dépôt.
+- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 4 groupes parallèles, un `ISV_PORT` différent par groupe : 68 tests en 3 à 4 min. Le serveur local (`serve()` de base.py) reste ouvert après les tests : l'arrêter (règle commune).
 
 ## Fichiers communs : ce qui est propre à trace-isv
 La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dans le `CLAUDE.md` du dossier parent. Ici :
@@ -54,7 +54,7 @@ La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dan
 - « Hauteur alti » = lue à l'altimètre (Alpha) calé sur le sol de la ZMT ; « hauteur terrain » = au-dessus du sol survolé.
 - HAHO / HAMO ; ZDR = zone de descente rapide ; ZPN = zone de perte de niveau ; « oreilles » = descente rapide ; passage = plusieurs équipes du même avion (É1, É2…).
 - Passage : les traces de deux équipes ne se croisent jamais (abordage sous voile). L'ordre de sortie le long de l'axe suit l'ordre des ZMT : avion vers le sud, les premières équipes sorties vont à la ZMT du nord, la dernière à celle du sud. L'appli ne le vérifie pas ; tout exemple, capture ou test de passage doit le respecter (`tests/t315.py` le contrôle).
-- Dictée d'Henri : « aux os » = OSO, « AO » = HAHO, « grid » = GRIB, « cas pavillon » = cap avion, « Tracy SV » = trace-isv, « le pot » = le ppt. Un sigle inconnu est d'abord un sigle de l'appli mal transcrit.
+- Dictée d'Henri : « aux os » = OSO, « AO » = HAHO, « grid » = GRIB, « cas pavillon » = cap avion, « Tracy SV » = trace-isv, « le pot » = le ppt.
 
 ## Règles de calcul à ne pas changer
 - Toutes les hauteurs sont au-dessus du sol de la ZMT (`elev0()`), jamais au-dessus du sol du PTU. Afficher la hauteur d'un point de trace avec `pha(p)` (lecture Alpha), pas `p.h`.
@@ -74,9 +74,8 @@ La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dan
 
 ## Pièges à ne pas réintroduire
 Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du dossier parent ; « règle commune » y renvoie, avec ici le seul détail propre à l'appli.
-- `window.X = …` quand X est déjà le nom d'une fonction du script → récursion infinie (bug `selPower`, v0.94.31).
-- Leaflet : jamais `position:relative` sur la classe d'une icône `divIcon`.
 - **Bandeau jaune** (règle commune) : ici `setBanner(texte, titre, rouge)`. Un bandeau **sans titre** est celui d'un autre mode (point des vents, calage de photo) : `bannerHeld()` le protège dans `updateInfo()` (v0.94.39). Toute consigne de l'appli a donc un titre.
+- **Mesure** (règle commune) : `suspended.meas` = pose mise de côté par la mesure ; mise de côté par Affichage ou Coupe seulement, elle reprend même si une mesure est affichée (v0.94.42).
 - **Rechargement après mise à jour** (règle commune) : `busyNow()`, `BUSY_WINS`, import (`ZFbusy`) et vérification d'un SUP AIP compris (v0.94.39).
 - Toute fenêtre flottante passe au-dessus de `#top` (z-index > 1000) ; tout menu en bas de la colonne de gauche masque le bandeau d'étape (`syncStepBar`).
 - `status()` de zfiles-ui vide `#zfStatus` : remettre chez lui tout bloc déplacé dedans avant.
