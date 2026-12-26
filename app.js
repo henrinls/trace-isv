@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.30';
+const VERSION = '0.94.31';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -5786,8 +5786,8 @@ function selZx(k) { return { key: 'zx:' + k, alive: () => { const r = zxCalc()[k
     info: () => { const r = zxCalc()[k]; return k === 'zdr' ? `Zone de descente rapide · du point ${fmtInt(r.h1)} au point ${fmtInt(r.h2)} · ${fmtDist(shpLen(r.line))}` : `Zone de perte de niveau · ${r.pts.length} points · ${fmtDist(shpLen(r.line))}`; },
     menu: () => [{ label: '⚙ Régler (Prépa ISV)', fn: () => zxEdit(k) }] }; }
 function selAip(t, g, col) { return { key: 'aip:' + (g ? g.length + '|' + g[0] + '|' + g[1] : t), label: () => String(t).split(' · ').slice(0, 2).join(' · '), info: () => String(t).split(' · ').slice(2).join(' · '), col, geo: () => (g ? { line: aipLL(g).map(q => ({ lat: q[0] !== undefined ? q[0] : q.lat, lng: q[1] !== undefined ? q[1] : q.lng })), closed: true } : null) }; }
-function selPower(l) { return { key: 'pw:' + (l.id || l.p[0].join(',')), label: 'Ligne électrique', col: '#ffc400', geo: () => ({ line: l.p.map(a => ({ lat: a[0], lng: a[1] })) }), info: () => `${l.k === 'minor' ? 'Ligne de distribution' : 'Ligne de transport'}${l.v ? ` · ${String(l.v).split(';').map(v => (+v >= 1000 ? `${Math.round(+v / 1000)} kV` : v)).join(', ')}` : ''} · ${fmtDist(shpLen(l.p.map(a => ({ lat: a[0], lng: a[1] }))))}` }; }
-window.selPower = l => selSet(selPower(l));
+function selPowerObj(l) { return { key: 'pw:' + (l.id || l.p[0].join(',')), label: 'Ligne électrique', col: '#ffc400', geo: () => ({ line: l.p.map(a => ({ lat: a[0], lng: a[1] })) }), info: () => `${l.k === 'minor' ? 'Ligne de distribution' : 'Ligne de transport'}${l.v ? ` · ${String(l.v).split(';').map(v => (+v >= 1000 ? `${Math.round(+v / 1000)} kV` : v)).join(', ')}` : ''} · ${fmtDist(shpLen(l.p.map(a => ({ lat: a[0], lng: a[1] }))))}` }; }
+window.selPower = l => selSet(selPowerObj(l)); /* v0.94.31 : la fonction s'appelait aussi selPower : une fonction déclarée au niveau du script EST window.selPower, l'affectation la remplaçait par cette flèche qui s'appelait elle-même → « Maximum call stack size exceeded » en touchant une ligne électrique. PIÈGE : jamais window.X = … avec X déjà nom d'une fonction du script. */
 
 /* v0.90.0 : après chaque dessin, la sélection suit l'élément (ou disparaît avec lui) ; ZMT et PTU touchables */
 { const d0 = draw; draw = function () { const r = d0.apply(this, arguments);
