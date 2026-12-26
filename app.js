@@ -2,7 +2,9 @@
 // Filet de sécurité : toute erreur s'affiche au lieu de laisser une carte vide
 window.addEventListener('error', e => {
   const t = document.getElementById('toast');
-  if (t) { t.textContent = 'Erreur : ' + (e.message || 'inconnue') + ' — ferme et rouvre l\'appli'; t.classList.remove('hidden'); }
+  /* v0.94.30 : où l'erreur s'est produite (3 premières fonctions de la pile, sans l'adresse), pour la corriger d'après une capture */
+  let w = ''; try { const st = String((e.error && e.error.stack) || '').split('\n').map(l => l.trim()).filter(l => /\.js/.test(l)), f = []; st.forEach(l => { const m = /^(?:at\s+)?([^@(\s]*)[@(\s]*.*?\/([\w-]+\.js)[^:]*:(\d+)/.exec(l); if (m && f.length < 4) f.push((m[1] || '?') + ' ' + m[2] + ':' + m[3]); }); w = f.length ? ' [' + f.join(' ← ') + ']' : ''; } catch (x) {}
+  if (t) { t.textContent = 'Erreur : ' + (e.message || 'inconnue') + w + ' — ferme et rouvre l\'appli'; t.classList.remove('hidden'); }
 });
 // iPhone : après la fermeture du clavier, iOS laisse parfois la page décalée et les appuis tombent à côté de ce qu'on voit
 // (ex. « −1 » de la longueur qui corrige le cap). On remet la page en place dès qu'une case perd le focus.
@@ -10,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.29';
+const VERSION = '0.94.30';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
