@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.34';
+const VERSION = '0.94.35';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -3650,11 +3650,17 @@ function drawCut(cvO, so) { /* v0.91.6 : cvO / so = canevas et taille hors écra
     const MI = traceMini(); { let dv = 0; c.line.forEach((v, i) => { if (i) dv += c.seg[i - 1]; if (dv < c.v0 - 1 || dv > c.v1 + 1) return;
       g.fillStyle = MI[i] != null ? (MI.stale[i] || PB.ks.has(i) ? C_WARN : C_ZD) : '#ff3fb4'; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath(); g.arc(X(dv), Y(v.h), MI[i] != null ? 4.5 : 3.2, 0, 7); g.fill(); g.stroke(); }); }
     /* v0.20.0 : sommets S et points de passage en blanc sur la trace, avec leur nom */
+    let ouvBox = null; if (c.v0 < 1) { g.font = '10px -apple-system,system-ui,sans-serif'; const ot = `OUV ${fmtInt(altiAt(sol.attachOuv, sol.hOpen))}`, x0 = X(0) + 3; ouvBox = { x0, x1: x0 + g.measureText(ot).width, y: Y(c.pts[0].h) - 4 }; }
     const cutMarks = [].concat(sol.trace.map((v, i) => MI[i] != null ? { q: v, t: String(Math.round(pha(v))) + miniTag(MI, i), below: false, warn: !!MI.stale[i] || PB.ks.has(i) } : null).filter(Boolean)); /* v0.21.0 : S sous la trace, points « -MINI » de la trace au-dessus */
     cutMarks.forEach(({ q, t, below, warn }) => { const isS = q.auto === 'S'; let d = cutDOf(q), h = Calc.nearestOn(sol.trace, q).h;
       if (d < c.v0 - 1 || d > c.v1 + 1) return; const x = X(d), y = Y(h);
       g.fillStyle = warn ? C_WARN : C_ZD; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 4.5, 0, 7); /* v0.28.0 : sommets en violet */ g.fill(); g.stroke();
-      g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; const ty = below ? y + 17 : y - 9; g.strokeText(t, x, ty); g.fillText(t, x, ty); g.font = '10px -apple-system,system-ui,sans-serif'; });
+      g.font = 'bold 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)';
+      /* v0.94.35 (capture d'Henri, 26/12) : un point d'alerte au tout début de la trace (8500-MINI5893) avait son nom coupé au bord gauche et posé sur « OUV 8 778 » →
+         nom gardé dans la coupe, et passé sous le point s'il chevauche le texte OUV */
+      const hw = g.measureText(t).width / 2, tx = Math.max(pad.l + hw + 2, Math.min(W - pad.r - hw - 2, x)); let ty = below ? y + 17 : y - 9;
+      if (!below && ouvBox && tx - hw < ouvBox.x1 + 4 && tx + hw > ouvBox.x0 - 4 && ty > ouvBox.y - 22 && ty - 11 < ouvBox.y + 2) ty = y + 17;
+      g.strokeText(t, tx, ty); g.fillText(t, tx, ty); g.font = '10px -apple-system,system-ui,sans-serif'; });
     /* v0.58.0 (Henri) : tous les autres points posés aussi (zones de posé OSO / INT / COURT / LONG, points libres), à l'endroit de la trace
        en face d'eux et à leur propre hauteur ; le début de la trace porte « OUV hauteur » comme sur la carte */
     { const boxes = []; g.font = 'bold 10px -apple-system,system-ui,sans-serif';
