@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.23';
+const VERSION = '0.94.24';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1210,6 +1210,11 @@ function cdoA(s) { return s.hCmdA != null ? s.hCmdA : Math.ceil(altiAt(s.attachO
    Valeur du groupe = la plus grande hauteur exigée, CALCULÉE AU POINT DU GROUPE (descente prévue jusqu'à chaque cible).
    out.src[k] = tout ce que le point protège ; out.lead[k] = ce qui fixe sa place (Reculer / Avancer agit sur eux seuls) ;
    out.kOf = id d'un sommet ou du début d'une zone → point d'alerte. */
+/* v0.94.24 (Henri, 26/12) : un point d'alerte peut être DANS une zone délicate (ou avant un sommet) qui précède sa propre cible : on décide
+   encore dans ZD1 d'aller se poser sur la zone alternative suivante, hors de ZD1. Il ne rejoint donc le groupe d'avant que s'il est sur le
+   même point, ou si sa cible est avant la cible la plus lointaine du groupe (cible « emboîtée », cas de la v0.73.0). Avant : il rejoignait
+   le groupe dès que son point tombait avant la fin du groupe, et disparaissait (ex. ZD2 reculé de 4000 à 4500, dans ZD1). Même règle dans
+   sumChoose. NE PAS revenir à « point avant la cible la plus lointaine du groupe » seul. */
 function traceMini() {
   const out = []; out.stale = []; out.src = []; out.lead = []; out.kOf = new Map(); if (!sol || !sol.ok || sol.trace.length < 2) return out;
   const T = sol.trace, mg = +prm.sumMargin || 0, e0 = elev0(), cum = [0]; for (let i = 1; i < T.length; i++) cum.push(cum[i - 1] + Calc.dist(T[i - 1], T[i]));
@@ -1221,7 +1226,7 @@ function traceMini() {
     const n = Calc.nearestOn(T, S), Q = Z.find(q => n.s >= q.s0 - 1 && n.s <= q.s1 + 1), k = Q ? Q.k : sumVertex(T, S).k;
     items.push({ k, sT: n.s, need: kk => Math.ceil(S.elev + mg - e0 + (T[kk].h - n.h) - sautDrop(T, kk, n.seg)), stale: sStale(S), src: Q ? Q.deb : S, sid: S.id }); });
   items.sort((u, v) => u.k - v.k || u.sT - v.sT);
-  const G = []; items.forEach(it => { const g = G[G.length - 1]; if (g && it.k >= g.k && cum[it.k] < g.reach - 1e-6) { g.items.push(it); g.reach = Math.max(g.reach, it.sT); } else G.push({ k: it.k, reach: it.sT, items: [it] }); });
+  const G = []; items.forEach(it => { const g = G[G.length - 1]; if (g && it.k >= g.k && (it.k === g.k || (cum[it.k] < g.reach - 1e-6 && it.sT <= g.reach + 1e-6))) { g.items.push(it); g.reach = Math.max(g.reach, it.sT); } else G.push({ k: it.k, reach: it.sT, items: [it] }); });
   G.forEach(g => { const k = g.k; out[k] = Math.max(...g.items.map(it => it.need(k)));
     if (g.items.some(it => it.stale)) out.stale[k] = true;
     out.src[k] = [...new Set(g.items.map(it => it.src))]; out.lead[k] = [...new Set(g.items.filter(it => it.k === k).map(it => it.src))];
@@ -1963,7 +1968,7 @@ function sumChoose(r, S) {
   for (let pass = 0; pass < 20; pass++) {
     const items = fixed.concat(keep.map(q => ({ k: q._k, sT: q._n.s, nd: kk => need(q.z, q._n, kk), who: `le sommet ${fmtInt(q.z)} m`, q })));
     items.sort((u, v) => u.k - v.k || u.sT - v.sT);
-    const G = []; items.forEach(it => { const g = G[G.length - 1]; if (g && it.k >= g.k && cum[it.k] < g.reach - 1e-6) { g.items.push(it); g.reach = Math.max(g.reach, it.sT); } else G.push({ k: it.k, reach: it.sT, items: [it] }); });
+    const G = []; items.forEach(it => { const g = G[G.length - 1]; if (g && it.k >= g.k && (it.k === g.k || (cum[it.k] < g.reach - 1e-6 && it.sT <= g.reach + 1e-6))) { g.items.push(it); g.reach = Math.max(g.reach, it.sT); } else G.push({ k: it.k, reach: it.sT, items: [it] }); });
     let out = 0; G.forEach(g => { if (g.items.length < 2) return; const best = g.items.reduce((a, b) => b.nd(g.k) > a.nd(g.k) ? b : a);
       g.items.forEach(it => { if (it === best || !it.q) return; keep.splice(keep.indexOf(it.q), 1); out++;
         rej.push(Object.assign(it.q, { zr: 1, why: `même point d'alerte que ${best.who}, plus contraignant` })); }); });
