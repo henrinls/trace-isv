@@ -48,8 +48,8 @@ const isvAutoName = (I, zn) => isvAutoBase(I, zn) + (I.autoSuf ? ` (${I.autoSuf}
 function fmtWhenY(w) { const d = new Date(w + ':00'); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} à ${pad2(d.getHours())}h`; }
 function fmtWhen(w) { const d = new Date(w + ':00'); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}h`; }
 const fmt1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
-/* v0.94.34 (captures d'Henri, 26/12) : sur iPhone, toLocaleString('fr-FR') donnait « 2 500 » mais « 1900 », « 1206 » (Briefing ; le PDF, lui, groupait) →
-   groupement fait ici, espace insécable U+00A0 (rendu partout). PIÈGE : ne pas revenir à toLocaleString pour les nombres affichés. */
+/* v0.94.34 (captures d'Henri, 26/12) : sur iPhone, l'espace fine U+202F de toLocaleString('fr-FR') ne faisait que 3 px :
+   « 1900 », « 7770 », « 5920 » paraissaient collés à l'écran (le PDF, lui, l'élargissait) → groupement fait ici, espace insécable U+00A0 (largeur normale). PIÈGE : ne pas revenir à toLocaleString pour les nombres affichés. */
 const fmtInt = v => { const n = Math.round(+v || 0), t = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); return (n < 0 ? '-' : '') + t; };
 const fmtKm = m => (m / 1000).toFixed(1).replace('.', ',') + ' km';
 const fmtMin = s => { const m = Math.floor(s / 60), r = Math.round(s - m * 60); return r === 60 ? `${m + 1} min 00 s` : `${m} min ${pad2(r)} s`; };
