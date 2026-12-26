@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.94.31';
+const VERSION = '0.94.32';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -1567,7 +1567,7 @@ function aipZrtZones() { const d = current.when.slice(0, 10), out = [];
       ln.p.forEach(a => { g.push(a[0], a[1]); s = Math.min(s, a[0]); n = Math.max(n, a[0]); w = Math.min(w, a[1]); e = Math.max(e, a[1]); });
       const lo = AIP.parseLim(ln.lo), hi = AIP.parseLim(ln.hi);
       const ex = (ln.ex || []).filter(x => x.p && x.p.length >= 3).map(x => ({ g: [].concat(...x.p.map(a => [a[0], a[1]])), lo: AIP.parseLim(x.lo) || ['SFC', 0], hi: AIP.parseLim(x.hi) || ['UNL', 0] })); /* v0.94.29 : volume exclu de la ZRT */
-      out.push({ ex, id: ln.n || z.name || 'ZRT', t: 'ZRT', k: 'C', nm: z.sup ? `SUP AIP ${z.sup.num || ''}`.trim() : '', g, b: [s, w, n, e], v: [{ lo: lo || ['SFC', 0], hi: hi || ['UNL', 0], nolim: !lo || !hi, hc: '', ht: z.sup ? `valable ${ZF.supPeriod(z.sup)}` : '' }] }); }); });
+      out.push({ sup: 1, ex, id: ln.n || z.name || 'ZRT', t: 'ZRT', k: 'C', nm: z.sup ? `SUP AIP ${z.sup.num || ''}`.trim() : '', g, b: [s, w, n, e], v: [{ lo: lo || ['SFC', 0], hi: hi || ['UNL', 0], nolim: !lo || !hi, hc: '', ht: z.sup ? `valable ${ZF.supPeriod(z.sup)}` : '' }] }); }); });
   return out; }
 function aipKey() {
   const rk = relKey(); if (!rk) return ''; const I = isv(), f = aipFile(), zs = (current.zrt || []).filter(z => z.sup).map(z => z.id + (z.show === false ? 0 : 1) + (z.lines || []).length).join(','); if (!f && !zs) return '';
@@ -1655,7 +1655,7 @@ async function aipOf(S, I) {
   const fam = (RF ? RF.need : []).filter(k => !keys.has(k.key)).map(k => ({ id: k.z.id, nm: k.z.nm, name: name(k.z), lim: AIP.volTxt(k.v), where: capsT(k.S), g: k.z.g, b: k.z.b }));
   const need = merged.map(({ kf, kd }, mi) => { const k = { z: (kd || kf).z, v: (kd || kf).v, zmax: Math.max(kd ? kd.zmax : -Infinity, kf ? kf.zmax : -Infinity), full: !!((kd && kd.full) || (kf && kf.full)) }, p = kd ? Q[kd.S[0]] : QF[kf.S[0]], v = k.v; let top;
       if (k.full) top = 'jusqu\'au plafond'; else if (v.hi[0] === 'FL' || v.hi[0] === 'UNL') { let n = Math.ceil((flOf(p, k.zmax) - 0.3) / 5) * 5; if (v.hi[0] === 'FL') n = Math.min(n, v.hi[1]); top = `jusqu'au ${flT(n)}`; } else top = `jusqu'à ${fmtInt(Math.ceil(k.zmax / AIP.FT / 100 - 0.01) * 100)} ft AMSL`;
-      return { id: k.z.id, nm: k.z.nm, t: k.z.t, name: name(k.z), lim: AIP.volTxt(v), ht: v.ht || '', ges: v.ges || '', tel: v.tel || '', act: v.act || '', rem: v.rem || '', nolim: !!v.nolim, top, cur: true, where: where(kd.S, kd.parts), g: k.z.g, b: k.z.b, first: kd ? kd.S[0] : 1e9 + mi, zmax: k.zmax, raw: { z: k.z, v } }; })
+      return { id: k.z.id, nm: k.z.nm, t: k.z.t, sup: k.z.sup || 0, name: name(k.z), lim: AIP.volTxt(v), ht: v.ht || '', ges: v.ges || '', tel: v.tel || '', act: v.act || '', rem: v.rem || '', nolim: !!v.nolim, top, cur: true, where: where(kd.S, kd.parts), g: k.z.g, b: k.z.b, first: kd ? kd.S[0] : 1e9 + mi, zmax: k.zmax, raw: { z: k.z, v } }; })
     .sort((a, b) => a.first - b.first || b.zmax - a.zmax); /* d'abord celles de la trace affichée, puis celles des autres traces */
   const proh = R.proh.map(k => ({ id: k.z.id, nm: k.z.nm, name: name(k.z), lim: AIP.volTxt(k.v), where: where(k.S, k.parts), nom: k.nom, rem: (k.v.rem || '').slice(0, 240), g: k.z.g, b: k.z.b }));
   const act = R.act.slice(0, 12).map(a => ({ id: a.z.id, nm: a.z.nm, t: a.z.t, name: name(a.z), kind: AIP.TYPE_T[a.z.t] || a.z.t, lim: a.z.v.map(AIP.volTxt).join(' ; '), ht: (a.z.v[0] && a.z.v[0].ht) || '', rem: (a.z.v[0] && a.z.v[0].rem) || '', d: a.d, at: { lat: a.z.g[0], lng: a.z.g[1] } }));
@@ -1772,6 +1772,10 @@ function aipLabelAt(g, avoid) { let R; try { R = freeRect(); } catch (e) { const
    la ZMT) : toutes celles à moins de prm.aipKm du centre de la carte (ou de la ZMT, ou du PTU), en pointillé, touchables (bandeau + contour souligné).
    Les traits pleins et les zones à faire activer viennent quand la trace est calculée (aipDraw). Recalé quand la carte s'éloigne de 30 km. */
 let aipLooseAt = null;
+/* trait de toucher invisible d'un contour de zone (AIP ou SUP AIP) ; cb(e) reçoit l'événement ; toucher le trait passe par hitPick (contours confondus) */
+function aipHitLine(g, t, col, cb, P) { P = P || aipLL(g); const sel = () => selAip(t, g, col);
+  L.polyline(P.concat([P[0]]), { aipHit: true, selFn: sel, opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', e => { let pl = null; try { pl = placing; } catch (x) {}
+    if (pl || Date.now() < suppressClickUntil) return cb(e); selSet(hitPick(e, sel)); }).bringToBack(); }
 function aipDrawLoose(SH) { aipLooseAt = null; if (aipOff || !SH.aip) return; const f = aipFile(); if (!f) return; const data = aipData.get(f.id);
   if (data === undefined) { aipLoad(f).then(d => { if (d) redraw(); }); return; } if (!data) return;
   const I = isv(), c = zmtOf(I) || I.ptu || (() => { const m = map.getCenter(); return { lat: m.lat, lng: m.lng }; })(); aipLooseAt = c;
@@ -1781,7 +1785,7 @@ function aipDrawLoose(SH) { aipLooseAt = null; if (aipOff || !SH.aip) return; co
     if (Date.now() < suppressClickUntil || !t) return; selSet(selAip(t, g, col)); }; /* v0.90.0 : toucher = sélectionner (reste souligné jusqu'au prochain toucher) */
   byG.forEach(Zs => { const z0 = Zs[0], P0 = Zs.every(z => z.k === 'P'), col = P0 ? C_HOLE : C_AIP, t = Zs.map(aipInfo).join(' — '), P = aipLL(z0.g);
     L.polygon(P, { color: col, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig);
-    L.polyline(P.concat([P[0]]), { aipHit: true, opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, z0.g, col)).bringToBack();
+    if (!Zs.every(z => z.sup)) aipHitLine(z0.g, t, col, clk(t, z0.g, col));
     Zs.filter(z => z.pt).forEach(z => L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .6, opacity: .8, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, z0.g, col))); }); }
 map.on('moveend', () => { if (!aipLooseAt || (sol && sol.ok)) return; const m = map.getCenter(); if (!zmtOf() && !isv().ptu && Calc.dist(aipLooseAt, { lat: m.lat, lng: m.lng }) > 30000) redraw(); });
 function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) { aipDrawLoose(SH); return; } let r = aipNow(), old = false;
@@ -1799,7 +1803,8 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) { aip
   const info = g => (byG.get(kOf(g)) || []).map(aipInfo).join(' — '), clk = (t, g, col) => e => { let pl = null; try { pl = placing; } catch (x) {}
     if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; }
     if (Date.now() < suppressClickUntil || !t) return; selSet(selAip(t, g, col)); }; /* v0.90.0 : toucher = sélectionner (reste souligné jusqu'au prochain toucher) */
-  const hit = (g, t, col) => { if (!t) return; const P = aipLL(g); L.polyline(P.concat([P[0]]), { aipHit: true, opacity: 0, weight: 18, interactive: true, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, g, col || C_AIP)).bringToBack(); };
+  const supOnly = g => (byG.get(kOf(g)) || []).every(z => z.sup); /* v0.94.32 : zone d'un SUP AIP → texte et toucher tenus par son calque (plus de doublon) */
+  const hit = (g, t, col) => { if (!t || supOnly(g)) return; aipHitLine(g, t, col || C_AIP, clk(t, g, col || C_AIP)); };
   const solid = new Set();
   r.proh.forEach(z => { solid.add(kOf(z.g)); const t = info(z.g); L.polygon(aipLL(z.g), { color: C_HOLE, weight: 2.5, fillColor: C_HOLE, fillOpacity: z.nom ? .18 : .07, interactive: false }).addTo(fig); hit(z.g, t, C_HOLE); edgeLabel(aipLL(z.g), `<b style="color:${C_HOLE}">⛔ ${esc(z.name)}</b><br>${esc(z.lim)}`, 8 * (z.name.length + 3), clk(t, z.g, C_HOLE)); });
   /* parachutages qui couvrent la trace affichée : trait plein, point bleu au centre (v0.81.0) */
@@ -1807,7 +1812,7 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) { aip
     G.forEach(({ z, lims }) => { solid.add(kOf(z.g)); const t = info(z.g); L.polygon(aipLL(z.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); hit(z.g, t);
       if (z.pt) L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .95, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, z.g, C_AIP));
       const nm = z.name; edgeLabel(aipLL(z.g), `<b style="color:${C_AIP}">${esc(nm)}</b><br>${lims.map(esc).join('<br>')}`, 7 * Math.max(nm.length, ...lims.map(x => x.length)), clk(t, z.g, C_AIP)); }); }
-  aipGroups(r).forEach(G => { solid.add(kOf(G.g)); const t = info(G.g); L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); hit(G.g, t); edgeLabel(aipLL(G.g), G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 7 * Math.max(...G.L.map(z => z.id.length + z.lim.length + 1)), clk(t, G.g, C_AIP)); });
+  aipGroups(r).forEach(G => { solid.add(kOf(G.g)); const t = info(G.g); L.polygon(aipLL(G.g), { color: C_AIP, weight: 2.5, fillColor: C_AIP, fillOpacity: .05, interactive: false }).addTo(fig); hit(G.g, t); if (!G.L.every(z => z.sup)) edgeLabel(aipLL(G.g), G.L.map(z => `<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`).join('<br>'), 7 * Math.max(...G.L.map(z => z.id.length + z.lim.length + 1)), clk(t, G.g, C_AIP)); });
   /* toutes les autres zones du secteur, à l'écran : pointillé (rouge pour une zone P), texte « autres traces » seulement pour celles des autres traces */
   { const B = map.getBounds().pad(0.3), famL = new Map(); (r.fam || []).forEach(z => { const k = kOf(z.g); if (!famL.has(k)) famL.set(k, []); famL.get(k).push(`<b style="color:${C_AIP}">${esc(z.id)}</b> ${esc(z.lim)}`); });
     (r.pjeFam || []).forEach(z => { const k = kOf(z.g); if (!famL.has(k)) famL.set(k, []); famL.get(k).push(`<b style="color:${C_AIP}">${esc(z.name)}</b><br>${esc(z.lim)}`); });
@@ -1815,7 +1820,7 @@ function aipDraw(SH) { if (aipOff) return; const key = aipKey(); if (!key) { aip
       const P0 = Z.every(z => z.k === 'P'), col = P0 ? C_HOLE : C_AIP, t = Z.map(aipInfo).join(' — ');
       L.polygon(aipLL(z0.g), { color: col, weight: 1.5, opacity: .8, dashArray: '6 6', fill: false, interactive: false }).addTo(fig); hit(z0.g, t, col);
       Z.filter(z => z.pt).forEach(z => L.circleMarker(LL(z.pt), { radius: 4, color: C_AIP, weight: 1.5, fillColor: C_AIP, fillOpacity: .6, opacity: .8, bubblingMouseEvents: false }).addTo(fig).on('click', clk(t, z0.g, col)));
-      const fl = famL.get(k); if (fl) edgeLabel(aipLL(z0.g), `<span style="opacity:.8">${fl.join('<br>')}<br><small>autres traces</small></span>`, 7 * 28, clk(t, z0.g, col)); }); }
+      const fl = !Z.every(z => z.sup) && famL.get(k); if (fl) edgeLabel(aipLL(z0.g), `<span style="opacity:.8">${fl.join('<br>')}<br><small>autres traces</small></span>`, 7 * 28, clk(t, z0.g, col)); }); }
   /* v0.77.0 (Henri) : zone de posé alternative pas couverte à sa verticale → texte orange, sans fond, juste à côté d'elle */
   /* v0.94.21 (Henri, 26/12) : à l'écran, ces textes se chevauchaient quand la carte est dézoomée → masqués sous prm.aipAltZoom (Param.) ; Briefing et PDF inchangés */
   if (SH.alt && !old && map.getZoom() >= (+prm.aipAltZoom || 11)) (r.alts || []).forEach(a => L.marker(LL(a), { interactive: false, icon: L.divIcon({ className: 'aipalt', iconSize: [0, 0], html: `<span>${esc(a.txt)}</span>` }) }).addTo(fig));
@@ -2121,9 +2126,21 @@ function draw(light) {
      comme une zone P. Maintenant : bleu (zone à faire activer, comme celles de l'AIP) si elle est valable à la date du saut ; gris + « hors
      période » sinon (elle ne compte pas). Son volume exclu (z.ex) en gris pointillé, avec ses limites verticales. */
   const supOut = z => { const d = current.when.slice(0, 10); return !!(z.sup && ((z.sup.from && d < z.sup.from) || (z.sup.to && d > z.sup.to))); };
-  current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const out = supOut(z), kc = z.sup ? (out ? '#9e9e9e' : C_AIP) : (LAYER_KINDS[ln.kd] || layerKind(z)).c; (ln.ex || []).forEach(e => { if (!e.p || e.p.length < 3) return; L.polygon(e.p, { color: '#bdbdbd', weight: 1.5, dashArray: '2 5', fill: true, fillColor: '#000', fillOpacity: .12, interactive: false }).addTo(fig); edgeLabel(e.p, `<b style="color:#bdbdbd">exclu de ${esc(ln.n || 'la ZRT')}</b><br>${esc(e.lo || '?')} / ${esc(e.hi || '?')}`, 7.5 * 24); });
+  /* v0.94.32 (Henri, 26/12) : (a) le nom d'une zone de SUP AIP valable était écrit deux fois (ici, texte inerte, et par le calque AIP, texte touchable) :
+     c'est maintenant CE calque qui écrit le texte et pose le trait de toucher de toute zone de SUP AIP (valable ou non), le calque AIP ne le fait plus ;
+     (b) toucher le contour d'une zone de SUP AIP ou de son volume exclu = la sélectionner, comme une zone de l'AIP. PIÈGE : ne pas remettre le texte
+     des zones sup dans aipDraw (doublon). */
+  const zclk = (t, g, col) => e => { let pl = null; try { pl = placing; } catch (x) {} if (pl && e && e.latlng) { map.fire('click', { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent }); return; } if (Date.now() < suppressClickUntil) return; selSet(selAip(t, g, col)); };
+  const flat = p => [].concat(...p.map(a => [a[0], a[1]])), limT = (lo, hi) => `${lo || '?'} / ${hi || '?'}`;
+  current.zrt.forEach(z => { if (z.show === false) return; z.lines.forEach(ln => { const out = supOut(z), kc = z.sup ? (out ? '#9e9e9e' : C_AIP) : (LAYER_KINDS[ln.kd] || layerKind(z)).c, nm = ln.n || z.name || 'ZRT', num = z.sup ? `SUP AIP ${z.sup.num || ''}`.trim() : '', per = z.sup ? (out ? 'hors période' : 'valable') + ' ' + ZF.supPeriod(z.sup) : '';
+    (ln.ex || []).forEach(e => { if (!e.p || e.p.length < 3) return; L.polygon(e.p, { color: '#bdbdbd', weight: 1.5, dashArray: '2 5', fill: true, fillColor: '#000', fillOpacity: .12, interactive: false }).addTo(fig);
+      const g = flat(e.p), t = z.sup ? `Volume exclu · de ${nm}${num ? ' ' + num : ''} · ${limT(e.lo, e.hi)}${per ? ' · ' + per : ''}` : '';
+      if (t && !placing) aipHitLine(g, t, '#bdbdbd', zclk(t, g, '#bdbdbd'), e.p.map(q => L.latLng(q[0], q[1])));
+      edgeLabel(e.p, `<b style="color:#bdbdbd">exclu de ${esc(ln.n || 'la ZRT')}</b><br>${esc(limT(e.lo, e.hi))}`, 7.5 * 24, t ? zclk(t, g, '#bdbdbd') : undefined); });
     L.polyline(ln.p, { color: kc, fillColor: kc, weight: 2, opacity: .9, dashArray: '10 6', fill: !!ln.c, fillOpacity: .06, interactive: false }).addTo(fig);
-    if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ /* v0.80.0 : le long d'un contour visible (edgeLabels) */ edgeLabel(ln.p, `<b style="color:${kc}">${esc(ln.n)}${out ? ' (hors période)' : ''}</b>${ln.lo || ln.hi ? `<br>${esc(ln.lo || '?')} / ${esc(ln.hi || '?')}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 7.5 * Math.max(String(ln.n).length, ((ln.lo || '?') + ' / ' + (ln.hi || '?')).length)); } }); });
+    const g = ln.p && ln.p.length >= 3 ? flat(ln.p) : null, t = z.sup && g ? `ZRT · ${nm}${num ? ' ' + num : ''} · ${limT(ln.lo, ln.hi)}${per ? ' · ' + per : ''}` : '';
+    if (t && !placing) aipHitLine(g, t, kc, zclk(t, g, kc), ln.p.map(q => L.latLng(q[0], q[1])));
+    if (ln.n) { /* v0.64.0 : zone d'un SUP AIP → son nom et ses limites verticales, si elle est assez grande à l'écran */ /* v0.80.0 : le long d'un contour visible (edgeLabels) */ edgeLabel(ln.p, `<b style="color:${kc}">${esc(ln.n)}${out ? ' (hors période)' : ''}</b>${ln.lo || ln.hi ? `<br>${esc(limT(ln.lo, ln.hi))}` : ''}${ln.mx ? '<br>ZDT au-delà de 12 NM' : ''}`, 7.5 * Math.max(String(ln.n).length, limT(ln.lo, ln.hi).length), t ? zclk(t, g, kc) : undefined); } }); });
   drawImpLayers(SH); /* v0.90.0 : calques importés de l'ISV */
   // ZMT et PTU
   { const zc = SH.ptuc !== false && SH.ptu ? zmtOf(I) : null; /* v0.75.0 (Henri) : cercle repère très fin autour de la ZMT, pour poser le PTU à peu près dedans ; aucun contrôle, aucune alerte */ if (zc) L.circle(LL(zc), { radius: Math.max(1, +prm.ptuCircle || 300), color: '#ffd400', weight: 1, opacity: .7, dashArray: '3 6', fill: false, interactive: false }).addTo(fig); }
@@ -5785,6 +5802,12 @@ function selWp(i) { const MI = traceMini(); return { key: 'wp:' + i, alive: () =
 function selZx(k) { return { key: 'zx:' + k, alive: () => { const r = zxCalc()[k]; return !!(r && r.ok); }, label: k === 'zdr' ? 'ZDR' : 'ZPN', col: C_TRACE, geo: () => ({ line: zxCalc()[k].line }),
     info: () => { const r = zxCalc()[k]; return k === 'zdr' ? `Zone de descente rapide · du point ${fmtInt(r.h1)} au point ${fmtInt(r.h2)} · ${fmtDist(shpLen(r.line))}` : `Zone de perte de niveau · ${r.pts.length} points · ${fmtDist(shpLen(r.line))}`; },
     menu: () => [{ label: '⚙ Régler (Prépa ISV)', fn: () => zxEdit(k) }] }; }
+/* v0.94.32 (Henri, 26/12) : contours confondus (la ZRT DSV d'un SUP AIP suit des bords de TRA…) : le toucher prend la zone du dessus ; toucher
+   de nouveau au même endroit = zone suivante sous le doigt (tour à tour). Ne vaut que pour les traits de toucher marqués selFn (zones AIP et SUP AIP). */
+function hitPick(e, own) { try { const c = e && (e.containerPoint || (e.latlng && map.latLngToContainerPoint(e.latlng))); if (!c || !selCur) return own(); const C = [], ks = [];
+    fig.eachLayer(l => { const f = l.options && l.options.selFn; if (!f || !l.getLatLngs) return; const P = l.getLatLngs().map(q => map.latLngToContainerPoint(q)); let d = Infinity;
+      for (let i = 0; i + 1 < P.length; i++) d = Math.min(d, L.LineUtil.pointToSegmentDistance(c, P[i], P[i + 1])); if (d > 12) return; const o = f(); if (ks.includes(o.key)) return; ks.push(o.key); C.push(o); });
+    const i = ks.indexOf(selCur.key); if (C.length > 1 && i >= 0) return C[(i + 1) % C.length]; } catch (x) { console.error(x); } return own(); }
 function selAip(t, g, col) { return { key: 'aip:' + (g ? g.length + '|' + g[0] + '|' + g[1] : t), label: () => String(t).split(' · ').slice(0, 2).join(' · '), info: () => String(t).split(' · ').slice(2).join(' · '), col, geo: () => (g ? { line: aipLL(g).map(q => ({ lat: q[0] !== undefined ? q[0] : q.lat, lng: q[1] !== undefined ? q[1] : q.lng })), closed: true } : null) }; }
 function selPowerObj(l) { return { key: 'pw:' + (l.id || l.p[0].join(',')), label: 'Ligne électrique', col: '#ffc400', geo: () => ({ line: l.p.map(a => ({ lat: a[0], lng: a[1] })) }), info: () => `${l.k === 'minor' ? 'Ligne de distribution' : 'Ligne de transport'}${l.v ? ` · ${String(l.v).split(';').map(v => (+v >= 1000 ? `${Math.round(+v / 1000)} kV` : v)).join(', ')}` : ''} · ${fmtDist(shpLen(l.p.map(a => ({ lat: a[0], lng: a[1] }))))}` }; }
 window.selPower = l => selSet(selPowerObj(l)); /* v0.94.31 : la fonction s'appelait aussi selPower : une fonction déclarée au niveau du script EST window.selPower, l'affectation la remplaçait par cette flèche qui s'appelait elle-même → « Maximum call stack size exceeded » en touchant une ligne électrique. PIÈGE : jamais window.X = … avec X déjà nom d'une fonction du script. */
