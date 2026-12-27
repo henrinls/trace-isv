@@ -12,7 +12,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.95.0';
+const VERSION = '0.96.0';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2524,12 +2524,12 @@ function syncShowPop() {
   const zrtLabel = z => (z.sup ? `SUP AIP ${z.sup.num}` : z.name); /* v0.89.0 : « SUP AIP 250/26 », ou le nom du calque */
   function zrtOne(z, sub) { const on = z.show !== false, kc = layerKind(z).c, x = document.createElement('button'); x.className = (on ? 'on' : '') + (sub ? ' sub' : ''); const label = zrtLabel(z); x.title = (on ? 'Masquer : ' : 'Afficher : ') + (z.sup ? `${label} — ${z.sup.title || z.name}` : label);
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="${kc}" fill-opacity=".12" stroke="${kc}" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>`; x.querySelector('span').textContent = label;
-    x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; delete z.tmpShow; persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }
+    x.addEventListener('click', e => { e.stopPropagation(); z.show = !on; delete z.tmpShow; Undo.mark(); persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(x); }
   function zrtBtns() { const Z = current.zrt, max = Math.max(1, Math.round(+prm.zrtBtnMax || 4)); if (Z.length <= max) { Z.forEach(z => zrtOne(z)); return; }
     const nOn = Z.filter(z => z.show !== false).length, x = document.createElement('button'); x.className = nOn ? 'on' : ''; x.title = 'Choisir les SUP AIP et calques affichés';
     x.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16v12H4z" fill="#ff2020" fill-opacity=".12" stroke="#ff2020" stroke-width="2" stroke-dasharray="5 3"/></svg><span></span>'; x.querySelector('span').textContent = `SUP AIP et calques (${nOn}/${Z.length}) ${zrtOpen ? '▾' : '▸'}`; x.querySelector('span').style.textDecoration = 'none';
     x.addEventListener('click', e => { e.stopPropagation(); zrtOpen = !zrtOpen; syncShowPop(); }); pop.appendChild(x);
-    if (zrtOpen) { const all = document.createElement('button'); all.className = 'sub on'; all.innerHTML = '<span></span>'; all.querySelector('span').textContent = nOn === Z.length ? 'Tout masquer' : 'Tout afficher'; all.addEventListener('click', e => { e.stopPropagation(); const v = nOn !== Z.length; Z.forEach(z => { z.show = v; delete z.tmpShow; }); persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(all); Z.forEach(z => zrtOne(z, true)); } }
+    if (zrtOpen) { const all = document.createElement('button'); all.className = 'sub on'; all.innerHTML = '<span></span>'; all.querySelector('span').textContent = nOn === Z.length ? 'Tout masquer' : 'Tout afficher'; all.addEventListener('click', e => { e.stopPropagation(); const v = nOn !== Z.length; Z.forEach(z => { z.show = v; delete z.tmpShow; }); Undo.mark(); persist(); syncShowPop(); redraw(); fillInputs(); }); pop.appendChild(all); Z.forEach(z => zrtOne(z, true)); } }
   SHOW_ITEMS.filter(([k]) => showAvail(k) /* v0.66.0 : ZPN et ZDR seulement si elles sont prévues ; v0.50.0 : seulement pour une équipe liée ; v0.51.0 : déjà posée (pendant la pose les pointillés sont toujours là) */).forEach(([k, label, svg]) => { if (k === 'ZRT') { zrtBtns(); return; } const x = document.createElement('button'); x.className = current.show[k] ? 'on' : ''; x.title = (current.show[k] ? 'Masquer : ' : 'Afficher : ') + label;
     x.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24">${svg}</svg><span></span>`; x.querySelector('span').textContent = label;
     x.addEventListener('click', e => { e.stopPropagation(); current.show[k] = !current.show[k]; if (k === 'power') delete current.show.pwTmp; if (k === 'relax') delete current.show.relaxTmp; if (k === 'aip') delete current.show.aipTmp;
@@ -2537,7 +2537,7 @@ function syncShowPop() {
          cette étape (show.man[k] = l'étape) ; sinon powerTmpSync les rallumait aussitôt */
       if (k === 'power' || k === 'relax' || k === 'aip') { const S = current.show, c = tmpCtx()[k]; S.man = Object.assign({}, S.man); if (c) S.man[k] = c; else delete S.man[k]; }
       if (k === 'power' && current.show.power && window.powerAuto) setTimeout(() => window.powerAuto(false), 0); /* allumées à la main : lignes de la zone téléchargées si elles manquent */
-      persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
+      Undo.mark(); persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
   layShowSection(pop); /* v0.90.0 : calques de l'ISV */
   pop.appendChild($('bgBox')); /* v0.89.0 : fond de carte et photos géoréférencées (venus de l'onglet Zones), en bas du menu */
   const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(safeTop() + 8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`; /* v0.94.4 (Henri) : jamais sous la barre d'état de l'iPhone (✕ flouté) */
@@ -2728,7 +2728,7 @@ $('t_date').addEventListener('change', e => { if (e.target.value) setTWhen(e.tar
 $('t_hour').addEventListener('change', e => setTWhen(tWhen.slice(0, 11) + e.target.value + ':00'));
 
 // ---------- Placement de la ZMT, du PTU et des points ----------
-function placeBanner() { measPause(); if (window._stepsReady) requestAnimationFrame(syncStepBar); powerTmpSync();
+function placeBanner() { measPause(); if (typeof Undo !== 'undefined') Undo.later(); /* ouvrir, avancer ou fermer une pose est une action (undoMode) */ if (window._stepsReady) requestAnimationFrame(syncStepBar); powerTmpSync();
   if (placing && typeof placing === 'object' && /^shape/.test(placing.kind)) { shapeBanner(); layChip(); return; } /* v0.59.0 ; v0.90.0 : puce du calque */
   if (ptOpen && !placing) { setBanner('Choisis le type de point à droite du ＋ Point.', 'Type de point ?'); return; }
   if (placing === 'TZ' || placing === 'TP' || placing === 'TM') { const n = teamNo(isv()); /* v0.51.0 : pose d'une équipe du passage */
@@ -3003,21 +3003,27 @@ function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
   map.getContainer().classList.remove('measuring');
   measLayer.clearLayers(); measBox(null); $('qMeasure').classList.remove('on');
-  setTimeout(resumePlacing, 0);
+  setTimeout(() => { resumePlacing(); if (typeof Undo !== 'undefined') Undo.later(); }, 0);
+}
+/* v0.96.0 : ↶ ↷ remettent la mesure telle qu'elle était (undoMode) */
+function measRestore(ms) {
+  Object.assign(meas, { active: !!ms, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null }); measLayer.clearLayers(); measBox(null);
+  $('qMeasure').classList.toggle('on', !!ms); map.getContainer().classList.toggle('measuring', !!ms); if (!ms) return;
+  if (ms.a) { meas.a = ms.a; meas.ma = measMarker('a'); } if (ms.b) { meas.b = ms.b; meas.mb = measMarker('b'); updateMeasure(); }
 }
 $('qMeasure').addEventListener('click', () => {
   if (meas.active) { stopMeasure(); return; }
   if (placing) suspendPlacing();
   if (suspended) suspended.meas = true; /* la pose reprend quand on quitte la mesure ; mise de côté par Affichage ou Coupe seulement, elle n'attend pas une mesure déjà là */
   meas.active = true; $('qMeasure').classList.add('on'); map.getContainer().classList.add('measuring');
-  measBox('Mesure : touche le <b>1er point</b>');
+  measBox('Mesure : touche le <b>1er point</b>'); Undo.later();
 });
 // Points de mesure déplaçables (comme les portes) : la mesure se met à jour pendant le glissement
 const measIcon = L.divIcon({ className: 'measpt', iconSize: [34, 34], iconAnchor: [17, 17], html: '<span></span>' });
 function measMarker(key) {
   const m = L.marker(LL(meas[key]), { draggable: false, icon: measIcon, zIndexOffset: 900 }).addTo(measLayer);
   m.on('click', ev => { if (!placing && !bannerHeld()) return; L.DomEvent.stopPropagation(ev); map.fire('click', { latlng: L.latLng(meas[key].lat, meas[key].lng) }); }); /* pose en cours : toucher un point de la mesure pose dessus */
-  longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } });
+  longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } Undo.later(); });
   return m;
 }
 function updateMeasure() {
@@ -3049,7 +3055,7 @@ function snapMeasure(p) {
   return best;
 }
 function measureClick(p) {
-  p = snapMeasure(p);
+  p = snapMeasure(p); Undo.later();
   if (!meas.a) { meas.a = p; meas.ma = measMarker('a'); measBox('Mesure : touche le <b>2e point</b>'); return; }
   if (!meas.b) { meas.b = p; meas.mb = measMarker('b'); updateMeasure(); }
   // une fois les deux points posés, on les déplace au doigt ; un appui sur la carte ne fait rien
@@ -3985,7 +3991,9 @@ function renderCans() { /* v0.63.0 (Henri, 02/12) : une fiche par voile (modèle
       const used = zones.concat([current]).some(z => z.isvs.some(i => i.team.some(p => p.canopy === c.id)));
       if (!(await ask(`Supprimer la voile « ${c.name} » et ses ${c.mes.length} mesure(s) ?${used ? ' Les paras qui l\'utilisent passeront sur la première de la liste.' : ''}`))) return;
       prm.canopies = prm.canopies.filter(x => x.id !== c.id); const first = prm.canopies[0].id;
-      zones.concat([current]).forEach(z => z.isvs.forEach(i => i.team.forEach(p => { if (p.canopy === c.id) p.canopy = first; })));
+      const oth = []; zones.forEach(z => { if (z.id !== current.id) z.isvs.forEach(i => i.team.forEach(p => { if (p.canopy === c.id) oth.push([z.id, i.id, p.id]); })); }); /* v0.96.0 : paras des autres lieux, pour ↶ */
+      const swap = to => { oth.forEach(([a, b, d]) => { const z = zones.find(x => x.id === a), i = z && z.isvs.find(x => x.id === b), p = i && i.team.find(x => x.id === d); if (p) p.canopy = to; }); store.set('isv.zones', zones); };
+      zones.concat([current]).forEach(z => z.isvs.forEach(i => i.team.forEach(p => { if (p.canopy === c.id) p.canopy = first; }))); if (oth.length) Undo.step(() => swap(c.id), () => swap(first));
       saveProfile(); store.set('isv.zones', zones); canDeriveAll(); changed(); renderCans();
     });
     ul.append(li);
@@ -4132,7 +4140,9 @@ async function lieuActions(id) {
 async function lieuDo(id, k) {
   const z = id === current.id ? current : zones.find(x => x.id === id); if (!z) return;
   if (k === 'open') { closeIsvMenu(); loadZone(z.id); return; }
-  if (k === 'ren') { const n = await ask('Nom du lieu :', z.name); if (!n || !String(n).trim()) return; z.name = String(n).trim(); z.nameAuto = false; if (current.id === z.id) { current.name = z.name; current.nameAuto = false; } store.set('isv.zones', zones); persist(); fillInputs(); renderIsvTree(); return; }
+  if (k === 'ren') { const n = await ask('Nom du lieu :', z.name); if (!n || !String(n).trim()) return;
+    if (current.id !== z.id) { const nm = String(n).trim(), old = [z.name, z.nameAuto], put = (v, au) => { const q = zones.find(x => x.id === z.id); if (!q) return; q.name = v; q.nameAuto = au; store.set('isv.zones', zones); renderIsvTree(); };
+      put(nm, false); Undo.step(() => put(old[0], old[1]), () => put(nm, false)); return; } /* v0.96.0 : lieu non ouvert, ↶ le renomme aussi */ z.name = String(n).trim(); z.nameAuto = false; if (current.id === z.id) { current.name = z.name; current.nameAuto = false; } store.set('isv.zones', zones); persist(); fillInputs(); renderIsvTree(); return; }
   if (k === 'offno') { toast('Rien à télécharger : ce lieu n\'utilise pas Internet pour le fond de carte ni les altitudes (Prépa ISV › Fichiers du lieu)'); return; }
   if (k === 'offbusy') { toast('Téléchargement pour le hors-ligne en cours : ' + (dlProgress[z.id] || '')); return; }
   if (k === 'off') { downloadOffline(z.id); renderIsvTree(); return; }
@@ -4250,7 +4260,7 @@ function loadZone(id, keepIsvTab) {
 async function askZoneName(msg, p) {
   if (current.id) return true;
   const n = p ? await lieuDefaultName(p) : 'Nouveau lieu';
-  current.name = n; current.nameAuto = !p || /^Lieu \d+$/.test(n); current.id = 'z' + Date.now(); current.updated = Date.now();
+  current.name = n; current.nameAuto = !p || /^Lieu \d+$/.test(n); current.id = 'z' + Date.now(); current.updated = Date.now(); Undo.rekey(); /* v0.96.0 : ↶ peut encore retirer la première ZMT ; le lieu, lui, reste */
   // la prévision déjà téléchargée pour la zone sans nom suit la zone
   try { Object.keys(localStorage).filter(k => k.startsWith('isv.wx.tmp.')).forEach(k => { const nk = k.replace('isv.wx.tmp.', `isv.wx.${current.id}.`); localStorage.setItem(nk, localStorage.getItem(k)); localStorage.removeItem(k); delete wxMem[k]; }); } catch (e) {}
   zones.push(clone(current)); store.set('isv.zones', zones); persist(); fillInputs();
@@ -4376,8 +4386,8 @@ function renderZrt() {
   current.zrt.forEach(z => {
     const li = document.createElement('li'); li.innerHTML = `<span class="zn"><b style="color:${layerKind(z).c}">${esc(layerKind(z).t)}</b> · ${esc(z.name)}${z.sup ? ` <small class="mut">${z.lines.length} zone${z.lines.length > 1 ? 's' : ''}${ZF.supPeriod(z.sup) ? ' · valable ' + esc(ZF.supPeriod(z.sup)) : ''}${z.lines.some(l => l.ed) ? ' · modifiée à la main' : ''}</small>` : ''}</span>`;
     if (z.sup) { const v = document.createElement('button'); v.textContent = '🔍'; v.title = 'Revoir et corriger les zones lues dans le SUP AIP'; v.onclick = () => ZF.ui.reverify(z); li.append(v); } /* v0.64.0 */
-    const eye = document.createElement('button'); eye.textContent = z.show === false ? '🚫' : '👁'; eye.onclick = () => { z.show = z.show === false; delete z.tmpShow; persist(); fillInputs(); redraw(); };
-    const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => { if (!(await ask(`Retirer la couche « ${z.name} » ?`))) return; current.zrt = current.zrt.filter(x => x.id !== z.id); ZF.dropLayerData(z); persist(); fillInputs(); redraw(); };
+    const eye = document.createElement('button'); eye.textContent = z.show === false ? '🚫' : '👁'; eye.onclick = () => { z.show = z.show === false; delete z.tmpShow; Undo.mark(); persist(); fillInputs(); redraw(); };
+    const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => { if (!(await ask(`Retirer la couche « ${z.name} » ?`))) return; current.zrt = current.zrt.filter(x => x.id !== z.id); ZF.binLayer(z); /* données gardées pour ↶ */ persist(); fillInputs(); redraw(); };
     li.append(eye, del); ul.append(li);
   });
 }
@@ -5625,12 +5635,38 @@ window._stepsReady = true; syncSteps();
 
 /* 26 nov. 2026 (Henri, toutes les applis carte) : boutons ↶ ↷ à côté de « Paramètres » qui annule la dernière action (undo.js) */
 $('btnUndo').innerHTML = Undo.ICON; $('btnRedo').innerHTML = Undo.ICON_REDO; /* et ↷ juste à côté pour rétablir l'action annulée */
-Undo.init({ toast, ignore: ['rts', 'locMem', 'ptuElev', 'ptuElevKey', 'ozmtElev', 'ozmtElevKey', 'alti', 'altiErr', 'sumSig', 'sumRoute', 'files', 'net'], state: () => ({ key: current.id || '', obj: { z: current, p: prm } }),
-  restore: o => {
-    const keep = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), files: current.files, net: current.net }; /* v0.64.0 : les fichiers de la zone et ses droits Internet ne s'annulent pas (les données sont sur le téléphone, pas dans la photo) */
+/* v0.96.0 (règle d'Henri, 27/12/2026) : ↶ annule la toute dernière petite action, y compris dans un travail en cours : pose ouverte, point d'un tracé, début
+   d'une zone délicate, mode Déformer, points de la mesure. undoMode en donne l'état ; une pose mise de côté par Affichage ou Coupe compte comme ouverte. */
+const UNDO_HOLD = ['dialog', 'chDlg', 'nzDlg', 'ptEdit']; /* question en cours : son résultat et l'appui qui l'a ouverte = une seule action */
+function undoMode() {
+  const pl = placing || (suspended && suspended.placing) || null, ms = meas.active ? { a: meas.a, b: meas.b } : null;
+  return pl || ms ? { pl, ms, su: !!(!placing && pl && suspended.meas && ms) } : null;
+}
+function undoModeSet(m) {
+  measRestore(m && m.ms); let p = (m && m.pl) || null; const I = isv();
+  if (p && typeof p === 'object') { /* l'objet visé doit exister */
+    if ((p.kind === 'shapeEdit' || p.kind === 'shapeMove') && !shpOf(p.id)) p = null;
+    else if (p.kind === 'move' && !I.points.some(x => x.id === p.id)) p = null;
+    else if (p.kind === 'zd' && p.stage === 'fin' && !I.points.some(x => x.zid === p.zid && x.role === 'deb')) p = { kind: 'zd', stage: 'deb' };
+  }
+  placing = m && m.su ? null : p; suspended = m && m.su && p ? { placing: p, ptOpen: false, meas: true } : null; ptOpen = false; ptPal = false; shRow = false;
+}
+/* affichages allumés d'office par une étape ou une pose (powerTmpSync) : comparés comme éteints, ce ne sont pas des actions */
+function undoNorm(k, v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  if (k === 'show') { const o = {}; Object.keys(v).sort().forEach(x => { if (!/^(pwTmp|relaxTmp|aipTmp|man)$/.test(x)) o[x] = v[x]; });
+    if (v.pwTmp || !o.power) delete o.power; if (v.relaxTmp || !o.relax) delete o.relax; if (v.aipTmp) o.aip = false; else if (o.aip !== false) delete o.aip; return o; }
+  if (v.tmpShow) { const o = Object.assign({}, v, { show: false }); delete o.tmpShow; return o; }
+  return v;
+}
+Undo.init({ toast, mode: undoMode, norm: undoNorm, hold: () => UNDO_HOLD.some(id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); }),
+  ignore: ['elev', 'whenAsked', 'zrtNote89', 'askLieu', 'layNote', 'offline', 'rts', 'locMem', 'ptuElev', 'ptuElevKey', 'ozmtElev', 'ozmtElevKey', 'alti', 'altiErr', 'sumSig', 'sumRoute', 'files', 'net'], state: () => ({ key: current.id || '', obj: { z: current, p: prm } }),
+  restore: (o, m) => {
+    const keep = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), files: current.files, net: current.net, offline: current.offline }; if (current.id && !o.z.id) Object.assign(keep, { id: current.id, name: current.name, nameAuto: true }); /* photo d'avant le premier enregistrement du lieu */ /* v0.64.0 : les fichiers de la zone et ses droits Internet ne s'annulent pas (les données sont sur le téléphone, pas dans la photo) */
     Object.keys(prm).forEach(k => { delete prm[k]; }); Object.assign(prm, o.p); store.set('isv.profile', prm);
     current = upgrade(Object.assign(o.z, keep));
-    resetMarkers(); placing = null; suspended = null; setBanner(null); measPause(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ draw(); persist(); ensureWx(false);
+    if (keep.offline === undefined) delete current.offline;
+    resetMarkers(); undoModeSet(m); setBanner(null); placeBanner(); syncPtPop(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ draw(); persist(); ensureWx(false);
   } });
 
 // ---------- v0.90.0 (Henri, 22/12/2026) : calques ----------

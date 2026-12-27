@@ -112,12 +112,22 @@
 
   // ---------- Retirer un fichier, une zone ----------
   async function dropData(f) { try { await DB.del('data', 'f:' + f.id); if (f.type === 'bg') { await DB.delPrefix('tiles', f.id + '/'); await DB.del('data', 'prog:' + f.id); } } catch (e) { console.error(e); } }
-  async function removeFile(id) { const f = files().find(x => x.id === id); if (!f) return; current.files = files().filter(x => x.id !== id); MEM.laySig = null; persist(); if (!usedElse(f.id, current)) await dropData(f); MEM.key = null; await load(); syncLayers(); dataChanged(f.type === 'alt'); }
+  async function removeFile(id) { const f = files().find(x => x.id === id); if (!f) return; current.files = files().filter(x => x.id !== id); MEM.laySig = null; binAdd('f', f);
+    const again = () => { MEM.laySig = null; MEM.key = null; setTimeout(async () => { await load(); syncLayers(); dataChanged(f.type === 'alt'); if (root.ZF.ui) root.ZF.ui.render(); }, 0); }; /* v0.96.0 : ↶ remet le fichier, ses données sont encore là */
+    Undo.step(() => { current.files = files().concat(f); again(); }, () => { current.files = files().filter(x => x.id !== id); again(); });
+    persist(); MEM.key = null; await load(); syncLayers(); dataChanged(f.type === 'alt'); }
+  /* v0.96.0 : données d'un fichier ou d'un SUP AIP retiré, gardées pour ↶ ; effacées à l'ouverture suivante si aucun lieu ne s'en sert */
+  const BIN = 'isv.filesBin', binGet = () => { try { const v = JSON.parse(localStorage.getItem(BIN)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  function binAdd(k, x) { try { localStorage.setItem(BIN, JSON.stringify(binGet().filter(b => b.id !== x.id).concat({ k, id: x.id, type: x.type || '' }))); } catch (e) {} }
+  async function binPurge() { const B = binGet(); if (!B.length) return; try { const used = new Set(); zones.concat([current]).forEach(q => { (q.files || []).forEach(f => used.add(f.id)); (q.zrt || []).forEach(r => used.add(r.id)); });
+      for (const b of B) if (!used.has(b.id)) await (b.k === 'f' ? dropData(b) : dropLayerData({ id: b.id, sup: 1 })); const D = new Set(B.map(b => b.id)); localStorage.setItem(BIN, JSON.stringify(binGet().filter(b => !D.has(b.id)))); } catch (e) { console.error(e); } }
+  document.addEventListener('DOMContentLoaded', binPurge);
+  const binLayer = z => { if (z && z.sup) binAdd('s', { id: z.id }); };
   async function dropLayerData(z) { if (z && z.sup) { try { await DB.del('data', 'sup:' + z.id); await DB.del('data', 'pdf:' + z.id); } catch (e) {} } }
   /* un fichier peut être partagé par deux zones (zone exportée puis réimportée) : ses données ne partent qu'avec la dernière */
   const usedElse = (id, z) => { try { return zones.some(q => q.id !== z.id && (q.files || []).some(f => f.id === id)); } catch (e) { return false; } };
   async function dropZone(z) { for (const f of (z.files || [])) if (!usedElse(f.id, z)) await dropData(f); for (const r of (z.zrt || [])) await dropLayerData(r); }
 
   root.ZF = { DB, sinkFor, tileKey, netOk, netCat, withNet, NET_ALL, NET_NONE, MEM, files, ofType, load, dataChanged, elev, elevSync, hasAlt, hasWx, hasBg, wxRec, wxField, wxHours, wxInterp, wxCovers, wxCoverWarn, gribs, syncLayers, refreshLayer, bgFiles, drawPdf, makeLayers, forgetLayers, layerSig,
-    supWarn, supPeriod, frDate, removeFile, dropZone, dropLayerData, dropData, verifying: false, ui: null, render() { if (this.ui) this.ui.render(); } };
+    supWarn, supPeriod, frDate, removeFile, dropZone, dropLayerData, dropData, binLayer, verifying: false, ui: null, render() { if (this.ui) this.ui.render(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

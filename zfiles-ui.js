@@ -256,17 +256,25 @@
   async function readSup(f) { const buf = await f.arrayBuffer(), lib = await loadPdf(), doc = await lib.getDocument({ data: buf.slice(0) }).promise, it = await SupAip.itemsOf(doc), parsed = SupAip.parse(it.items);
     parsed.zones.forEach(z => { z.keep = true; }); return { name: f.name, buf, doc, parsed }; }
   const fmtDms = p => { const one = (v, pos, neg, w) => { const a = Math.abs(v), d = Math.floor(a + 1e-9), m = Math.floor((a - d) * 60 + 1e-7), s = Math.round(((a - d) * 60 - m) * 60); const S = s === 60 ? 0 : s, M = s === 60 ? m + 1 : m; return `${String(d).padStart(w, '0')}°${pad2(M)}'${pad2(S)}"${v < 0 ? neg : pos}`; }; return `${one(p.lat, 'N', 'S', 2)} ${one(p.lng, 'E', 'W', 3)}`; };
-  const top = el('div', 'hidden'); top.id = 'zvTop'; const bar = el('div', 'hidden'); bar.id = 'zvBar'; bar.innerHTML = '<button data-a="list">☰ Zones</button><button data-a="pdf">📄 PDF</button><button data-a="cancel">✕ Annuler</button><button data-a="ok" class="primary">✓ Valider</button>';
+  const top = el('div', 'hidden'); top.id = 'zvTop'; const bar = el('div', 'hidden'); bar.id = 'zvBar'; bar.innerHTML = '<button data-a="list">☰ Zones</button><button data-a="pdf">📄 PDF</button><button data-a="undo" title="Annuler la dernière correction">↶</button><button data-a="redo" title="Rétablir">↷</button><button data-a="cancel">✕ Annuler</button><button data-a="ok" class="primary">✓ Valider</button>';
   const panel = el('div', 'hidden'); panel.id = 'zvPanel'; const lst = el('div', 'hidden'); lst.id = 'zvList'; document.body.append(top, bar, panel, lst);
   let V = null; const group = L.layerGroup();
   const COL = z => (!z.keep ? '#9a9a9a' : z.kind === 'danger' ? '#ff8c00' : '#ff2020');
   const cen = P => { let a = 0, b = 0; P.forEach(q => { a += q.lat; b += q.lng; }); return [a / P.length, b / P.length]; };
-  function drawV() { group.clearLayers(); if (!V) return;
+  /* v0.96.0 : ↶ ↷ propres à la vérification (Undo.scope) : zones et période, une correction à la fois */
+  const vSnap = () => JSON.stringify({ z: V.zones, a: V.job.parsed.from || null, b: V.job.parsed.to || null });
+  function vRec() { const s = vSnap(); if (V.last == null) V.last = s; else if (s !== V.last) { V.back.push(V.last); V.fwd = []; V.last = s; } vSync(); }
+  function vSync() { bar.querySelector('[data-a=undo]').disabled = !V.back.length; bar.querySelector('[data-a=redo]').disabled = !V.fwd.length; Undo.scope(vScope); }
+  function vMove(from, to) { if (!V || !V[from].length) return; V[to].push(V.last); V.last = V[from].pop(); const s = JSON.parse(V.last); V.job.parsed.from = s.a; V.job.parsed.to = s.b;
+    s.z.forEach((q, i) => { const z = V.zones[i]; if (JSON.stringify(z) === JSON.stringify(q)) return; Object.keys(z).forEach(k => { delete z[k]; }); Object.assign(z, q); }); /* mêmes objets : la fiche ouverte et la liste les tiennent */
+    drawV(); headV(); panelV(); if (!lst.classList.contains('hidden')) listV(); }
+  const vScope = { undo: () => vMove('back', 'fwd'), redo: () => vMove('fwd', 'back'), size: () => (V ? V.back.length : 0), redoSize: () => (V ? V.fwd.length : 0) };
+  function drawV() { group.clearLayers(); if (!V) return; vRec();
     V.zones.forEach((z, i) => { if (!z.pts.length) return; const sel = V.sel === i, c = COL(z), ll = z.pts.map(p => [p.lat, p.lng]), hit = e => { L.DomEvent.stop(e); select(i); };
       (z.pts.length > 2 ? L.polygon(ll, { color: c, weight: sel ? 4.5 : 2.5, dashArray: z.keep ? null : '4 7', fillColor: c, fillOpacity: sel ? 0.25 : 0.1 }) : L.polyline(ll, { color: c, weight: 4 })).on('click', hit).addTo(group);
       L.marker(cen(z.pts), { icon: L.divIcon({ className: 'zrtl zvl' + (sel ? ' sel' : ''), iconSize: [0, 0], html: `<span><b style="color:${c}">${esc(z.name || 'sans nom')}${z.warn.length ? ' ⚠️' : ''}</b>${sel ? `<br>${esc(z.lo || '?')} / ${esc(z.hi || '?')}` : ''}</span>` }), zIndexOffset: sel ? 1000 : 0 }).on('click', hit).addTo(group);
       if (sel) z.pts.forEach((p, k) => L.marker([p.lat, p.lng], { interactive: false, icon: L.divIcon({ className: 'zvn', iconSize: [0, 0], html: `<i>${k + 1}</i>` }) }).addTo(group)); }); }
-  function headV() { const P = V.job.parsed, d = current.when.slice(0, 10), out = (P.from && d < P.from) || (P.to && d > P.to), per = Z.supPeriod(P), nk = V.zones.filter(z => z.keep).length;
+  function headV() { vRec(); const P = V.job.parsed, d = current.when.slice(0, 10), out = (P.from && d < P.from) || (P.to && d > P.to), per = Z.supPeriod(P), nk = V.zones.filter(z => z.keep).length;
     top.innerHTML = `<b>Vérification ZRT · SUP AIP ${esc(P.num || '?')}</b><small>${V.zones.length} zone${V.zones.length > 1 ? 's' : ''} lue${V.zones.length > 1 ? 's' : ''}, ${nk} gardée${nk > 1 ? 's' : ''} · ${per ? 'valable ' + esc(per) : '<u id="zvPer">période de validité non trouvée : la saisir</u>'}${per ? ' <u id="zvPer">✎</u>' : ''}</small>${out ? `<small class="out">⚠️ le saut du ${Z.frDate(d)} est hors période</small>` : ''}${P.unread.length ? `<small class="out">⚠️ ${P.unread.length} ligne(s) de coordonnées hors d'un tableau de zone : voir le PDF</small>` : ''}<small>Touche une zone pour la comparer au PDF et la corriger.</small>`;
     const u = top.querySelector('#zvPer'); if (u) u.onclick = askPeriod; bar.querySelector('[data-a=ok]').textContent = `✓ Valider (${nk})`; }
   async function askPeriod() { const P = V.job.parsed, rd = async (t, def) => { const v = await ask(t, def ? Z.frDate(def) : ''); if (v == null || v === true) return undefined; const m = /^\s*(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{4})\s*$/.exec(String(v)); if (!String(v).trim()) return null; if (!m) { toast('Date attendue : JJ/MM/AAAA'); return undefined; } return `${m[3]}-${pad2(+m[2])}-${pad2(+m[1])}`; };
@@ -302,7 +310,7 @@
     lst.classList.remove('hidden'); }
   bar.addEventListener('click', async e => { const a = e.target.dataset && e.target.dataset.a; if (!a || !V) return;
     if (a === 'list') { if (lst.classList.contains('hidden')) { V.sel = null; drawV(); panelV(); listV(); } else lst.classList.add('hidden'); }
-    if (a === 'pdf') showPdf();
+    if (a === 'pdf') showPdf(); if (a === 'undo') vScope.undo(); if (a === 'redo') vScope.redo();
     if (a === 'cancel') { if (await ask(V.layer ? 'Abandonner les corrections ? La couche reste comme elle était.' : 'Annuler : rien ne sera gardé de ce SUP AIP.', undefined, null, V.layer ? 'Abandonner' : 'Ne rien garder', 'Continuer la vérification')) endV(null); }
     if (a === 'ok') { const K = V.zones.filter(z => z.keep), bad = K.filter(z => z.pts.length < 3); if (!K.length) return toast('Aucune zone cochée : coche au moins une zone, ou « Annuler »');
       if (bad.length && !(await ask(`${bad.length} zone${bad.length > 1 ? 's cochées n\'ont' : ' cochée n\'a'} pas 3 points (${bad.map(z => z.name).join(', ')}) : elle${bad.length > 1 ? 's ne seront' : ' ne sera'} pas gardée${bad.length > 1 ? 's' : ''}.`, undefined, null, 'Valider quand même'))) return;
@@ -313,9 +321,9 @@
     if (!V.layer) current.zrt.push(Lr);
     try { await DB.set('data', 'sup:' + Lr.id, { name: V.job.name, parsed: P, zones: V.zones }); await DB.set('data', 'pdf:' + Lr.id, { name: V.job.name, buf: V.job.buf }); } catch (e) { console.error(e); }
     endV({ n: good.length, period: Z.supPeriod(Lr.sup), layer: Lr }); }
-  function endV(r) { const done = V.resolve; map.removeLayer(group); group.clearLayers(); [top, bar, panel, lst].forEach(x => x.classList.add('hidden')); document.body.classList.remove('zv'); Z.verifying = false; V = null; persist(); fillInputs(); redraw(); done(r); }
+  function endV(r) { const done = V.resolve; map.removeLayer(group); group.clearLayers(); [top, bar, panel, lst].forEach(x => x.classList.add('hidden')); document.body.classList.remove('zv'); Z.verifying = false; V = null; Undo.release(vScope); persist(); fillInputs(); redraw(); done(r); }
   /* job = { name, buf, doc, parsed } ; layer = couche existante à corriger (ou null) → { n, period, layer } ou null si annulé */
-  function verify(job, layer) { return new Promise(resolve => { closeSheet(); if (typeof closeShowPop === 'function') closeShowPop(); V = { job, layer, zones: job.zones || job.parsed.zones, sel: null, pages: {}, resolve }; V.zones.forEach(z => { if (z.keep === undefined) z.keep = true; z.warn = z.warn || []; });
+  function verify(job, layer) { return new Promise(resolve => { closeSheet(); if (typeof closeShowPop === 'function') closeShowPop(); V = { job, layer, zones: job.zones || job.parsed.zones, sel: null, pages: {}, resolve, back: [], fwd: [], last: null }; V.zones.forEach(z => { if (z.keep === undefined) z.keep = true; z.warn = z.warn || []; });
       Z.verifying = true; document.body.classList.add('zv'); [top, bar].forEach(x => x.classList.remove('hidden')); group.addTo(map); headV(); drawV(); syncWarn();
       const P = [].concat(...V.zones.map(z => z.pts.map(p => [p.lat, p.lng]))); if (P.length) try { map.fitBounds(L.latLngBounds(P), { paddingTopLeft: [20, 110], paddingBottomRight: [20, 80] }); } catch (e) {} }); }
   async function reverify(z) { if (busy || V) return; let s = null, p = null; try { s = await DB.get('data', 'sup:' + z.id); p = await DB.get('data', 'pdf:' + z.id); } catch (e) {}

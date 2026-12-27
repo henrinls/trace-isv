@@ -7,7 +7,7 @@ def load(page, zone_id, cap=None):
     page.wait_for_function("() => sol && sol.ok && !!aipNow()", timeout=20000); page.wait_for_timeout(300)
 def run_search(page):
     return page.evaluate("""async () => { const t0 = performance.now(); let txt = null, btns = null; const orig = window.choose; window.choose = (tx, b) => { txt = tx; btns = b.map(x => x[1]); return Promise.resolve(b.length ? b[b.length - 1][0] : null); };
-      const before = { cap: magOf(sol.cap), fl: sol.fl, h: Math.round(sol.hOpen), L: sol.length }; await coverSearch(); window.choose = orig; compute(); await new Promise(r => setTimeout(r, 200));
+      const before = { cap: magOf(sol.cap), fl: sol.fl, h: Math.round(sol.hOpen), L: sol.length }; window.dispatchEvent(new PointerEvent('pointerdown')); /* v0.96.0 : une action = un geste */ await coverSearch(); window.choose = orig; compute(); await new Promise(r => setTimeout(r, 200));
       return { ms: Math.round(performance.now() - t0), txt, btns, before, after: { cap: magOf(sol.cap), fl: sol.fl, h: Math.round(sol.hOpen), L: Math.round(sol.length), capM: isv().capManual } }; }""")
 def fn(page):
     page.wait_for_function('() => sol && sol.ok', timeout=8000)
