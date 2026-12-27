@@ -19,7 +19,7 @@ def fn(page):
     fid = page.evaluate("() => [...document.querySelectorAll('input[type=file]')].find(e => /image/.test(e.accept)).id")
     page.set_input_files('#' + fid, {'name': 'photo.png', 'mimeType': 'image/png', 'buffer': f.getvalue()}); page.wait_for_timeout(600)
     t.ok(busy(page), 'calage de photo, photo affichée : pas de rechargement')
-    page.evaluate("() => { const i = $('calImg'), r = i.getBoundingClientRect(); i.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 20, clientY: r.top + 20 })); }"); page.wait_for_timeout(500); zoom(page)
+    page.evaluate("() => { const b = $('calScroll'), r = b.getBoundingClientRect(); ['pointerdown', 'pointerup'].forEach(k => b.dispatchEvent(new PointerEvent(k, { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }))); }"); page.wait_for_timeout(150); page.evaluate("() => $('calNext').click()"); page.wait_for_timeout(400); zoom(page)
     t.ok('point 1 sur la carte' in page.evaluate(BAN), 'calage de photo : consigne gardée après un zoom')
     t.ok(busy(page), 'calage de photo, point attendu sur la carte : pas de rechargement')
     page.evaluate("() => $('banner').querySelector('.bcancel') && $('banner').querySelector('.bcancel').click()")

@@ -30,7 +30,7 @@ def fn(page):
     f = io.BytesIO(); Image.new('RGB', (200, 150), (90, 140, 90)).save(f, 'PNG')
     def photo():
         page.set_input_files('#photoFile', {'name': 'photo.png', 'mimeType': 'image/png', 'buffer': f.getvalue()}); page.wait_for_timeout(600)
-        page.evaluate("() => { const i = $('calImg'), r = i.getBoundingClientRect(); i.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 20, clientY: r.top + 20 })); }"); page.wait_for_timeout(500)
+        page.evaluate("() => { const b = $('calScroll'), r = b.getBoundingClientRect(); ['pointerdown', 'pointerup'].forEach(k => b.dispatchEvent(new PointerEvent(k, { bubbles: true, pointerId: 1, isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }))); }"); page.wait_for_timeout(150); page.evaluate("() => $('calNext').click()"); page.wait_for_timeout(400)
     box = "() => !$('calBox').classList.contains('hidden')"
     tap = "() => map.fire('click', { latlng: map.getCenter() })"
     photo(); t.ok('point 1 sur la carte' in page.evaluate(BAN), 'calage : consigne affichée')
@@ -41,7 +41,9 @@ def fn(page):
     t.ok(not page.evaluate(box), "croix : le calage n'attend plus l'appui suivant"); page.evaluate("() => $('calCancel').click()")
     photo(); t.ok('point 1 sur la carte' in page.evaluate(BAN), 'nouveau calage après la croix : consigne affichée')
     page.evaluate("() => { isv().points.find(p => p.id === 'tst').name = 'X'; persist(); $('btnUndo').click(); }"); page.wait_for_timeout(500)
-    t.ok('point 1 sur la carte' in page.evaluate(BAN), '↶ pendant le calage : consigne toujours là')
+    t.ok(page.evaluate(box) and page.evaluate("() => isv().points.find(p => p.id === 'tst').name") == 'X', '↶ pendant le calage (v0.95.0) : annule le dernier geste du calage, pas une action de l\'appli')
+    page.evaluate("() => $('calRedo').click()"); page.wait_for_timeout(200); page.evaluate("() => $('calNext').click()"); page.wait_for_timeout(300)
+    t.ok('point 1 sur la carte' in page.evaluate(BAN), '↷ puis Valider : consigne de nouveau là')
     page.evaluate("() => { const z = clone(current); z.id = 'zautre'; z.name = 'Autre'; zones.push(z); loadZone('zautre'); }"); page.wait_for_timeout(500)
     t.ok('point 1' not in page.evaluate(BAN), 'autre lieu ouvert : consigne fermée')
     page.evaluate(tap); page.wait_for_timeout(200)

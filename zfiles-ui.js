@@ -244,6 +244,7 @@
       if (part) { const b = el('button', '', '▶'); b.title = 'Reprendre le découpage'; b.onclick = () => resume(m.id); li.append(b); }
       const d = el('button', '', '🗑'); d.title = m.type === 'aip' ? 'Retirer ce fichier de tous les lieux' : 'Retirer ce fichier du lieu'; d.onclick = async () => { if (m.type === 'aip') { if (!(await ask(`Retirer « ${m.name} » ? Il est commun à tous les lieux : il sera retiré partout.`))) return; await aipRemove(m.id); render(); return; } if (!(await ask(`Retirer « ${m.name} » du lieu ?`))) return; await Z.removeFile(m.id); render(); }; li.append(d); subOf(m.type).append(li); }); }
   $('btnZf').addEventListener('click', pick);
+  $('bgZf').addEventListener('click', () => { closeShowPop(); pick(); }); /* v0.95.0 : même chargement, depuis Affichage › Mes fonds de carte */
   $('btnZfNet').addEventListener('click', async () => { if (await ask('Autoriser Internet pour tout dans ce lieu (fond de carte, altitudes, météo, lignes électriques) ? Ce qui vient d\'un fichier reste prioritaire ; Internet ne fait que compléter.', undefined, null, 'Autoriser')) netAll(); });
 
   // ====================================================================================================================

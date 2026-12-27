@@ -504,7 +504,7 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #showPop #bgBox{display:flex;flex-direction:column;gap:6px;padding:6px 2px 2px;white-space:normal;max-width:360px}
 #showPop #bgBox .bgph{color:#fff;font-size:13px;font-weight:700;margin-top:6px}
 #showPop #bgBox .hint{font-size:11.5px;white-space:normal}
-#showPop #bgBox button{color:#ddd}
+#showPop #bgBox button{color:#ddd;white-space:normal;overflow-wrap:anywhere;min-width:0;height:auto;padding:6px 8px;line-height:1.25}
 #showPop #bgBox button span{text-decoration:none!important}#showPop #bgBox button svg{opacity:1}
 #btnZones .n2s{display:none}
 /* v0.89.0 : sur téléphone, le nom « Lieu · date heure · FL » passe sur deux lignes au lieu d'être coupé */
@@ -516,7 +516,7 @@ body.zv #top,body.zv #quick,body.zv #stepBar,body.zv #stepInfo,body.zv #banner,b
 #showPop .layRow .layNm{flex:1;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:3px 10px}
 #showPop .layRow .layNm small{font-size:10.5px;font-weight:500;color:#9fb;text-decoration:none!important}
 #showPop .layRow .layNm:not(.on) small{color:#888}
-#showPop .layRow .layAdd{flex:1;justify-content:center;color:#ddd;font-size:12.5px}
+#showPop .layRow .layAdd{flex:1;justify-content:center;color:#ddd;font-size:12.5px}#showPop .layRow:has(.layAdd){flex-wrap:wrap}#showPop .layRow .layAdd{flex:1 1 auto;white-space:normal}
 #showPop .layRow .layAdd span,#showPop .layRow .layAdd{text-decoration:none!important}
 #showPop .layHint{font-size:11.5px;color:#aaa;white-space:normal;max-width:330px;margin:2px}
 #banner .laychip{display:inline-block;margin:7px 0 0 6px;background:#111;color:#fff;border:1px solid #111;padding:6px 12px;font-weight:600;border-radius:9px;font-size:13px}

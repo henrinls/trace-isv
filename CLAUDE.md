@@ -31,7 +31,7 @@ Dans le code, un « lieu » s'appelle encore `zone` (`current`, `zones`, `loadZo
 
 ## Publier une version (ce qui est propre à trace-isv)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
-- Numéro (aujourd'hui 0.94.42) : `perl -pi -e "s/\?v=0\.94\.42/?v=X/g; s/'0\.94\.42'/'X'/g; s/isv-app-v0\.94\.42/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
+- Numéro (aujourd'hui 0.95.0) : `perl -pi -e "s/\?v=0\.95\.0/?v=X/g; s/'0\.95\.0'/'X'/g; s/isv-app-v0\.95\.0/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
 - Nouveau fichier JS : l'appli autonome reprend d'elle-même les scripts d'index.html.
 - `node --check` : un `//` collé dans une ligne longue avale la suite, préférer `/* */`.
 - Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement, au format téléphone (`mobile=True`) dès que l'écran est touché ; pour un bug, il échoue sur l'ancienne version.

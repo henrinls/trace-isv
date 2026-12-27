@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="trace-isv">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png?v=0.94.42">
+<link rel="apple-touch-icon" href="icon-192.png?v=0.95.0">
 <title>trace-isv</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.94.42">
+<link rel="stylesheet" href="style.css?v=0.95.0">
 </head>
 <body>
 <div id="map"></div>
@@ -115,12 +115,15 @@
     <div id="bgList" class="bglist"></div>
     <div class="row"><button id="bgMixBtn" class="wide">Superposer en transparence</button></div>
     <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun. Automatique : tous les fonds importés du lieu, le plus précis dessus. Satellite, photos IGN et carte topo viennent d'Internet, si le lieu l'autorise. Le choix est gardé pour chaque lieu ; le PDF reprend ce qui est affiché.</p>
-    <div class="bgph">Photos géoréférencées</div>
+    <div class="bgph">Mes fonds de carte</div>
     <div id="bgPhotos" class="bgphotos"></div>
-    <div class="row"><button id="bgGeoref" class="wide">📷 Géoréférencer une photo</button></div>
+    <div class="row"><button id="bgZf" class="wide">📂 Importer un fond de carte (déjà géoréférencé)</button></div>
+    <p class="hint">GeoTIFF ou MBTiles : le fichier est rangé avec les fichiers du lieu (Prépa ISV › Fichiers du lieu).</p>
+    <div class="row"><button id="bgGeoref" class="wide">📷 Importer une photo et la géoréférencer</button></div>
     <input type="file" id="photoFile" accept="image/*" class="hidden">
     <p class="hint warnline" id="photoWarn">⚠️ Uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol) ou une carte scannée. Une photo oblique ne peut pas se caler sur la carte.</p>
-    <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier ; « Valider », puis un nom : elle devient un fond de carte. ✎ renommer, 🎯 recaler, 🗑 supprimer.</p>
+    <p class="hint">Calage par 2 points : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. Pince pour zoomer ; chaque point s'ajuste par la poignée ronde de sa croix (sur la carte, appui long puis glisse), puis « Valider ». Photo en place : appui long sur la poignée du point 1 ou 2, puis glisse pour l'ajuster, ou relâche pour prendre un autre point ; « Valider », puis un nom : elle devient un fond de carte. ✎ renommer, 🎯 recaler (reprend les deux points déjà posés), 🗑 supprimer.</p>
+    <label>Fond Internet autour d'un fond qui ne couvre pas tout (fond importé, photo)</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select>
 
 </div></div>
 <section id="sheet" class="hidden">
@@ -292,7 +295,6 @@
       <div><label>Hors-ligne d'une zone : rayon autour de la ZMT (km)</label><input id="p_offKm" inputmode="numeric"></div><div></div>
     </div>
     <div class="grid2">
-      <div><label>Fond Internet autour d'un fond qui ne couvre pas tout</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select></div>
       <div><label>Fond de carte importé : qualité des images (%)</label><input id="p_tileQ" inputmode="numeric"></div>
       <div><label>Fond de carte importé : nombre maximal d'images</label><input id="p_tileMax" inputmode="numeric"></div>
       <div><label>Affichage : couches ZRT au-delà desquelles un seul bouton les regroupe</label><input id="p_zrtBtnMax" inputmode="numeric"></div>
@@ -531,30 +533,30 @@
 <div id="toast" class="hidden"></div>
 <div id="archBar" class="hidden"><span>📁 Archive en pause</span><button id="archAllow">Autoriser</button></div>
 
-<script src="vendor/leaflet.js?v=0.94.42"></script>
-<script src="vendor/leaflet-rotate.js?v=0.94.42"></script>
-<script src="vendor/mgrs.min.js?v=0.94.42"></script>
-<script src="geo.js?v=0.94.42"></script>
-<script src="undo.js?v=0.94.42"></script>
-<script src="clubs.js?v=0.94.42"></script>
-<script src="wmm.js?v=0.94.42"></script>
-<script src="calc.js?v=0.94.42"></script>
-<script src="canopy.js?v=0.94.42"></script>
-<script src="pass.js?v=0.94.42"></script>
-<script src="zpn.js?v=0.94.42"></script>
-<script src="aip.js?v=0.94.42"></script>
-<script src="terrain.js?v=0.94.42"></script>
-<script src="grib.js?v=0.94.42"></script>
-<script src="tiles.js?v=0.94.42"></script>
-<script src="supaip.js?v=0.94.42"></script>
-<script src="zfiles.js?v=0.94.42"></script>
-<script src="windpick.js?v=0.94.42"></script>
-<script src="pdfview.js?v=0.94.42"></script>
-<script src="lpmove.js?v=0.94.42"></script>
-<script src="fonds.js?v=0.94.42"></script>
-<script src="app.js?v=0.94.42"></script>
-<script src="mypos.js?v=0.94.42"></script>
-<script src="offline.js?v=0.94.42"></script>
-<script src="zfiles-ui.js?v=0.94.42"></script>
+<script src="vendor/leaflet.js?v=0.95.0"></script>
+<script src="vendor/leaflet-rotate.js?v=0.95.0"></script>
+<script src="vendor/mgrs.min.js?v=0.95.0"></script>
+<script src="geo.js?v=0.95.0"></script>
+<script src="undo.js?v=0.95.0"></script>
+<script src="clubs.js?v=0.95.0"></script>
+<script src="wmm.js?v=0.95.0"></script>
+<script src="calc.js?v=0.95.0"></script>
+<script src="canopy.js?v=0.95.0"></script>
+<script src="pass.js?v=0.95.0"></script>
+<script src="zpn.js?v=0.95.0"></script>
+<script src="aip.js?v=0.95.0"></script>
+<script src="terrain.js?v=0.95.0"></script>
+<script src="grib.js?v=0.95.0"></script>
+<script src="tiles.js?v=0.95.0"></script>
+<script src="supaip.js?v=0.95.0"></script>
+<script src="zfiles.js?v=0.95.0"></script>
+<script src="windpick.js?v=0.95.0"></script>
+<script src="pdfview.js?v=0.95.0"></script>
+<script src="lpmove.js?v=0.95.0"></script>
+<script src="fonds.js?v=0.95.0"></script>
+<script src="app.js?v=0.95.0"></script>
+<script src="mypos.js?v=0.95.0"></script>
+<script src="offline.js?v=0.95.0"></script>
+<script src="zfiles-ui.js?v=0.95.0"></script>
 </body>
 </html>
