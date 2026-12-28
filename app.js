@@ -1,6 +1,7 @@
 'use strict';
 // Filet de sécurité : toute erreur s'affiche au lieu de laisser une carte vide
 window.addEventListener('error', e => {
+  if (/^Script error\.?$/.test(e.message || '') && !e.filename) return; /* 28/12/2026 : erreur d'un script qui n'est pas à nous (feuille « Partager » de Safari) */
   const t = document.getElementById('toast');
   /* v0.94.30 : où l'erreur s'est produite (3 premières fonctions de la pile, sans l'adresse), pour la corriger d'après une capture */
   let w = ''; try { const st = String((e.error && e.error.stack) || '').split('\n').map(l => l.trim()).filter(l => /\.js/.test(l)), f = []; st.forEach(l => { const m = /^(?:at\s+)?([^@(\s]*)[@(\s]*.*?\/([\w-]+\.js)[^:]*:(\d+)/.exec(l); if (m && f.length < 4) f.push((m[1] || '?') + ' ' + m[2] + ':' + m[3]); }); w = f.length ? ' [' + f.join(' ← ') + ']' : ''; } catch (x) {}
@@ -12,7 +13,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '0.96.2';
+const VERSION = '0.96.3';
 const APP_ID = 'isv';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, v0.68.0) — BASEMAPS, liste des fonds, superposition, photos géoréférencées
 const TILE_CACHE = 'isv-tiles-v1', dlProgress = {}; /* dlProgress : zone → « 120/3 400 » pendant le téléchargement hors-ligne (déclaré tôt : renderZones s'en sert au démarrage) */
@@ -2550,7 +2551,7 @@ function syncShowPop() {
       Undo.mark(); persist(); syncShowPop(); redraw(); }); pop.appendChild(x); });
   layShowSection(pop); /* v0.90.0 : calques de l'ISV */
   pop.appendChild($('bgBox')); /* v0.89.0 : fond de carte et photos géoréférencées (venus de l'onglet Zones), en bas du menu */
-  const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(safeTop() + 8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`; /* v0.94.4 (Henri) : jamais sous la barre d'état de l'iPhone (✕ flouté) */
+  const r = b.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(hautMin(), Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`; /* v0.94.4 (Henri) : jamais sous la barre d'état de l'iPhone (✕ flouté) */
   pop.scrollTop = sc0;
 }
 function closeShowPop() { if (showOpen) { showOpen = false; syncShowPop(); } }
@@ -2560,7 +2561,7 @@ $('qShow').addEventListener('click', () => { showOpen = !showOpen; if (showOpen)
 /* v0.52.12 (Henri) : bouton Vecteur → sous-boutons « Vect. auto » et « ⇅ Sens », à droite du bouton (comme ＋ Point) */
 var vecPopOpen = false;
 function syncVecPop() { const p = $('vecPop'); p.classList.toggle('hidden', !vecPopOpen); $('qVec').classList.toggle('on', vecPopOpen); if (!vecPopOpen) return;
-  const r = $('qVec').getBoundingClientRect(); p.style.left = `${Math.round(r.right + 6)}px`; p.style.top = `${Math.round(Math.max(8, Math.min(r.top + r.height / 2 - 25, innerHeight - p.offsetHeight - 8)))}px`; } /* 28/12/2026 : téléphone couché, le dernier bouton sortait de l'écran */
+  const r = $('qVec').getBoundingClientRect(); p.style.left = `${Math.round(r.right + 6)}px`; p.style.top = `${Math.round(Math.max(hautMin(), Math.min(r.top + r.height / 2 - 25, innerHeight - p.offsetHeight - 8)))}px`; } /* 28/12/2026 : téléphone couché, le dernier bouton sortait de l'écran */
 function closeVecPop() { if (vecPopOpen) { vecPopOpen = false; syncVecPop(); } }
 $('qVec').addEventListener('click', () => { vecPopOpen = !vecPopOpen; fillInputs(); syncVecPop(); });
 document.addEventListener('pointerdown', e => { if (vecPopOpen && !$('vecPop').contains(e.target) && e.target !== $('qVec')) closeVecPop(); }, true);
@@ -2777,7 +2778,7 @@ function syncPtPop() { if (window._stepsReady) requestAnimationFrame(syncStepBar
   if (!ptOpen) return;
   const k = placing && typeof placing === 'object' ? placing.kind : null;
   $('ptAlt').classList.toggle('on', k === 'alt'); $('ptFree').classList.toggle('on', k === 'free'); $('ptZd').classList.toggle('on', k === 'zd'); $('ptShape').classList.toggle('on', shRow); $('ptShapeRow').classList.toggle('hidden', !shRow); syncPtColors();
-  const r = $('qPoint').getBoundingClientRect(); pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(r.top + r.height / 2 - 22, innerHeight - pop.offsetHeight - 8)))}px`; /* 28/12/2026 : jamais sous le bas de l'écran */
+  const r = $('qPoint').getBoundingClientRect(); pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(hautMin(), Math.min(r.top + r.height / 2 - 22, innerHeight - pop.offsetHeight - 8)))}px`; /* 28/12/2026 : jamais sous le bas de l'écran */
 }
 function openPtPop() { closeSheet(); suspended = null; /* v0.19.0 : la mesure reste affichée pour poser un point sur un de ses bouts */ ptOpen = true; ptPal = false; if (placing && typeof placing === 'object' && placing.kind !== 'move') placing = null; placeBanner(); fillInputs(); syncPtPop(); }
 function closePtPop() { ptOpen = false; ptPal = false; if (placing && typeof placing === 'object' && placing.kind !== 'move') placing = null; placeBanner(); fillInputs(); syncPtPop(); }
@@ -4305,8 +4306,6 @@ function startNewZone(center, zoom) {
    Ce n'est pas une étape du pas à pas (toujours 15 étapes). But : la trace sort dès le PTU avec les vents de l'heure du saut. */
 var whenFirst = false;
 function openWhenFirst() { whenFirst = true; $('jumpBox').classList.remove('hidden'); syncJump(); try { syncStepBar(); } catch (e) {} }
-/* hauteur de la barre d'état (encoche) de l'iPhone, 0 ailleurs */
-function safeTop() { let d = safeTop.el; if (!d) { d = safeTop.el = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top)'; document.body.append(d); } return parseFloat(getComputedStyle(d).paddingTop) || 0; }
 function closeWhenFirst() { if (!whenFirst) return; whenFirst = false; try { const I = isv(); if (I && !I.whenAsked) { I.whenAsked = true; persist(); } } catch (e) {} try { syncSteps(); } catch (e) {} }
 /* v0.93.6 (Henri, 24/12) : l'ouverture d'office du bouton vert avait sauté avec les lieux (v0.89). Une ISV encore sans ZMT dont la date n'a
    jamais été demandée : la fenêtre date, heure, FL s'ouvre d'abord (au lancement, à la création ou à l'ouverture de l'ISV), puis l'étape 1. */
@@ -5634,7 +5633,7 @@ let stepInfoFor = null;
 function showStepInfo(t, html) { const el = $('stepInfo'), bar = $('stepBar'), sp = el.querySelector('span'); if (html) sp.innerHTML = t; /* html : seulement du texte écrit par l'appli (aide du fichier AIP, avec son lien) */ else sp.textContent = t; el.classList.remove('hidden');
   /* 28/12/2026 : petit écran, la bulle montait sous les boutons du haut, son ✕ avec : elle s'arrête sous eux et défile ; trop peu de place : elle passe dessus */
   const r = bar.getBoundingClientRect(), tb = Math.max(0, ...[...document.querySelectorAll('#top button, #top #capInfo')].filter(e => !e.closest('#quick')).map(e => e.getBoundingClientRect()).filter(b => b.height && b.right > r.left && b.left < r.right).map(b => b.bottom)), room = r.top - 12 - tb, low = room < 130;
-  Object.assign(el.style, { left: `${Math.round(r.left)}px`, width: `${Math.round(r.width)}px`, bottom: `${Math.round(innerHeight - r.top + 6)}px`, maxHeight: `${Math.round(low ? Math.max(60, r.top - 14) : room)}px`, zIndex: low ? 1010 : '' }); }
+  Object.assign(el.style, { left: `${Math.round(r.left)}px`, width: `${Math.round(r.width)}px`, bottom: `${Math.round(innerHeight - r.top + 6)}px`, maxHeight: `${Math.round(low ? Math.max(60, r.top - 6 - hautMin()) : room)}px`, zIndex: low ? 1010 : '' }); }
 function hideStepInfo() { const el = $('stepInfo'); if (el) el.classList.add('hidden'); }
 /* v0.35.7 (Henri) : coche « bandeaux jaunes » à côté du titre Préparation pas à pas — cochée par défaut ; décochée = aucun bandeau de guidage, la liste continue de suivre ce qui est fait */
 function guideOn() { return store.get('isv.guideBar', true) !== false; }
