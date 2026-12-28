@@ -71,6 +71,7 @@
   function wxField(rec, when, center) { const t = new Date(when + ':00').getTime(), box = boxOf(center || zoneCenter()), gap = gapMs(), ck = rec.fetched + '|' + when + '|' + box.s + ',' + box.w + '|' + gap; if (MEM.fields.has(ck)) return MEM.fields.get(ck);
     const parts = []; rec.G.forEach(x => { const F = Grib.field(x.g, t, box, gap); if (F) parts.push(F); });
     let F = null; if (parts.length) { if (rec.net) { const Fn = fieldOf(rec.net, when); if (Fn) parts.push(Fn); } F = parts.length === 1 ? parts[0] : { parts }; }
+    else if (rec.net) F = fieldOf(rec.net, when); /* 28/12/2026 : le fichier n'a pas cette heure → vents d'Internet, si le lieu y a droit (avant : calcul sans vent) */
     if (MEM.fields.size > 40) MEM.fields.clear(); MEM.fields.set(ck, F); return F; }
   /* heures (locales) pour lesquelles un fichier météo de la zone a des vents, tous jours confondus */
   function wxHours(all) { const T = new Set(); gribs().forEach(x => hoursOf(x.g).forEach(([t, ex]) => { if (ex || all) T.add(whenOf(t)); })); return [...T].sort(); } /* all : avec les heures interpolées */
@@ -78,8 +79,12 @@
   function wxInterp(rec, when) { if (!rec || rec.src !== 'grib' || !when) return null; const t = new Date(when + ':00').getTime(); if (rec.G.some(x => x.g.steps[t])) return null; for (const x of rec.G) { const b = Grib.bracket(x.g, t, gapMs()); if (b && b.b != null) return [whenOf(b.a), whenOf(b.b)]; } return null; }
   const inB = (B, p) => p.lat >= B.s - 1e-9 && p.lat <= B.n + 1e-9 && p.lng >= B.w - 1e-9 && p.lng <= B.e + 1e-9;
   const wxCovers = (rec, p, when) => { const t = when ? new Date(when + ':00').getTime() : null; return rec.G.some(x => (t == null || Grib.bracket(x.g, t, gapMs())) && inB(x.g.bounds, p)); };
+  /* 28/12/2026 : prévision gardée d'un autre endroit (ZMT ou PTU déplacé sans réseau) : avant, vents extrapolés sans le dire */
+  function wxFar(rec) { const r = rec && (rec.net || rec); if (!r || !r.center || typeof r.dLat !== 'number') return ''; const c = r.center, I = isv();
+    const out = p => p && (Math.abs(p.lat - c.lat) > r.dLat + 0.05 || Math.abs(p.lng - c.lng) > r.dLng + 0.07); const N = [out(zmtOf()) && 'La ZMT', out(I && I.ptu) && 'Le PTU'].filter(Boolean); if (!N.length) return '';
+    return `${N.length > 1 ? 'La ZMT et le PTU sont' : N[0] + ' est'} hors de la zone de la prévision gardée (${Math.round(r.halfKm)} km autour d'un point à ${Math.round(Calc.dist(c, zmtOf() || I.ptu) / 1000)} km) : les vents ne valent rien ici, mets la prévision à jour avec du réseau`; }
   /* la trace ou un point sort de la zone couverte par les fichiers météo (et Internet ne complète pas) → texte d'avertissement */
-  function wxCoverWarn() { try { if (!sol || !sol.ok) return ''; const rec = typeof wxFor === 'function' ? wxFor(current.when.slice(0, 10)) : null; if (!rec || rec.src !== 'grib' || rec.net) return '';
+  function wxCoverWarn() { try { if (!sol || !sol.ok) return ''; const rec = typeof wxFor === 'function' ? wxFor(current.when.slice(0, 10)) : null; if (!rec || rec.src !== 'grib' || rec.net) return wxFar(rec);
       const out = [], chk = (p, n) => { if (p && !wxCovers(rec, p, current.when) && !out.includes(n)) out.push(n); }; chk(zmtOf(), 'la ZMT'); chk(isv().ptu, 'le PTU'); (sol.trace || []).forEach(p => chk(p, 'la trace')); if (sol.vec) { chk(sol.vec.green, 'le vecteur'); chk(sol.vec.red, 'le vecteur'); }
       return out.length ? `${out.join(', ')} ${out.length > 1 ? 'sortent' : 'sort'} de la zone couverte par le fichier météo : au-delà, les vents du bord du fichier sont utilisés` : ''; } catch (e) { return ''; } }
 

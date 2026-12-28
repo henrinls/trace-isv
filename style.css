@@ -44,7 +44,7 @@ ul{list-style:none;padding:0;margin:0}
 .dot.big span{border-width:3px}
 .dot.handle span{background:rgba(255,255,255,.35)!important;border:2px solid #fff;box-shadow:0 0 0 1px #000}
 .glabel span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:12px;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
-.leaflet-control-attribution{font-size:9px}
+.leaflet-control-attribution{font-size:9px;-webkit-text-size-adjust:100%;text-size-adjust:100%} /* 28/12/2026 : iPhone couché, Safari grossissait « Leaflet » */
 .leaflet-bottom.leaflet-left .leaflet-control-scale{margin-bottom:calc(6px + env(safe-area-inset-bottom))}
 button:disabled{opacity:.6}
 #quick{position:fixed;left:8px;top:calc(140px + env(safe-area-inset-top));max-height:calc(100% - 192px - env(safe-area-inset-top));display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;gap:7px;z-index:950}
@@ -600,3 +600,31 @@ ul.zfSub{list-style:none;margin:0 0 2px 118px;padding:0}ul.zfSub li{display:flex
 #stepBar .sclose{position:absolute;top:4px;right:6px;width:32px;height:32px;min-width:32px;padding:0;margin:0;border:0;background:transparent!important;color:#111!important;font:700 20px/32px system-ui,sans-serif;box-shadow:none}
 /* v0.94.27 : la marge droite de 38 px (pour ⓘ) faisait passer « Briefing » à la ligne sur iPhone ; ici seul le titre laisse la place au ✕ */
 #stepBar.endbar{padding-right:10px}#stepBar.endbar .sh{padding-right:34px}
+/* 28/12/2026 : téléphone couché, le zoom est décalé de 55 px (encoche) et les bandeaux du bas passaient sur lui */
+@media (orientation:landscape){#stepBar,#sumWarn,#relWarn,#zxBar{right:110px}}
+
+/* 28/12/2026 : écran bas (téléphone couché) : le tableau de la fenêtre des vents disparaissait. Tout y défile, « Fermer » reste en bas */
+@media (max-height:480px){#windsBox{overflow-y:auto;top:calc(8px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom))}#windsBox>*{flex:none}#windsBox .tw{flex:none;overflow:visible}
+#windsBox>.grid2:last-child{position:sticky;bottom:-10px;background:#121212;padding:6px 0 10px;margin-bottom:-10px;z-index:2}}
+/* 28/12/2026 : nom de lieu long → le bouton n'affichait plus que « … » */
+@media (max-width:600px){#top #btnZones #isvName{max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}}
+/* 28/12/2026 : petit écran, « Corriger » dépassait du bandeau */
+@media (max-width:600px){#relWarn{flex-wrap:wrap}#relWarn span{flex:1 1 100%}}
+/* téléphone couché : bandeaux du bas plus fins, sinon la pile montait sous le cartouche des caps */
+@media (max-height:480px){#sumWarn,#relWarn{padding:3px 8px}#sumWarn button,#relWarn button{padding:3px 10px}#stepBar{padding-top:4px;padding-bottom:4px;min-height:44px}#stepBar .sinfo{top:50%;transform:translateY(-50%)}}
+#stepInfo{overflow:auto;box-sizing:border-box}
+/* 28/12/2026 : téléphone couché dans Safari, le ✕ de la Coupe sortait par le haut */
+@media (max-height:480px){#cutBox{bottom:calc(6px + env(safe-area-inset-bottom));max-height:calc(100% - 14px - env(safe-area-inset-bottom));overflow:auto;box-sizing:border-box}#cutCv{height:min(42vh,150px)}}
+/* 28/12/2026 : écran de 320 px, la date et la colonne humidité de la fenêtre des vents étaient coupées */
+@media (max-width:340px){#windsBox .when{flex-wrap:wrap}#windsBox .when input[type=date]{flex:1 1 100%;order:-1}#windsBox .when select.hr{flex:1}#windsTable{font-size:10px}#windsTable th{font-size:9px}}
+/* 28/12/2026 : téléphone couché, la consigne « Type de point ? » couvrait le premier bouton du ＋ Point ; petit iPhone couché, le cartouche des caps couvrait « Corriger » */
+#ptPop{z-index:1500}
+@media (max-height:480px) and (max-width:700px){#relWarn{z-index:1001}}
+/* 28/12/2026 : téléphone couché, l'encoche cachait le bord des fenêtres pleine largeur (onglet, débuts de ligne, ✕). Vu sur l'écran d'iPhone simulé */
+#sheet{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+#calBox,body #pdfView .pvbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+#txtView .pvbar,#txtView pre{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+#zvTop,#zvPanel,#zvList{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}#zvBar{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+#stepBar,#sumWarn,#relWarn,#zxBar,#selBar,#supBar{left:max(12px,env(safe-area-inset-left))}#archBar{left:max(10px,env(safe-area-inset-left))}#isvMenu{left:max(8px,env(safe-area-inset-left))}
+/* date et heure, téléphone couché : toute la hauteur, « OK » toujours visible */
+@media (max-height:480px){#jumpBox{top:calc(6px + env(safe-area-inset-top));max-height:calc(100% - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding-bottom:0}#jumpOk{position:sticky;bottom:0;z-index:2;margin-bottom:8px;box-shadow:0 0 0 8px #121212}}

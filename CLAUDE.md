@@ -31,11 +31,11 @@ Dans le code, un « lieu » s'appelle encore `zone` (`current`, `zones`, `loadZo
 
 ## Publier une version (ce qui est propre à trace-isv)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
-- Numéro (aujourd'hui 0.95.0) : `perl -pi -e "s/\?v=0\.95\.0/?v=X/g; s/'0\.95\.0'/'X'/g; s/isv-app-v0\.95\.0/isv-app-vX/" index.html sw.js app.js` puis `grep -c "?v=X" index.html` (27 lignes aujourd'hui).
+- Numéro, avec A = ancien et N = nouveau : `A=0.96.1 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|isv-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html` (27 lignes).
 - Nouveau fichier JS : l'appli autonome reprend d'elle-même les scripts d'index.html.
 - `node --check` : un `//` collé dans une ligne longue avale la suite, préférer `/* */`.
 - Tests : `python3 tests/lancer.py` (tout) ou `python3 tests/lancer.py t310 t311` ; ajouter un test `tests/tNNN.py` pour le changement, au format téléphone (`mobile=True`) dès que l'écran est touché ; pour un bug, il échoue sur l'ancienne version.
-- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 4 groupes parallèles, un `ISV_PORT` différent par groupe : 68 tests en 3 à 4 min. Le serveur local (`serve()` de base.py) reste ouvert après les tests : l'arrêter (règle commune).
+- Sur le Mac : `ISV_CHANNEL=chrome $T/pw/bin/python3 tests/lancer.py …` (Playwright du dossier jetable, Chrome du Mac). Tous les tests en 4 groupes parallèles, un `ISV_PORT` différent par groupe : 73 tests en 4 à 7 min. Le serveur local (`serve()` de base.py) reste ouvert après les tests : l'arrêter (règle commune).
 
 ## Fichiers communs : ce qui est propre à trace-isv
 La liste des fichiers communs aux 4 applis carte et la marche à suivre sont dans le `CLAUDE.md` du dossier parent. Ici :
@@ -80,6 +80,10 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - Toute fenêtre flottante passe au-dessus de `#top` (z-index > 1000) ; tout menu en bas de la colonne de gauche masque le bandeau d'étape (`syncStepBar`).
 - `status()` de zfiles-ui vide `#zfStatus` : remettre chez lui tout bloc déplacé dedans avant.
 - Variables lues par `draw()` dès le chargement : `var`, pas `let` (zone morte) ; `STEPS` est déclaré en fin de fichier.
+- **Vents de l'export** (`wxf`) : portés par la première équipe du passage ; ils la suivent si elle change (`passSetLead`), sinon calcul sans vent (v0.96.1).
+- **PTU ou ZMT partagés** (`zsrc`) : écrire chez l'équipe qui les tient (`zRoot`, `setHPtu`), sinon la valeur est aussitôt remplacée (v0.96.1).
+- **Coupe ouverte** : elle suit son tracé (`cutSync`, appelée par `draw()`) ; plus de trace = elle se ferme (v0.96.1).
+- **Hors-ligne d'un lieu** : le lieu n'a plus de ZMT, prendre `lieuZmts(z)` ; `z.offAt` = centres du téléchargement (v0.96.1).
 - Un rec GRIB (`src 'grib'`) ne va jamais dans `wxf` ni dans un export.
 - Ne pas remettre le texte des zones de SUP AIP dans `aipDraw` (doublon, v0.94.32).
 - Python : jamais `open(f,'w').write(open(f).read()…)` (fichier vidé avant lecture).
